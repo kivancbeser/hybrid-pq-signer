@@ -1,0 +1,5 @@
+// hybrid-pq-signer SDK — testnet-only, unaudited. See sdk/README.md.
+export * from './core.js';
+export * from './client.js';
+export * from './scanner.js';
+export * from './account.js';

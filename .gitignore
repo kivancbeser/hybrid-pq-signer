@@ -1,0 +1,10 @@
+target/
+node_modules/
+.env*
+*.key
+*.pem
+.DS_Store
+.stellar/
+test_snapshots/
+.vendor/
+sdk/build/

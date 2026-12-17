@@ -1,0 +1,15 @@
+{
+  "note": "Real device passkey (platform authenticator, Touch ID on macOS, desktop browser) via web/. Hashes read back from on-chain events; nothing here was produced by a software key.",
+  "network": "testnet",
+  "runs": [
+    {
+      "flow": "Dashboard: new account + policy",
+      "account": "CD3IFJ2RCWFKLYSX7D7XZHXLGAMFWIJQBBPNK24FKL53SELRCLWADMFZ",
+      "steps": [
+        { "step": "Account deployed: rule 0 Default = device passkey (WebAuthn verifier) + ML-DSA-44", "auth": "constructor (no signature)", "hash": "e229590bdc314e20cbaf412cb676d3af0d646e25f94383c14797904967976883" },
+        { "step": "Funded with 100 test XLM", "auth": "fee payer", "hash": "a7be57cadc2083a7f863db779cea24af81684ade4aa3f572feca29a24160dab4" },
+        { "step": "add_context_rule \"everyday\" (XLM transfers, passkey only) + USD tier policy $2 / 24h", "auth": "Touch ID + ML-DSA (rule 0)", "hash": "1551b202a9e0246e07522e27b898682c4b8468e83fdc58445ed156292ebf9bbb" }
+      ]
+    }
+  ]
+}

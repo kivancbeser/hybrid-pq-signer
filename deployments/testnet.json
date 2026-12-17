@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "mldsa_verifier": "CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF",
+  "account": "CC2MUAQJKNIYO3DQSQOP5EAT7GQ72FCPZYKBEXMJMMJTQHDJXZK42JC7",
+  "funded": true,
+  "everyday_rule_tx": "54d561933b07771902a3023133f27efa5fe76657e2e02b50aa9577f648184922",
+  "usd_tier_policy": "CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU",
+  "oz_threshold_policy_example": "CD7GZSQVJ4LDDAFU2NFX6ROFW4MCQW35MSJ3PWVWWTJXWLNUUNWDEG7V",
+  "oz_threshold_policy_example_note": "Test fixture only: OZ v0.8.0 multisig threshold-policy example (wasm sha256 f0273a45...), used to demonstrate a threshold bypass the scanner must flag."
+}

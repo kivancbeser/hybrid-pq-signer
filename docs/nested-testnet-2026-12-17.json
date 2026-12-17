@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-17T14:22:30.943Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (in-memory)",
+  "forwarder_fixture": "CA6FMMVK7WB7J64XZVZFB6TAP4SSAGYAEK4HYPCQW7H444B63PXFQBWJ",
+  "forwarder_wasm_sha256": "e13e0d7a25a560809aa06a51e8854febf64ab0bac5f71f69e2b481539bb32a73",
+  "account": "CASXGHXJBUUICQ3EJ5MDCQWVJO52HYMK2HF2M7NZWDQIVU3XFLOJSO3E",
+  "xlm_usd": 0.11873155405289,
+  "results": [
+    {
+      "name": "nested transfer (auth rooted at transfer), passkey only, within allowance",
+      "amount_xlm": 4.2111804,
+      "amount_usd": 0.5,
+      "signers": [
+        "passkey (software)"
+      ],
+      "ruleIds": [
+        1
+      ],
+      "expected": {
+        "outcome": "success",
+        "counted": true
+      },
+      "outcome": "success 91f43a6bb8ba9f51ba2c796218088c41cea1cf698645ab0a36ccf5c3bc2d0c44",
+      "spentUsdBefore": 0,
+      "spentUsdAfter": 0.5,
+      "pass": true
+    },
+    {
+      "name": "nested transfer (auth rooted at transfer), passkey only, above remaining allowance",
+      "amount_xlm": 16.8447218,
+      "amount_usd": 2,
+      "signers": [
+        "passkey (software)"
+      ],
+      "ruleIds": [
+        1
+      ],
+      "expected": {
+        "outcome": "refused #5110",
+        "counted": false
+      },
+      "outcome": "refused #5110",
+      "spentUsdBefore": 0.5,
+      "spentUsdAfter": 0.5,
+      "pass": true
+    },
+    {
+      "name": "nested tree forward_authed -> transfer, passkey only, everyday rule for both contexts",
+      "amount_xlm": 0.842236,
+      "amount_usd": 0.1,
+      "signers": [
+        "passkey (software)"
+      ],
+      "ruleIds": [
+        1,
+        1
+      ],
+      "expected": {
+        "outcome": "refused",
+        "counted": false
+      },
+      "outcome": "refused #3002",
+      "spentUsdBefore": 0.5,
+      "spentUsdAfter": 0.5,
+      "pass": true
+    },
+    {
+      "name": "nested tree forward_authed -> transfer, passkey only, admin rule for the outer call",
+      "amount_xlm": 0.842236,
+      "amount_usd": 0.1,
+      "signers": [
+        "passkey (software)"
+      ],
+      "ruleIds": [
+        0,
+        1
+      ],
+      "expected": {
+        "outcome": "refused",
+        "counted": false
+      },
+      "outcome": "refused #3002",
+      "spentUsdBefore": 0.5,
+      "spentUsdAfter": 0.5,
+      "pass": true
+    },
+    {
+      "name": "nested tree forward_authed -> transfer, passkey + ML-DSA, admin rule",
+      "amount_xlm": 25.2670827,
+      "amount_usd": 3,
+      "signers": [
+        "passkey (software)",
+        "ml-dsa-44"
+      ],
+      "ruleIds": [
+        0,
+        0
+      ],
+      "expected": {
+        "outcome": "success",
+        "counted": false
+      },
+      "outcome": "success e9b4d606ba614ab446cda35006059abd1397a968caed52c361ff4790d07bc394",
+      "spentUsdBefore": 0.5,
+      "spentUsdAfter": 0.5,
+      "pass": true
+    }
+  ]
+}

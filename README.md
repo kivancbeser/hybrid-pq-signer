@@ -1,0 +1,195 @@
+# Hybrid PQ Signer
+
+**Adaptive security for existing Stellar smart accounts.**
+
+**Live demo:** https://kivancbeser.github.io/hybrid-pq-signer/ (Stellar testnet) · **Judges:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+
+> ⚠️ **Testnet only · unaudited hackathon code · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
+
+| | | |
+|---|---|---|
+| **Scan** authorization risks | Inspect an OpenZeppelin smart account's authorization rules on-chain and list every path a classical key can still use alone. Unknown policies, verifiers and unreadable rules are never reported as safe. | `inspectAccount` · web *Scan & upgrade* tab |
+| **Upgrade** existing compatible accounts | Add hybrid passkey + ML-DSA authorization **without changing the account address**, following Stellar's *add first, test, then tighten*: the ML-DSA key is proven on-chain before the old passkey-only path is removed. | `planUpgrade` · resumable after interruptions |
+| **Protect** high-value transactions | Everyday payments with one passkey signature up to a **cumulative rolling-24h USD allowance**, priced by Reflector and enforced by a reusable OZ policy contract. Anything above it — and every admin change or code upgrade — needs the post-quantum signature too. | `usd-tier-policy` · `getAllowance` |
+
+It is not a new wallet. It is infrastructure that wallet teams can add to the OZ smart accounts their users already have: a policy contract, a small JavaScript SDK (TypeScript declarations included), and a web demo that runs on that SDK.
+
+| Security scanner (read-only scan of the account created with a real Touch ID passkey) | Upgrade: what the passkey alone can do, before and now |
+|---|---|
+| ![Security scanner](docs/img/scanner.jpg) | ![Before and after the upgrade](docs/img/upgrade-before-after.jpg) |
+
+<sub>The before/after screenshot comes from a run of the web demo with a software test authenticator, not Touch ID.</sub>
+
+## Why
+
+Protocol 30 (CAP-87) added native ML-DSA verification to Soroban. ML-DSA authorizations are large — our ML-DSA payment envelopes measure **5.6 kB versus 2.2 kB** for a passkey-only payment (testnet, [EVIDENCE §2](docs/EVIDENCE.md)) — so requiring them for every coffee makes wallets heavier, while never requiring them leaves balances exposed to a future quantum attacker. Stellar's *Choosing an ML-DSA Setup* suggests requiring ML-DSA only for sensitive actions such as transfers above a limit, and *Adding ML-DSA to an Existing Account* describes how to upgrade in place. This project turns that guidance into reusable pieces: a scanner that finds what still bypasses ML-DSA, an upgrade planner that follows the safe order, and an on-chain USD allowance.
+
+We do not claim to be the first quantum-resistant wallet or the first in-place upgrade. See [prior art](docs/PRIOR_ART.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["Wallet / web demo (sdk/)"]
+    PK["Passkey<br/>(Touch ID, P-256)"]
+    PQ["ML-DSA-44 key<br/>(demo: browser storage)"]
+    SC["Scan · planUpgrade · getAllowance"]
+  end
+  subgraph Account["OpenZeppelin smart account (unchanged, v0.8.0)"]
+    R0["Admin rule · Default<br/>signers: passkey + ML-DSA<br/>no policy → both required"]
+    R1["Everyday rule · XLM transfers<br/>signer: passkey<br/>policy: USD tier"]
+  end
+  WV["WebAuthn verifier<br/>(OpenZeppelin)"]
+  MV["ML-DSA verifier<br/>(Manatee source, MIT)"]
+  POL["USD tier policy<br/>rolling 24h, cumulative"]
+  RF["Reflector oracle<br/>XLM/USD"]
+  TOK["XLM token (SAC)"]
+  PK --> R0 & R1
+  PQ --> R0
+  R0 --> WV & MV
+  R1 --> WV
+  R1 --> POL --> RF
+  Account --> TOK
+  SC -. "get_context_rule (read-only)" .-> Account
+```
+
+**Payment authorization.** The client simulates the call, computes the OZ auth digest and refuses to sign anything but the requested invocation. Within the allowance it signs once with the passkey on the everyday rule; above it, with passkey **and** ML-DSA on the admin rule. On-chain, each signature is checked by its verifier; the policy only accepts `transfer(from = account)` on its token, prices it with Reflector (rounded up; stale, future or non-positive prices refused) and checks the rolling 24-hour total. Everything else — `approve`, other contracts, rule and signer changes, upgrades — only matches the admin rule.
+
+**Upgrade (add → test → protect → tighten).**
+
+```
+before   rule 0 Default: passkey                     passkey alone can do anything
+add      rule 1 Default: passkey + ML-DSA  [passkey] nothing removed; rule 0 still works
+test     1 stroop via rule 1  [passkey + ML-DSA]     a corrupted or different ML-DSA key is refused
+protect  rule 2 XLM: passkey + USD policy  [both]
+tighten  remove rule 0                     [both]    only after the test passed; rule 1 is non-expiring
+after    small payments: passkey · everything else: passkey + ML-DSA · same address, same balance
+```
+
+## Evidence
+
+Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EVIDENCE.md)**. Real-device Touch ID results are listed separately from automated runs that use a software P-256 passkey.
+
+| What | Result |
+|---|---|
+| Real Touch ID passkey: account + hybrid-signed policy change verified on-chain | [§1](docs/EVIDENCE.md) |
+| SDK upgrade add → test → protect → tighten, adaptive payments, tx size and fee | 16/16 · [§2](docs/EVIDENCE.md) |
+| Adversarial configurations: threshold policy bypass, leftover admin rule, self-scoped admin rule, control, concurrent spending | 5/5 · [§3](docs/EVIDENCE.md) |
+| Nested calls: payment made inside another contract is still priced and capped; outer call needs ML-DSA | 5/5 · [§3](docs/EVIDENCE.md) |
+| Earlier direct upgrade: interruption, failed stage 2, wrong key, key rotation, address and balance per phase | 23/23 · [§4](docs/EVIDENCE.md) |
+| Adaptive payments, splitting, `approve`, admin and upgrade attempts, replay | 18/18 · [§5](docs/EVIDENCE.md) |
+| ML-DSA verifier vs `@noble/post-quantum` (44/65/87, negative cases) | 6/6 `cargo test` |
+| Same vectors on our verifier and **Manatee's deployed verifier** | identical (`docs/cross-verify-testnet-2026-12-17.txt`) |
+| USD tier policy (limit boundaries, rounding, rolling window, splitting, prices, non-transfer calls, history cap) | 18/18 `cargo test` |
+| Scanner unit tests | 19/19 `node scripts/test-scanner.mjs` |
+| SDK type declarations (`index.d.ts`) + TypeScript consumer example | `npm run typecheck` (TypeScript 5.9.3) · `npm run consumer` |
+
+Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 kB**; passkey + ML-DSA payment **5.6 kB / 0.0022 XLM**. The first payment under the policy costs more (~0.22 XLM), most likely because it creates the account's spending-history entry (storage rent).
+
+### Testnet contracts
+
+| Contract | Address |
+|---|---|
+| ML-DSA verifier (Manatee source, unchanged) | `CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF` |
+| USD tier policy | `CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU` |
+| WebAuthn verifier (OpenZeppelin) | `CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6` |
+| Reflector oracle (CEX/DEX, USD) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
+| Smart account Wasm hash (OZ multisig example v0.8.0) | `223a4d56afb6c75f251e559d973e6f0b7893b300d3a67337714c4ee06cf71c2c` |
+| OZ threshold-policy example (test fixture only, for the bypass test) | `CD7GZSQVJ4LDDAFU2NFX6ROFW4MCQW35MSJ3PWVWWTJXWLNUUNWDEG7V` |
+
+## Compatibility
+
+| | Scan | Upgrade | Notes |
+|---|---|---|---|
+| OpenZeppelin `stellar-accounts` 0.8.0 account (Wasm `223a4d56…`) | ✅ | ✅ tested | reported as `tested` |
+| Other accounts exposing `get_context_rules_count` / `get_context_rule` | ✅ | ⚠️ untested | reported as `interface-match`; Stellar's guide notes OZ < 0.8.0 signs a different digest |
+| Admin rules with threshold or other policies, delegated or unknown signers | ✅ flagged for review | ❌ refused by `planUpgrade` | needs manual review |
+| Other contracts, classic `G…` accounts | ❌ unsupported | ❌ | classic accounts cannot run contract policies |
+| **Assets** | XLM tested. The policy is written for any SEP-41 token with a Reflector feed; others are untested. | | |
+| **Signers** | OZ WebAuthn verifier (P-256 passkeys); ML-DSA-44 via the Manatee verifier. | | |
+
+## Try it
+
+**Web demo** — https://kivancbeser.github.io/hybrid-pq-signer/ or locally. Each visitor's browser creates its own passkey, ML-DSA key and throwaway Friendbot fee payer; nothing is shared and no key leaves the browser (stored in that browser's localStorage, testnet only). Needs a browser with passkeys and import maps: current Chrome, Edge, Safari 16.4+ or Firefox 108+, on HTTPS or `localhost`.
+
+```bash
+git clone https://github.com/kivancbeser/hybrid-pq-signer.git && cd hybrid-pq-signer
+python3 -m http.server 5174 --bind 127.0.0.1
+# open http://localhost:5174/web/   (needs a passkey-capable browser, e.g. Touch ID on macOS)
+```
+
+Browser dependencies are vendored in `web/vendor/` (exact pinned files, regenerated by `scripts/vendor-web.sh`), so no build step is needed. Dashboard → **Create with passkey** → **Enable · hybrid sign**; then **Guided demo** and **Scan & upgrade**. The scanner also works read-only on any testnet account you paste in.
+
+**SDK** — see [sdk/README.md](sdk/README.md):
+
+```bash
+cd sdk && npm ci --ignore-scripts
+npm run typecheck                         # index.d.ts + TypeScript consumer
+npm run consumer                          # read-only Scan of a testnet account from TypeScript
+node examples/scan-upgrade-protect.mjs    # Scan → Upgrade → Protect on testnet, no keys needed
+node test/security-testnet.mjs            # adversarial configurations
+node test/nested-testnet.mjs              # payments through another contract (needs: cd contracts/test-forwarder && stellar contract build)
+```
+
+```js
+import { createClient, inspectAccount, planUpgrade, usdPolicyParams, getAllowance } from './sdk/src/index.js';
+const client = createClient({ readSource: feePayer.publicKey() });
+const insp = await inspectAccount(client, account);                 // Scan
+for (const step of planUpgrade(insp, { passkey, mldsa, token, policy, params, tested, testRecipient }))
+  await client.invokeAsAccount({ feePayer, account, ...step, signers: pick(step.signers) }); // Upgrade
+await getAllowance(client, policy, account);                        // Protect
+```
+
+**Tests**
+
+```bash
+node scripts/test-scanner.mjs
+(cd contracts/ml-dsa-verifier && cargo test)
+(cd contracts/usd-tier-policy && cargo test)
+```
+
+Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identity `pq-deployer` and macOS Keychain): `e2e-testnet.mjs`, `upgrade-existing-testnet.mjs`, `cross-verify.sh`, `build-account-wasm.sh` (rebuilds the OZ account Wasm and checks its hash), `build-evidence.mjs`.
+
+## Use cases
+
+| Use case | Fit | Status |
+|---|---|---|
+| Consumer passkey wallets | Touch ID for daily spending; ML-DSA for large transfers and every admin change | **Implemented** (demo) |
+| Wallet infrastructure / developer tooling | Scanner, upgrade planner and policy for wallets already on OZ accounts | **Implemented** (SDK + contracts) |
+| Corporate treasuries | Staff pay small invoices with passkeys; large transfers need a separately held PQ key | Possible integration |
+| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Possible integration |
+| DAO treasuries | Small grants within a budget, larger ones through the hybrid rule | Possible integration |
+| Escrow / milestones (e.g. Trustless Work) | A smart account as release signer | Investigated only — see Limitations |
+
+## Limitations
+
+- Payments within the allowance are **not** post-quantum protected — the allowance is the user's risk choice.
+- The **oracle is trusted**: a wrong low price raises the effective allowance. Planned: a native-unit cap as well.
+- The scanner reads rules, not code: it does not audit verifier, policy or oracle contracts.
+- Demo key custody: the ML-DSA key lives in browser storage. **After tightening, losing it blocks admin changes** (see SECURITY.md).
+- At most 64 passkey-only spends per rolling 24 h; uninstalling the policy clears the history.
+- Tested with OZ `stellar-accounts` 0.8.0 and XLM only. Not yet tested: Rust integration tests against the real account, multiple operations per transaction, muxed recipients, state archival.
+- Nested calls (tested on testnet, EVIDENCE §3): a transfer made inside another contract still reaches the account as a `transfer` context, so the policy prices and caps it; if the account must also authorize the outer call, only the hybrid rule matches. The SDK itself refuses to sign invocations with sub-invocations, so dApp flows that need them are not supported by the SDK yet.
+- Passkeys are bound to the website's domain: a passkey created on `localhost` cannot sign on the GitHub Pages demo, and vice versa.
+- **Trustless Work:** escrow roles are plain `Address`es, so a smart account can release funds under the hybrid rule, but deploying escrows needs a Trustless Work account and API key, and capping releases by their on-chain amount needs an escrow-aware policy. Out of scope for this submission.
+
+## Roadmap
+
+0. Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.
+1. Native-unit cap next to the USD cap (removes single-oracle trust for large values); optional second oracle.
+2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
+3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.
+4. Rust integration tests against the real account; independent audit; npm package once the API settles.
+5. Separate-device custody and recovery for the ML-DSA key.
+
+## Credits
+
+Builds on **Manatee Wallet** (ML-DSA verifier, MIT, reused unchanged), **OpenZeppelin stellar-contracts** (account, WebAuthn verifier, policy framework), **Reflector**, and Stellar's quantum-readiness docs. Related work: Nido / Perch, LATTICE, AegisQ, brunomlr/mldsa-smart-account-demo, OZ's spending-limit policy — compared in [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
+
+## AI assistance
+
+Built with substantial help from an AI coding assistant (Anthropic's Claude), which wrote much of the code, tests and documentation under the author's direction. The author chose the design, reviewed the results and ran the demos; every reported result comes from an actual run. The security review was AI-assisted and is not an independent audit.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). Third-party code and licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-17T14:22:36.497Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (in-memory)",
+  "threshold_policy_fixture": "CD7GZSQVJ4LDDAFU2NFX6ROFW4MCQW35MSJ3PWVWWTJXWLNUUNWDEG7V",
+  "results": [
+    {
+      "name": "threshold policy 1-of-2 on a rule listing passkey + ML-DSA",
+      "account": "CD6NYSKWM2ML4HDYDGPGBSN44LLHQETYLE6ZUKBPT74OEI52RBFCPPPA",
+      "attack": "succeeded (tx c4dc2660353bc87a899a11a5a16e7489de78708bf4dc34a4d24fddd9fe1682bb)",
+      "scanner": "review",
+      "issues": [
+        "1 rule(s) need manual review: 0.",
+        "No active rule requires ML-DSA."
+      ],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "pass": true
+    },
+    {
+      "name": "leftover passkey-only Default rule next to the hybrid rule",
+      "account": "CDI3PRCTAKU4RTPM5KY7HMFAUHEKGPCNMWYIQMO6HWAKMLOAFPHYNYFJ",
+      "attack": "succeeded (tx 8cf65dd4330ce594fb3b8adbc8848b29f90679cc9d130e18a564339b822e89f5)",
+      "scanner": "unprotected",
+      "issues": [
+        "1 rule(s) let a classical key act without ML-DSA and without a limit: 1."
+      ],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "pass": true
+    },
+    {
+      "name": "passkey-only rule scoped to the account itself (admin calls)",
+      "account": "CBQY7O7CEZOGEVZGH7VFJYNG4JTYQ225BYJHTMDMKFGD2SOYAEVCZ4RM",
+      "attack": "succeeded (tx 090e3b6a024b07f6ed2a7829f73651f4dd71b3deee2338ab8b9d88f3475e191f)",
+      "scanner": "unprotected",
+      "issues": [
+        "1 rule(s) let a classical key act without ML-DSA and without a limit: 1."
+      ],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "pass": true
+    },
+    {
+      "name": "control: hybrid admin rule + allowance rule only",
+      "account": "CDKBLXGW4V44M25JI4HFNXU6QIXHKGG2OI3XLWHHZUOE2KKBKYWGESHB",
+      "attack": "refused #3002",
+      "scanner": "protected",
+      "issues": [],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "pass": true
+    },
+    {
+      "name": "concurrent passkey-only payments, each 60% of the remaining allowance",
+      "each_xlm": 10.106833,
+      "outcomes": [
+        "success 8b207ffa0630cf7361850b78e7a0f0f12e3edabf74769aff329f6b991761cacb",
+        "failed on-chain 9096d10d9e03807eaaba1738721b23aaae18768cd4f4681b79bb7ca814827a51 (transaction failed 9096d10d9e03807eaaba1)"
+      ],
+      "spentUsdAfter": 1.2,
+      "limitUsd": 2,
+      "recordedSpends": 1,
+      "pass": true
+    }
+  ]
+}

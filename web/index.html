@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid PQ Signer — adaptive security for existing Stellar smart accounts</title>
+<meta name="description" content="Everyday payments with passkeys. High-value transactions with an additional post-quantum signature.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%2310b981'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/stellar-sdk/stellar-sdk.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "@stellar/stellar-sdk": "./stellar-shim.js",
+    "@noble/hashes/": "./vendor/noble-hashes/",
+    "@noble/curves/": "./vendor/noble-curves/",
+    "@noble/post-quantum/": "./vendor/noble-post-quantum/"
+  },
+  "scopes": {
+    "./vendor/noble-post-quantum/": {
+      "@noble/hashes/": "./vendor/pq-deps/noble-hashes/",
+      "@noble/curves/": "./vendor/pq-deps/noble-curves/"
+    }
+  }
+}
+</script>
+</head>
+<body>
+<div class="banner" role="note">Testnet only · Unaudited hackathon code · Do not use real funds</div>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="currentColor" opacity=".18"/><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 16.5l3.3 3.3L21.5 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><strong>Hybrid PQ Signer</strong><span>Adaptive security for existing Stellar smart accounts</span></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="dashboard" aria-selected="true">Dashboard</button>
+    <button role="tab" data-tab="demo">Guided demo</button>
+    <button role="tab" data-tab="upgrade">Scan &amp; upgrade</button>
+    <button role="tab" data-tab="developers">Developers</button>
+    <button role="tab" data-tab="about">About</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============================================================ DASHBOARD -->
+<section id="tab-dashboard" class="tab active">
+  <div class="hero">
+    <h1>Adaptive security for existing Stellar smart accounts.<br><em>Scan the risks. Upgrade in place. Protect high-value transactions.</em></h1>
+    <p>Everyday payments with one passkey; above a cumulative USD allowance — and for every admin change — the account also requires a post-quantum ML-DSA signature. Works on OpenZeppelin smart accounts; spending is priced by the Reflector oracle and enforced on-chain. Testnet only, unaudited.</p>
+  </div>
+  <div class="features">
+    <a class="feature" href="#" data-goto="upgrade"><span class="fi">⌕</span><b>Scan</b><span>Reads any OpenZeppelin smart account's rules and lists every path a classical key can still use alone.</span></a>
+    <a class="feature" href="#" data-goto="upgrade"><span class="fi">⇪</span><b>Upgrade</b><span>Adds ML-DSA to the compatible account you already have: add, test, then tighten. Same address, same balance.</span></a>
+    <a class="feature" href="#" data-goto="dashboard-pay"><span class="fi">⇄</span><b>Protect</b><span>Small payments with one passkey; above the USD allowance the contract demands the post-quantum signature too.</span></a>
+  </div>
+
+  <div id="onboard" class="card onboard">
+    <div>
+      <h2>Create a smart account with your passkey</h2>
+      <p>This creates a passkey on this device (Touch ID / Windows Hello), an ML-DSA-44 key and an OpenZeppelin smart account on testnet whose main rule needs <b>both</b>. A throwaway fee-payer account is funded by Friendbot.</p>
+      <p class="fine">Demo key custody: the ML-DSA key is stored in this browser's local storage. That is a demo, not independent production-grade key custody.</p>
+    </div>
+    <button id="btn-setup" class="primary lg">Create with passkey</button>
+  </div>
+
+  <div class="grid">
+    <article class="card" id="card-account">
+      <header><h2>Account</h2><span class="pill" id="acct-state">not created</span></header>
+      <div class="addr"><code id="acct">—</code>
+        <button class="icon" id="btn-copy" title="Copy address" aria-label="Copy address" disabled>⧉</button>
+        <a class="icon" id="lnk-acct" target="_blank" rel="noopener" title="Open in Stellar Expert" aria-label="Open in Stellar Expert" aria-disabled="true">↗</a></div>
+      <div class="kpis">
+        <div><span>Balance</span><b id="bal-xlm">—</b><small id="bal-usd"></small></div>
+        <div><span>XLM / USD</span><b id="price">—</b><small id="price-age"></small></div>
+      </div>
+      <ul class="signers">
+        <li><span class="dot" id="sig-passkey"></span><div><b>Passkey</b><small id="sig-passkey-t">secp256r1 · WebAuthn · not created</small></div></li>
+        <li><span class="dot" id="sig-pq"></span><div><b>ML-DSA-44</b><small id="sig-pq-t">post-quantum · not created</small></div></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-policy">
+      <header><h2>Security policy</h2><span class="pill" id="pol-state">inactive</span></header>
+      <div class="meter" aria-label="Passkey-only allowance used"><div id="meter-fill"></div></div>
+      <div class="kpis">
+        <div><span>Used (24h)</span><b id="pol-used">—</b></div>
+        <div><span>Remaining</span><b id="pol-left">—</b></div>
+        <div><span>Allowance</span><b id="pol-limit">—</b></div>
+      </div>
+      <p class="fine" id="pol-window">The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours after it was made, so there is no midnight reset.</p>
+      <div class="rules">
+        <div><span class="tag pq">Rule <i id="hybrid-rule-id">0</i> · Default</span> Passkey <b>+</b> ML-DSA · anything, incl. admin &amp; upgrades</div>
+        <div><span class="tag pk">Rule <i id="rule-id">–</i> · XLM transfers</span> Passkey only · while within the USD allowance</div>
+      </div>
+      <form id="form-limit" class="inline">
+        <label>Allowance (USD / 24h)<input id="limit" type="number" value="2" min="0.1" step="0.1" inputmode="decimal"></label>
+        <button id="btn-limit" class="secondary" type="submit" disabled>Enable · hybrid sign</button>
+      </form>
+      <p class="fine">Policy changes are admin actions: they always need passkey + ML-DSA. Changing the allowance replaces the rule (2 transactions) and starts a new spending history.</p>
+    </article>
+
+    <article class="card span2" id="card-pay">
+      <header><h2>Send payment</h2><span class="pill">XLM · testnet</span></header>
+      <form id="form-pay" class="pay" onsubmit="return false">
+        <label>Recipient<input id="to" placeholder="G… or C… (default: demo fee payer)" autocomplete="off" spellcheck="false"></label>
+        <label>Amount (XLM)<input id="amount" type="number" value="5" min="0.0000001" step="any" inputmode="decimal"></label>
+      </form>
+      <div class="preview" id="preview">
+        <div class="pv-head"><span>Security preview</span><b id="pv-usd">—</b></div>
+        <div class="pv-body" id="pv-body">Create an account and enable the policy to see how this payment would be authorized.</div>
+      </div>
+      <div class="actions">
+        <button id="btn-send" class="primary" disabled>Authorize &amp; send</button>
+        <button id="btn-force-pk" class="ghost" disabled title="Try with the passkey alone, even if the preview says it will be rejected">Try passkey only</button>
+      </div>
+      <div class="status" id="status" hidden></div>
+    </article>
+
+    <article class="card span2" id="card-activity">
+      <header><h2>Activity</h2><span class="legend"><i class="ok"></i>submitted <i class="rej"></i>rejected in simulation (not submitted, no fee) <i class="err"></i>error</span></header>
+      <ol id="log" class="log"><li class="empty">No activity yet.</li></ol>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ GUIDED DEMO -->
+<section id="tab-demo" class="tab">
+  <div class="hero sm">
+    <h1>Guided demo</h1>
+    <p>Five scenarios on Stellar testnet with your real passkey. Amounts are computed from the live Reflector price and your remaining allowance. Each scenario asks for Touch ID; scenarios that should fail are stopped by the contracts during signed simulation and are never submitted.</p>
+  </div>
+  <div id="demo-gate" class="card gate">Create the account and enable the policy on the Dashboard first.</div>
+  <ol class="scenarios" id="scenarios"></ol>
+</section>
+
+<!-- ============================================================ EXISTING ACCOUNTS -->
+<section id="tab-upgrade" class="tab">
+  <div class="hero sm"><h1>Scan an account. Upgrade it in place.</h1>
+  <p>No new wallet and no migration. An OpenZeppelin smart account keeps its address and balance; its current admin adds an ML-DSA signer and the USD-allowance rule.</p></div>
+  <div class="grid">
+    <article class="card span2">
+      <header><h2>Security scanner</h2><span class="pill">read-only · testnet</span></header>
+      <form id="form-inspect" class="inline"><label>Smart account address<input id="inspect-addr" placeholder="C…" autocomplete="off" spellcheck="false"></label><button class="secondary" id="btn-inspect" type="submit">Scan</button></form>
+      <div id="inspect-out" class="inspect"></div>
+      <p class="fine">Conservative by design: the account is only reported protected when every active rule provably needs ML-DSA or is capped by the USD allowance. Unknown policies, unknown verifiers and unreadable rules are reported for review, never as safe. The scanner does not audit the verifier, policy or oracle contracts themselves.</p>
+    </article>
+    <article class="card span2">
+      <header><h2>Which accounts are supported</h2></header>
+      <table class="support"><thead><tr><th>Account</th><th>Scan</th><th>Upgrade in place</th></tr></thead><tbody>
+        <tr><td>OpenZeppelin <code>stellar-accounts</code> 0.8 smart account (<code>C…</code>)</td><td class="yes">Yes</td><td class="yes">Yes · tested on testnet</td></tr>
+        <tr><td>Other OZ versions or forks with the same interface</td><td class="maybe">Likely</td><td class="maybe">Untested</td></tr>
+        <tr><td>Other smart-account contracts (<code>C…</code>)</td><td class="no">No · reported as unsupported</td><td class="no">No</td></tr>
+        <tr><td>Classic Stellar accounts (<code>G…</code>, seed phrase)</td><td class="no">No</td><td class="no">No · cannot run contract policies; needs a smart account first</td></tr>
+      </tbody></table>
+    </article>
+    <article class="card span2">
+      <header><h2>Account upgrade · live demo</h2><span class="pill" id="legacy-state">not started</span></header>
+      <p>Creates an account that only knows your passkey — standing in for a wallet you already have — and pays 20 XLM with the passkey alone. Then upgrades the <b>same account</b> the way Stellar's upgrade guide recommends — <i>add first, test, then tighten</i> — so the ML-DSA key is proven on-chain before the old path is removed. Each step reads the account's state from the chain, so an interrupted upgrade resumes where it stopped.</p>
+      <ol class="steps" id="legacy-steps">
+        <li data-k="create"><span class="st">Existing wallet: create a passkey-only account and pay 20 XLM with the passkey alone <small>1 Touch ID</small></span><button class="secondary" data-legacy="create">Create</button></li>
+        <li data-k="add"><span class="st"><b>Add</b> a hybrid admin rule (passkey + ML-DSA). Nothing is removed yet <small>1 Touch ID · authorized by the existing passkey</small></span><button class="secondary" data-legacy="add">Add</button></li>
+        <li data-k="test"><span class="st"><b>Test</b> the ML-DSA key: a corrupted signature must fail, the real one moves 1 stroop <small>2 Touch ID</small></span><button class="secondary" data-legacy="test">Test</button></li>
+        <li data-k="protect"><span class="st"><b>Protect</b>: add the passkey-only USD allowance rule <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="protect">Protect</button></li>
+        <li data-k="tighten"><span class="st"><b>Tighten</b>: remove the old passkey-only admin rule, only after the test passed <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="tighten">Tighten</button></li>
+        <li data-k="use"><span class="st">Use the upgraded account on the Dashboard and in the Guided demo</span><button class="secondary" data-legacy="use">Switch</button></li>
+      </ol>
+      <div id="compare" class="compare" hidden></div>
+      <p class="fine">Lockout warning: after <b>Tighten</b> every admin action needs the ML-DSA key; losing it leaves only passkey payments within the allowance. Back the key up before tightening — in this demo it lives in browser storage. Until Tighten, the old passkey-only rule still works (and the scanner still reports the account as unprotected).</p>
+    </article>
+    <article class="card span2">
+      <h2>For wallet developers: the two calls</h2>
+<pre><code>import { createClient, inspectAccount, planUpgrade, usdPolicyParams, getAllowance } from 'hybrid-pq-signer-sdk';
+const client = createClient({ readSource: feePayer.publicKey() });
+let acct = await inspectAccount(client, account);          // Scan: rules, compatibility, risks
+for (const step of planUpgrade(acct, { passkey, mldsa, token, policy, params, tested })) {
+  await client.invokeAsAccount({ feePayer, account, ...step, signers: pick(step.signers) });
+  acct = await inspectAccount(client, account);              // re-plan from chain state after each step
+}
+await getAllowance(client, policy, account);                // Protect: remaining USD allowance</code></pre>
+      <p class="fine">The SDK (<code>sdk/</code>) is what this page runs. Order matters: <code>planUpgrade</code> only offers <b>tighten</b> after the ML-DSA key passed a real test, and refuses accounts with admin rules it does not understand (e.g. threshold policies). Runnable example: <code>sdk/examples/scan-upgrade-protect.mjs</code>.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ DEVELOPERS -->
+<section id="tab-developers" class="tab">
+  <div class="hero sm"><h1>Integrate the policy</h1><p>Any OpenZeppelin <code>stellar-accounts</code> 0.8 smart account can use it. No changes to the account contract.</p></div>
+  <div class="grid">
+    <article class="card span2">
+      <h2>Architecture</h2>
+      <svg class="arch" viewBox="0 0 860 300" role="img" aria-label="Architecture: wallet signs for an OpenZeppelin smart account with two rules; rule 0 needs passkey and ML-DSA, rule 1 needs the passkey and the USD tier policy, which reads the Reflector oracle">
+        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#6b7a90"/></marker></defs>
+        <g font-size="13" fill="#e6edf6">
+          <rect x="20" y="110" width="150" height="70" rx="10" class="b"/><text x="95" y="140" text-anchor="middle">Wallet / dApp</text><text x="95" y="160" text-anchor="middle" class="s">passkey + ML-DSA key</text>
+          <rect x="250" y="40" width="240" height="210" rx="12" class="b2"/><text x="370" y="66" text-anchor="middle">OZ smart account</text>
+          <rect x="268" y="84" width="204" height="62" rx="8" class="r0"/><text x="370" y="108" text-anchor="middle">Admin rule · Default</text><text x="370" y="128" text-anchor="middle" class="s">passkey + ML-DSA (all actions)</text>
+          <rect x="268" y="162" width="204" height="70" rx="8" class="r1"/><text x="370" y="186" text-anchor="middle">Rule 1 · token transfers</text><text x="370" y="206" text-anchor="middle" class="s">passkey only</text><text x="370" y="222" text-anchor="middle" class="s">+ USD tier policy</text>
+          <rect x="570" y="20" width="250" height="56" rx="10" class="b"/><text x="695" y="44" text-anchor="middle">ML-DSA verifier</text><text x="695" y="62" text-anchor="middle" class="s">Manatee format · CAP-87 host fn</text>
+          <rect x="570" y="92" width="250" height="56" rx="10" class="b"/><text x="695" y="116" text-anchor="middle">WebAuthn verifier</text><text x="695" y="134" text-anchor="middle" class="s">OpenZeppelin · secp256r1</text>
+          <rect x="570" y="164" width="250" height="56" rx="10" class="b3"/><text x="695" y="188" text-anchor="middle">USD tier policy</text><text x="695" y="206" text-anchor="middle" class="s">rolling 24h USD budget</text>
+          <rect x="570" y="236" width="250" height="50" rx="10" class="b"/><text x="695" y="266" text-anchor="middle">Reflector oracle (SEP-40)</text>
+        </g>
+        <g stroke="#6b7a90" stroke-width="1.5" fill="none" marker-end="url(#a)">
+          <path d="M170 145H246"/><path d="M472 112C520 112 520 48 566 48"/><path d="M472 120H566"/><path d="M472 200H566"/><path d="M695 220V232"/>
+        </g>
+      </svg>
+    </article>
+    <article class="card">
+      <h2>1 · Install the rule</h2>
+      <p>Call <code>add_context_rule</code> on the account. It is an admin call, so it needs the hybrid rule.</p>
+<pre><code>account.add_context_rule(
+  CallContract(TOKEN),            // only this token
+  "everyday", None,
+  [passkey_signer],               // passkey only
+  { USD_TIER_POLICY: {
+      oracle: REFLECTOR, token: TOKEN,
+      asset: Other("XLM"), token_decimals: 7,
+      daily_limit_usd: 2_0000000,  // 7 decimals
+      max_price_age: 900 } })</code></pre>
+    </article>
+    <article class="card">
+      <h2>2 · Sign payments</h2>
+      <p>Pick the rule per authorization context. Within the allowance sign with the passkey on the everyday rule, otherwise with both signers on rule 0.</p>
+<pre><code>const left = await policy.remaining_usd(account);
+const usd  = await policy.quote_usd(account, rule, amount);
+const hybrid = usd &gt; left;
+signAuthEntry(entry, {
+  ruleIds: [hybrid ? 0 : rule],
+  signers: hybrid ? [passkey, mldsa] : [passkey] });</code></pre>
+      <p class="fine">Reference client: <code>scripts/lib/hybrid.mjs</code> and <code>web/lib.js</code> (auth digest, AuthPayload, WebAuthn data, invocation check before signing).</p>
+    </article>
+    <article class="card span2">
+      <h2>Testnet contracts</h2>
+      <table class="contracts" id="contracts"></table>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ ABOUT -->
+<section id="tab-about" class="tab">
+  <div class="hero sm"><h1>Adaptive security, not another wallet</h1>
+  <p>Post-quantum signatures are large and costly. Requiring them for every coffee makes wallets slow; never requiring them leaves treasuries exposed. This module lets an account decide by value: what matters gets the extra signature.</p></div>
+  <div class="grid">
+    <article class="card span2">
+      <h2>Where it fits</h2>
+      <div class="uses">
+        <div><span class="badge impl">Implemented</span><h3>Consumer wallets</h3><p>Passkey UX for daily spending; ML-DSA confirmation only for large transfers and every account change.</p></div>
+        <div><span class="badge impl">Implemented</span><h3>Wallet infrastructure</h3><p>A drop-in OZ policy contract plus reference client code for wallets built on smart accounts.</p></div>
+        <div><span class="badge future">Possible integration</span><h3>Corporate treasuries</h3><p>Operations staff pay small invoices with passkeys; large movements need a second, post-quantum key held separately.</p></div>
+        <div><span class="badge future">Possible integration</span><h3>AI agent payments</h3><p>An agent's key spends within a USD budget; anything above needs a human's hybrid signature.</p></div>
+        <div><span class="badge future">Investigating</span><h3>Escrow &amp; milestones</h3><p>A smart account as Trustless Work release signer, so releasing large escrows needs the hybrid rule.</p></div>
+        <div><span class="badge future">Possible integration</span><h3>DAO treasuries</h3><p>Small grants within a budget; larger ones via the hybrid rule or governance.</p></div>
+      </div>
+    </article>
+    <article class="card">
+      <h2>What is enforced on-chain</h2>
+      <ul class="checks">
+        <li>Passkey-only spending is capped by a cumulative USD amount over a rolling 24h window, shared across tokens and rules.</li>
+        <li>Only <code>transfer(from = account)</code> on the configured token; <code>approve</code>, burns and other calls need both signatures.</li>
+        <li>Signer, rule and policy changes, <code>execute</code> and upgrades always need passkey + ML-DSA.</li>
+        <li>Missing, stale (&gt;15 min), future or non-positive prices reject the payment. USD values round up.</li>
+        <li>Replays are rejected by Soroban nonces.</li>
+      </ul>
+    </article>
+    <article class="card">
+      <h2>Limitations</h2>
+      <ul class="limits">
+        <li>Payments under the allowance are authorized by the passkey alone and are <b>not post-quantum protected</b>.</li>
+        <li>The oracle is trusted: a wrong low price raises the effective allowance.</li>
+        <li>At most 64 passkey-only payments per 24h.</li>
+        <li>The demo keeps the ML-DSA key in browser storage. Real wallets need separate custody and recovery.</li>
+        <li>Testnet only, unaudited. An independent review found no critical issues; that is not an audit.</li>
+      </ul>
+    </article>
+    <article class="card span2">
+      <h2>Credits</h2>
+      <p>ML-DSA verifier from <b>Manatee Wallet</b> (Lightsail Network, MIT), used unchanged for format compatibility. Account, WebAuthn verifier and policy interface from <b>OpenZeppelin stellar-contracts</b> (MIT). Prices from <b>Reflector</b>. Related work: Manatee, Nido/Perch, LATTICE, AegisQ, the ML-DSA smart-account demo, OZ issue #1014. Built with AI assistance (Claude); reviewed and tested as described in the repository.</p>
+    </article>
+  </div>
+</section>
+</main>
+
+<footer class="foot">Hybrid PQ Signer · Stellar testnet · unaudited · MIT</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

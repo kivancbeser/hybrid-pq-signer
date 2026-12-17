@@ -1,0 +1,130 @@
+# Submission materials
+
+Drafts for the hackathon forms (English). Nothing has been submitted automatically. Testnet only, unaudited.
+
+## Title
+Hybrid PQ Signer
+
+## Tagline
+Adaptive security for existing Stellar smart accounts.
+
+## Links
+- Repository: https://github.com/kivancbeser/hybrid-pq-signer
+- Live demo (testnet): https://kivancbeser.github.io/hybrid-pq-signer/
+- Evidence (explorer links): https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md
+- Judges' guide: https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md
+
+## Short description (≈50 words)
+Hybrid PQ Signer helps wallets make existing OpenZeppelin smart accounts quantum-ready without changing their address. **Scan** finds every path a classical key can still use alone. **Upgrade** adds passkey + ML-DSA authorization in the add–test–tighten order. **Protect** keeps small payments to one passkey within an on-chain, Reflector-priced USD allowance.
+
+## Detailed description
+Protocol 30 made ML-DSA signatures verifiable on Stellar. Two practical problems remain.
+
+- **Size.** ML-DSA authorizations are large. In our testnet runs a payment signed with passkey + ML-DSA is 5.6 kB, against 2.2 kB for a passkey-only one. Requiring ML-DSA for every payment makes everyday use heavy.
+- **Existing accounts.** The accounts people already have are passkey-only, and upgrading them is easy to get wrong. A threshold policy, a leftover rule, or a rule scoped to the account itself can leave a classical-only path open while the account looks upgraded.
+
+Hybrid PQ Signer is infrastructure for wallet teams, not a new wallet. It has three parts.
+
+1. **Scan.** Reads an account's authorization rules on-chain and reports, for each one, whether a classical key alone can act. It is conservative. Unknown policies, unknown verifiers, unreadable rules and expiring admin rules give *review*, never *protected*. Classic G-accounts and non-OZ contracts are reported as unsupported.
+2. **Upgrade.** Follows Stellar's *Adding ML-DSA to an Existing Account* guidance.
+   - Add a non-expiring passkey + ML-DSA admin rule, without removing anything.
+   - Prove it on-chain. A corrupted signature and a different key must be refused.
+   - Add the allowance rule.
+   - Only then remove the old passkey-only admin rule.
+
+   Progress is read from the chain, so an interrupted upgrade resumes safely. The address and balance never change.
+3. **Protect.** A reusable OpenZeppelin policy contract keeps a cumulative rolling-24-hour USD budget per account, priced by Reflector.
+   - Payments within the budget need one passkey.
+   - Larger payments and every admin change or code upgrade need the ML-DSA signature too.
+   - Splitting payments, concurrent submissions, other tokens and payments made through another contract all count against the same budget.
+
+Delivered as Soroban contracts, a small JavaScript SDK with TypeScript declarations, and a web demo built on that SDK. Each visitor's browser creates its own testnet keys.
+
+## Problem and solution
+| Problem | Solution |
+|---|---|
+| ML-DSA on every payment makes wallets heavy (5.6 kB vs 2.2 kB envelopes). | Require it only above a cumulative USD allowance and for admin actions. |
+| Existing passkey-only accounts hold the funds, and new wallets mean migrations. | Upgrade in place: same address, same balance. |
+| Upgrades are easy to get wrong (threshold bypasses, leftover admin rules). | A scanner that refuses to call unknown setups secure, and a planner that only tightens after the ML-DSA key is proven on-chain. |
+| Per-transaction limits can be split. | A cumulative rolling budget, enforced on-chain and tested under concurrency and nested calls. |
+
+## Technical architecture
+- **Account:** OpenZeppelin `stellar-accounts` 0.8.0 multisig account, unchanged.
+  - Rule A (`Default`): passkey + ML-DSA, no policy, so both are required.
+  - Rule B (`CallContract(XLM)`): passkey + USD tier policy.
+- **Verifiers:** OpenZeppelin WebAuthn verifier (P-256); ML-DSA verifier with Manatee Wallet's source, unchanged (MIT), CAP-87 host functions.
+- **Policy:** `usd-tier-policy`, soroban-sdk 28, 18 unit tests.
+  - Reflector SEP-40 prices; stale, future and non-positive prices are refused.
+  - USD rounded up; at most 64 spends per window, failing closed beyond that.
+  - Only `transfer(from = account)` on the configured token passes.
+- **SDK:** `inspectAccount`, `planUpgrade`, `usdPolicyParams`, `getAllowance`, `prepareAccountCall` (signs only the exact requested invocation).
+- **Demo:** static site on GitHub Pages; dependencies pinned and vendored.
+
+Diagram: README → Architecture.
+
+## Innovation and ecosystem impact
+- **What already exists:**
+  - Hybrid passkey + ML-DSA wallets (Manatee).
+  - In-place upgrade guidance (Stellar docs).
+  - Token-unit spending limits (OpenZeppelin).
+- **What we combine:** to our knowledge, no public project brings these together as reusable tooling for **existing** OZ accounts:
+  - a conservative risk scanner;
+  - an upgrade planner that enforces add–test–tighten;
+  - an oracle-priced cumulative allowance that decides when the post-quantum signature is required.
+- **No priority claims:** we claim neither to be first nor any adoption. See [PRIOR_ART.md](PRIOR_ART.md).
+- **Ecosystem impact:**
+  - Any wallet on OZ smart accounts can adopt this without redeploying user accounts.
+  - The scanner flags configurations, such as OZ's threshold-policy example, that can quietly make ML-DSA optional.
+
+## Testnet evidence
+See [EVIDENCE.md](EVIDENCE.md). Highlights:
+
+- **Real Touch ID passkey:** account `CD3IFJ2…ADMFZ`, with a hybrid-signed policy installation verified on-chain. Listed separately from all software-passkey runs.
+- **Software passkey runs:**
+
+  | Suite | Result |
+  |---|---|
+  | SDK upgrade add → test → protect → tighten + adaptive payments | 16/16 |
+  | Adversarial configurations + concurrency | 5/5 |
+  | Nested calls | 5/5 |
+  | Earlier direct upgrade with failure paths | 23/23 |
+  | End-to-end payments | 18/18 |
+
+- **Unit tests:** verifier 6/6, policy 18/18, scanner 19/19.
+- **Cross-check:** identical results against Manatee's deployed verifier.
+- **Measured:** passkey payment 2.2 kB; hybrid payment 5.6 kB / 0.0022 XLM.
+
+## Honest status
+- Testnet only, unaudited, not production-ready.
+- Tested with OZ 0.8.0 and XLM only.
+- The oracle is trusted.
+- Payments within the allowance are not post-quantum protected.
+- The ML-DSA key is kept in browser storage in the demo.
+- The in-place upgrade has not yet been run with a real Touch ID device. Until that run is recorded, the upgrade evidence uses a software passkey.
+- Built with substantial AI assistance (see README).
+
+## 90-second video script
+| Time | Screen | Voice-over |
+|---|---|---|
+| 0:00–0:08 | Live demo, Dashboard: Scan / Upgrade / Protect | "Hybrid PQ Signer: adaptive security for the Stellar smart accounts people already have." |
+| 0:08–0:20 | Scan & upgrade → scan a passkey-only account | "The scanner reads the account's rules on-chain. One passkey can do everything, including upgrades. Unprotected." |
+| 0:20–0:30 | Step 1: Touch ID pays 20 XLM alone | "One classical key moves any amount." |
+| 0:30–0:48 | Add → Test (corrupted signature refused, then the real test) | "We add a passkey plus ML-DSA rule, remove nothing, and prove the new key on-chain. A corrupted signature is refused." |
+| 0:48–1:00 | Protect → Tighten; before/after table | "Then the allowance rule, then the old path is removed. Same address, same balance. Large payments and admin changes now need ML-DSA." |
+| 1:00–1:15 | Guided demo: small payment (2.2 kB) · large passkey-only → #5110 · large hybrid → success (5.6 kB) | "Everyday payments stay light. Above the USD allowance, the contract demands the post-quantum signature." |
+| 1:15–1:25 | Developers tab, SDK snippet, EVIDENCE.md | "It's an SDK and a reusable OpenZeppelin policy, and every claim links to a testnet transaction." |
+| 1:25–1:30 | Testnet banner | "Testnet only, unaudited, MIT. Built for Stellar wallets." |
+
+Record with a real passkey on the live demo. If any software-passkey footage is used, say so on screen.
+
+## Evidence checklist
+- [x] Public repository: README, run instructions, licence, third-party notices, SECURITY.md
+- [x] Testnet contract IDs and transaction hashes
+- [x] Real Touch ID evidence kept separate from software-passkey runs
+- [x] Add → test → tighten; adversarial, concurrency and nested-call tests
+- [x] Unit tests, TypeScript check, cross-verification with Manatee's verifier
+- [x] Measured transaction sizes and fees
+- [x] Prior-art comparison; no "first" claims; AI-assistance disclosure
+- [ ] Live demo verified after deployment (see STATUS.md)
+- [ ] Real Touch ID run of the in-place upgrade on the live demo
+- [ ] Demo video

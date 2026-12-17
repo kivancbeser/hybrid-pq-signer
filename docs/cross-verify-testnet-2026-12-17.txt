@@ -1,0 +1,9 @@
+ℹ️  Contract alias 'pq-mldsa-verifier' references CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF on network 'Test SDF Network ; September 2015'
+case                               ours                         manatee                     
+ml_dsa_44/valid                    true                         true                        
+ml_dsa_44/empty_context            REJECT(Error(Crypto, InvalidInput)) REJECT(Error(Crypto, InvalidInput))
+ml_dsa_65/valid                    true                         true                        
+ml_dsa_65/empty_context            REJECT(Error(Crypto, InvalidInput)) REJECT(Error(Crypto, InvalidInput))
+ml_dsa_87/valid                    true                         true                        
+ml_dsa_87/empty_context            REJECT(Error(Crypto, InvalidInput)) REJECT(Error(Crypto, InvalidInput))
+ml_dsa_44/swapped_public_key       REJECT(Error(Contract, #4102)) REJECT(Error(Contract, #4102))

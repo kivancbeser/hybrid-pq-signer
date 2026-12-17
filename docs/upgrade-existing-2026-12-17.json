@@ -1,0 +1,236 @@
+{
+  "date": "2026-12-17",
+  "network": "testnet",
+  "signer": "software P-256 passkey (scripts/lib/hybrid.mjs softPasskey)",
+  "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+  "recipient": "GAM4N7XJW4VEIUNQDYWJNWLZUQHIJZJDRT74U3UWWLD66C6CEGAM4MU7",
+  "funded_xlm": 100,
+  "results": [
+    {
+      "phase": "before",
+      "name": "large payment 20 XLM with the passkey alone (no protection yet)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "7fb2e789a7088b03e61f435f4628e31f9a7ffb6034380383984e0b268f121b3d",
+      "pass": true
+    },
+    {
+      "phase": "stage 1",
+      "name": "add_signer(rule 0, ML-DSA-44) signed by the existing passkey",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "289d3375dd5d84af7a5f6aca239d40b2ab1b3e23a955652a85265bd19531128c",
+      "pass": true
+    },
+    {
+      "phase": "interrupted",
+      "name": "retrying stage 1 after a lost confirmation (passkey + ML-DSA) -> DuplicateSigner, nothing added twice",
+      "expect": "Error(Contract, #3007)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3007)",
+      "pass": true
+    },
+    {
+      "phase": "interrupted",
+      "name": "small payment 1 XLM with the passkey alone -> needs ML-DSA until stage 2",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "interrupted",
+      "name": "payment 1 XLM with passkey + ML-DSA still works (no lockout)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "aaa82771bbdb38e79bb7c5f630ae7b455198b18cc02e0b6ad23e568763361a4f",
+      "pass": true
+    },
+    {
+      "phase": "stage 2 failed",
+      "name": "allowance rule with invalid policy params (max_price_age 0) -> policy refuses install",
+      "expect": "Error(Contract, #5102)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #5102)",
+      "pass": true
+    },
+    {
+      "phase": "stage 2 failed",
+      "name": "allowance rule signed by the passkey alone -> refused",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "stage 2",
+      "name": "add_context_rule \"everyday\" + USD policy with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "58670540435d9304516ec83be43d9ccc2c3f1b7a57810b9e71bb155f4385062f",
+      "pass": true
+    },
+    {
+      "phase": "after",
+      "name": "small payment 5 XLM with the passkey alone (everyday rule)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "c19b28a2570f3c3b3210bf02cee418b249f863ef2e4d3a04ac9debb7db0ad8c9",
+      "pass": true
+    },
+    {
+      "phase": "after",
+      "name": "large payment 20 XLM with the passkey alone on rule 0 -> needs ML-DSA",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "after",
+      "name": "large payment 20 XLM with the passkey alone on the everyday rule -> over the USD allowance",
+      "expect": "Error(Contract, #5110)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #5110)",
+      "pass": true
+    },
+    {
+      "phase": "after",
+      "name": "large payment 20 XLM with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "dcf4a26236ff3d1b49c5b00976ae4da6b80db6dc04d03a702b0f29744262978a",
+      "pass": true
+    },
+    {
+      "phase": "after",
+      "name": "remove the ML-DSA signer with the passkey alone -> refused",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "lockout",
+      "name": "a different ML-DSA key cannot stand in for the registered one",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "rotation",
+      "name": "add a new ML-DSA signer (passkey + current ML-DSA)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "9166656ffe66ee31962bf9a3cd80134ff1574b4734035f673265641d05aa1902",
+      "pass": true
+    },
+    {
+      "phase": "rotation",
+      "name": "remove the old ML-DSA signer (rule 0 now needs passkey + old + new)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "dffa2a815b6636668f5a90d7c33061ca924d14268351d489ab36f6a080c81185",
+      "pass": true
+    },
+    {
+      "phase": "rotation",
+      "name": "old ML-DSA key no longer accepted",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "phase": "rotation",
+      "name": "payment 2 XLM with passkey + rotated ML-DSA key",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "23f527d724f3726c9d524e250b4a3a1c402165c92be34e1abdf36c309969d7d7",
+      "pass": true
+    }
+  ],
+  "scans": [
+    {
+      "phase": "before",
+      "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+      "status": "unprotected",
+      "passkeyAlone": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "rules": 1,
+      "balance_xlm": 100,
+      "balance_consistent": true,
+      "expectStatus": "unprotected",
+      "pass": true
+    },
+    {
+      "phase": "interrupted after stage 1",
+      "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+      "status": "protected",
+      "passkeyAlone": {
+        "smallPayment": false,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": 1,
+      "balance_xlm": 80,
+      "balance_consistent": true,
+      "expectStatus": "protected",
+      "pass": true
+    },
+    {
+      "phase": "after failed stage 2",
+      "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+      "status": "protected",
+      "passkeyAlone": {
+        "smallPayment": false,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": 1,
+      "balance_xlm": 79,
+      "balance_consistent": true,
+      "expectStatus": "protected",
+      "pass": true
+    },
+    {
+      "phase": "upgraded",
+      "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+      "status": "protected",
+      "passkeyAlone": {
+        "smallPayment": true,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": 2,
+      "balance_xlm": 79,
+      "balance_consistent": true,
+      "expectStatus": "protected",
+      "pass": true
+    },
+    {
+      "phase": "after rotation",
+      "account": "CAZQT2UAPK6R332OTJET437GJGJAOHKWJEOHVO2KJTXTIZIRD4KOB4GJ",
+      "status": "protected",
+      "passkeyAlone": {
+        "smallPayment": true,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": 2,
+      "balance_xlm": 52,
+      "balance_consistent": true,
+      "expectStatus": "protected",
+      "pass": true
+    }
+  ]
+}

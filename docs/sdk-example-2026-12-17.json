@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-17T14:19:52.107Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (in-memory)",
+  "steps": [
+    {
+      "label": "before: 20 XLM with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "a0dd7c8ee2c6bf669b230e84afdce5596eef07e19134cadde89320360ef4d747",
+      "pass": true
+    },
+    {
+      "label": "add: Adds a rule; removes nothing. The old passkey-only rule keeps working.",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "5dde3a2ce0ea2b75d30e5a0f30762d151ee71f317be139209dcf0cb79ead1d5a",
+      "pass": true
+    },
+    {
+      "label": "test: 1 stroop through the new rule with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "42d902d5f6267a50ea15945765663f4cf3557d498616d06d274d1dab7b0cade8",
+      "pass": true
+    },
+    {
+      "label": "test: same call with one flipped ML-DSA signature byte",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "HostError: Error(Auth, InvalidAction)",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "test: same call with a different ML-DSA key",
+      "expect": "#3002",
+      "outcome": "rejected",
+      "error": "#3002",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "protect: Passkey-only payments within the USD allowance.",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "9d7e9ea73523d1d88ae362df6373a4735a520d213474aba23fcae89a7d4ccbd0",
+      "pass": true
+    },
+    {
+      "label": "tighten: Removes passkey-only admin rule 0. Precondition checked: non-expiring Default rule 1 needs ML-DSA.",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "8828ab3adf34399b12f0e813e2de52498a2f6893c99679036ff59a4aee9c987f",
+      "pass": true
+    },
+    {
+      "label": "small 5 XLM, passkey alone (everyday rule)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "60b6884b0a64db0413f69389a60546cd88b80b7ad154d34af29904186afa6d4a",
+      "pass": true
+    },
+    {
+      "label": "large 20 XLM, passkey alone (everyday rule) -> over allowance",
+      "expect": "#5110",
+      "outcome": "rejected",
+      "error": "#5110",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "large 20 XLM, passkey alone (hybrid rule) -> ML-DSA missing",
+      "expect": "#3002",
+      "outcome": "rejected",
+      "error": "#3002",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "large 20 XLM, passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "6b99c83c8dd4aae2fbdf7b13120db236b4ac7f704f1287ae5df0b83b420f1ec6",
+      "pass": true
+    },
+    {
+      "label": "re-add a passkey-only admin rule with the passkey alone -> refused",
+      "expect": "#3002",
+      "outcome": "rejected",
+      "error": "#3002",
+      "stage": "simulation",
+      "pass": true
+    }
+  ],
+  "scans": [
+    {
+      "label": "before",
+      "account": "CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR",
+      "compatibility": "tested",
+      "status": "unprotected",
+      "issues": [
+        "1 rule(s) let a classical key act without ML-DSA and without a limit: 0.",
+        "No active rule requires ML-DSA."
+      ],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "rules": [
+        0
+      ],
+      "balanceXlm": 100,
+      "pass": true
+    },
+    {
+      "label": "after add (old passkey-only rule still active)",
+      "account": "CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR",
+      "compatibility": "tested",
+      "status": "unprotected",
+      "issues": [
+        "1 rule(s) let a classical key act without ML-DSA and without a limit: 0."
+      ],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": true,
+        "adminChange": true,
+        "upgradeCode": true
+      },
+      "rules": [
+        0,
+        1
+      ],
+      "balanceXlm": 80,
+      "pass": true
+    },
+    {
+      "label": "upgraded",
+      "account": "CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR",
+      "compatibility": "tested",
+      "status": "protected",
+      "issues": [],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": [
+        1,
+        2
+      ],
+      "balanceXlm": 79.9999999,
+      "pass": true
+    },
+    {
+      "label": "final",
+      "account": "CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR",
+      "compatibility": "tested",
+      "status": "protected",
+      "issues": [],
+      "passkeyAloneCan": {
+        "smallPayment": true,
+        "largePayment": false,
+        "adminChange": false,
+        "upgradeCode": false
+      },
+      "rules": [
+        1,
+        2
+      ],
+      "balanceXlm": 54.9999999,
+      "pass": true
+    }
+  ],
+  "measurements": [
+    {
+      "label": "before: 20 XLM with the passkey alone",
+      "signers": [
+        "passkey (software)"
+      ],
+      "envelopeBytes": 1732,
+      "feeChargedStroops": 1006066,
+      "cpuInsns": 5329697
+    },
+    {
+      "label": "add: Adds a rule; removes nothing. The old passkey-only rule keeps working.",
+      "signers": [
+        "passkey (software)"
+      ],
+      "envelopeBytes": 2484,
+      "feeChargedStroops": 619440,
+      "cpuInsns": 7364385
+    },
+    {
+      "label": "test: 1 stroop through the new rule with passkey + ML-DSA",
+      "signers": [
+        "passkey (software)",
+        "ml-dsa-44"
+      ],
+      "envelopeBytes": 5748,
+      "feeChargedStroops": 974267,
+      "cpuInsns": 7786685
+    },
+    {
+      "label": "protect: Passkey-only payments within the USD allowance.",
+      "signers": [
+        "passkey (software)",
+        "ml-dsa-44"
+      ],
+      "envelopeBytes": 7388,
+      "feeChargedStroops": 746686,
+      "cpuInsns": 10886194
+    },
+    {
+      "label": "tighten: Removes passkey-only admin rule 0. Precondition checked: non-expiring Default rule 1 needs ML-DSA.",
+      "signers": [
+        "passkey (software)",
+        "ml-dsa-44"
+      ],
+      "envelopeBytes": 5468,
+      "feeChargedStroops": 22068,
+      "cpuInsns": 8499463
+    },
+    {
+      "label": "small 5 XLM, passkey alone (everyday rule)",
+      "signers": [
+        "passkey (software)"
+      ],
+      "envelopeBytes": 2212,
+      "feeChargedStroops": 2208321,
+      "cpuInsns": 7650266
+    },
+    {
+      "label": "large 20 XLM, passkey + ML-DSA",
+      "signers": [
+        "passkey (software)",
+        "ml-dsa-44"
+      ],
+      "envelopeBytes": 5748,
+      "feeChargedStroops": 22164,
+      "cpuInsns": 7786008
+    }
+  ],
+  "account": "CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR",
+  "recipient": "GBJUGL5NB3BHKTFOLNSWFY3YUCPWX24U3TBIISVCZZXEFCT5KFBUIRBZ"
+}

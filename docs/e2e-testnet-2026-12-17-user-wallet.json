@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-17",
+  "network": "testnet",
+  "recipient": "GDC7HIKHUT5U5X4UTEWM6HFKIMREXU77M2FHPMB5JLRXVADKLOERVYK3",
+  "contracts": {
+    "network": "testnet",
+    "mldsa_verifier": "CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF",
+    "account": "CC5NE3K6G6CZRGL4NBG6XVYTNQBNSQZBPF3UJK7UTPISZCJ6OEEZMFB4",
+    "funded": true,
+    "everyday_rule_tx": "8a99e0f40d512cb5133cf79e5a3f6a3e3bda1903f0584c2316e1a5d3f4a5dbd6",
+    "usd_tier_policy": "CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU",
+    "xlm_sac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "reflector": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "p256_verifier": "CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6"
+  },
+  "daily_limit_usd": 2,
+  "results": [
+    {
+      "name": "auth digest: JS == account.auth_digest()",
+      "expect": "equal",
+      "outcome": "equal",
+      "pass": true
+    },
+    {
+      "name": "admin add_context_rule with passkey only (rule 0) is rejected",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "admin add_context_rule \"everyday\" + USD policy with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "8a99e0f40d512cb5133cf79e5a3f6a3e3bda1903f0584c2316e1a5d3f4a5dbd6",
+      "cpu": 10890886,
+      "pass": true
+    },
+    {
+      "name": "small payment 5 XLM, passkey only (everyday rule)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "fbfd7510945f21d599e2d81102a981b65cbc393d17fd355a0d7fe8b918710c39",
+      "cpu": 7649347,
+      "pass": true
+    },
+    {
+      "name": "large payment 20 XLM, passkey only (everyday rule) -> daily USD limit",
+      "expect": "Error(Contract, #5110)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #5110)",
+      "pass": true
+    },
+    {
+      "name": "large payment 20 XLM, passkey only on hybrid rule 0 -> missing ML-DSA",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "large payment 20 XLM, ML-DSA only on hybrid rule 0 -> missing passkey",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "large payment 20 XLM, passkey + ML-DSA (hybrid rule 0)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "741e0175acfd43a8d53f64a4f0153f0d1a96ed8847b6bf7731396c000500c887",
+      "cpu": 7785864,
+      "pass": true
+    },
+    {
+      "name": "split payment #1: 5 XLM passkey only",
+      "expect": "any",
+      "outcome": "success",
+      "hash": "7e830811d809f0728b9de4273a98bdf379ea5e33bfff2d62a9ec16a984d1c15c",
+      "cpu": 7664439,
+      "pass": true
+    },
+    {
+      "name": "split payment #2: 5 XLM passkey only",
+      "expect": "any",
+      "outcome": "success",
+      "hash": "7bd5064e17ce561dc6b593d3954a9e419685bc7c8fe3dd1fe27f1d1cd43c8a3c",
+      "cpu": 7687231,
+      "pass": true
+    },
+    {
+      "name": "split payment #3: 5 XLM passkey only",
+      "expect": "any",
+      "outcome": "rejected",
+      "error": "Error(Contract, #5110)",
+      "pass": true
+    },
+    {
+      "name": "splitting stops at the daily USD limit",
+      "expect": "stopped by #5110",
+      "outcome": "stopped after 2 more small payments",
+      "pass": true
+    },
+    {
+      "name": "approve() with passkey only (everyday rule) -> policy NotAllowed",
+      "expect": "Error(Contract, #5105)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #5105)",
+      "pass": true
+    },
+    {
+      "name": "remove_context_rule(1) with passkey only via everyday rule -> wrong context",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "upgrade() with passkey only on rule 0 -> rejected",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "execute(token.transfer) with passkey only via everyday rule -> wrong context",
+      "expect": "Error(Contract, #3002)",
+      "outcome": "rejected",
+      "error": "Error(Contract, #3002)",
+      "pass": true
+    },
+    {
+      "name": "hybrid payment 1 XLM (to replay)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "6cbc4b0cfb53d26095d9b8eaa1ee03f1e56648010bc89d923bc2f305dba07ea1",
+      "pass": true
+    },
+    {
+      "name": "replay of the same signed auth entry -> nonce already used",
+      "expect": "Error(Auth, ExistingValue)",
+      "outcome": "rejected",
+      "error": "Error(Auth, ExistingValue)",
+      "pass": true
+    }
+  ]
+}
