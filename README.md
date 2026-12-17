@@ -1,5 +1,11 @@
 # Hybrid PQ Signer
 
+[![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
+[![live demo](https://img.shields.io/badge/live%20demo-testnet-2ea44f)](https://kivancbeser.github.io/hybrid-pq-signer/)
+[![network](https://img.shields.io/badge/network-Stellar%20testnet%20only-orange)](docs/EVIDENCE.md)
+[![status](https://img.shields.io/badge/status-unaudited-red)](SECURITY.md)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Adaptive security for existing Stellar smart accounts.**
 
 **Live demo:** https://kivancbeser.github.io/hybrid-pq-signer/ (Stellar testnet) · **Judges:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
