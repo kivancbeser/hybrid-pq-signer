@@ -1,4 +1,4 @@
-# v0.1.0-hackathon — draft (not published)
+# v0.1.0-hackathon
 
 **Hybrid PQ Signer: adaptive security for existing Stellar smart accounts.** Stellar testnet only · unaudited · MIT.
 
@@ -34,4 +34,4 @@
 - The real Touch ID run is documented separately from software-authenticator runs.
 
 ## Media
-Demo video, teaser, GIF and thumbnail will be attached once the owner approves them.
+Attached to the GitHub release: `demo-90s.mp4` (≈92 s), `teaser-30s.mp4` (≈31 s), `thumbnail.png`. App footage was recorded on the live testnet demo with Chrome's virtual authenticator (a software passkey, disclosed on screen), not Touch ID. Sped-up parts are labelled TIME-LAPSE.

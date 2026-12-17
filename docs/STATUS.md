@@ -83,5 +83,4 @@ All work is testnet-only and unaudited.
 - Live demo: the upgrade and demo panels now refresh right after the passkey is created. Found while recording the automated demo.
 - CI green on `main`, including the optional testnet job (run 50089237137).
 - Submission package expanded in docs/SUBMISSION.md, with prior art from Stellar hackathon builds via Stellar Raven/Scout.
-- Release notes drafted: docs/RELEASE_NOTES_v0.1.0-hackathon.md. The release is not published.
-- Demo video produced locally from the live testnet demo with a disclosed software passkey. Not published.
+- Release v0.1.0-hackathon published with the owner's approval (notes: docs/RELEASE_NOTES_v0.1.0-hackathon.md). It includes the demo video, teaser and thumbnail, recorded on the live testnet demo with a disclosed software passkey.

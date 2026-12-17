@@ -15,7 +15,7 @@ Adaptive security for existing Stellar smart accounts.
 Open / Builder Tools. Hybrid PQ Signer is reusable infrastructure for wallet developers: a policy contract, an SDK and a reference demo.
 
 ## Links
-- Video: *pending the owner's approval* (local files: demo-90s.mp4, teaser-30s.mp4)
+- Video: https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.1.0-hackathon (demo-90s.mp4, teaser-30s.mp4)
 - Repository: https://github.com/kivancbeser/hybrid-pq-signer
 - Live demo (testnet): https://kivancbeser.github.io/hybrid-pq-signer/
 - Evidence (explorer links): https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md
