@@ -1,0 +1,61 @@
+# Reproducible checks. No secrets, no signing credentials, no deployments.
+# The optional testnet job (manual trigger only) creates throwaway keys with Friendbot at run time.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      testnet:
+        description: "Also run the SDK example against Stellar testnet (Friendbot keys, no secrets)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        contract: [ml-dsa-verifier, usd-tier-policy]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: cargo test (locked)
+        working-directory: contracts/${{ matrix.contract }}
+        run: cargo test --locked
+
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned dependencies (no install scripts)
+        run: |
+          (cd scripts && npm ci --ignore-scripts)
+          (cd sdk && npm ci --ignore-scripts)
+      - run: node scripts/test-scanner.mjs
+      - name: SDK type declarations
+        working-directory: sdk
+        run: npm run typecheck
+      - name: Vendored web dependencies match the pinned packages
+        run: |
+          cp -r web/vendor /tmp/vendor-committed
+          ./scripts/vendor-web.sh
+          diff -r /tmp/vendor-committed web/vendor
+      - run: cd sdk && npm audit --omit=dev
+
+  testnet:
+    if: github.event_name == 'workflow_dispatch' && inputs.testnet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: sdk
+        run: npm ci --ignore-scripts && node examples/scan-upgrade-protect.mjs
