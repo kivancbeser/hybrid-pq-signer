@@ -12,6 +12,7 @@ Reviewed 2026-12-17 from public repositories and documentation. Rows other than 
 | **LATTICE** | OZ policy requiring ML-DSA per call; Ed25519; token-unit allowances | Policy-based ML-DSA on OZ accounts | Ours: passkey as everyday signer, USD pricing, upgrade path for existing accounts |
 | **AegisQ** | Reflector USD limit inside a custom account | Oracle-priced limit | Custom account rather than a reusable OZ policy; no in-place upgrade of existing OZ accounts |
 | **brunomlr/mldsa-smart-account-demo** | ML-DSA verifier for OZ accounts (demo) | ML-DSA External signer | No allowance, scanner or planner |
+| **Agent spending-limit builds at Stellar hackathons** (e.g. StellarGuard, SpendGuard, Watchdog, OrbitSafe — Stellar Hacks: Agents; found via Stellar Raven/Scout, 2026-12-17) | On-chain spending rules for AI-agent wallets | Contract-enforced spending limits | Agent wallets with their own limit contracts; none of those found add post-quantum signatures or upgrade existing OZ accounts |
 | **Crossmint smart wallets v3** (per Stellar docs, unreleased) | Upgrade and migration path for custom accounts | In-place upgrade | Different account family (custom `__check_auth`) |
 
 ## What we think is new

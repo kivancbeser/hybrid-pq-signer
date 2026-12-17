@@ -1,6 +1,9 @@
 # Submission materials
 
-Drafts for the hackathon forms (English). Nothing has been submitted automatically. Testnet only, unaudited.
+Copy-ready answers for the hackathon forms (English). Nothing has been submitted automatically. Testnet only, unaudited.
+
+**Build Your Bridge:** the official form was not publicly available to us, so every field below is written to be pasted as-is or trimmed. Preferred track: **Open / Builder Tools** (developer infrastructure for wallets).
+**Stellar Hacks: Full Orbit:** official requirements (DoraHacks) are a public repository with a README covering what, who and how to run, something running on testnet with contract IDs or transaction hashes, and run instructions or a live link. The video is optional. All three are covered below.
 
 ## Title
 Hybrid PQ Signer
@@ -8,7 +11,11 @@ Hybrid PQ Signer
 ## Tagline
 Adaptive security for existing Stellar smart accounts.
 
+## Track
+Open / Builder Tools. Hybrid PQ Signer is reusable infrastructure for wallet developers: a policy contract, an SDK and a reference demo.
+
 ## Links
+- Video: *pending the owner's approval* (local files: demo-90s.mp4, teaser-30s.mp4)
 - Repository: https://github.com/kivancbeser/hybrid-pq-signer
 - Live demo (testnet): https://kivancbeser.github.io/hybrid-pq-signer/
 - Evidence (explorer links): https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md
@@ -39,6 +46,40 @@ Hybrid PQ Signer is infrastructure for wallet teams, not a new wallet. It has th
    - Splitting payments, concurrent submissions, other tokens and payments made through another contract all count against the same budget.
 
 Delivered as Soroban contracts, a small JavaScript SDK with TypeScript declarations, and a web demo built on that SDK. Each visitor's browser creates its own testnet keys.
+
+## User benefits
+- **For end users:**
+  - Keep the account and address they already have.
+  - Everyday payments stay one Touch ID.
+  - Large payments and every account change need a post-quantum signature too.
+- **For wallet teams:**
+  - A scanner that shows exactly which rules still let a classical key act alone.
+  - An upgrade path that cannot remove the old path before the new key is proven.
+  - A drop-in OpenZeppelin policy, so there is no custom account contract to maintain.
+- **For the ecosystem:** a concrete, tested path from Stellar's quantum-readiness guidance to accounts that are already deployed.
+
+## Core features
+1. **Scan:** an on-chain rule inspector with compatibility detection (`tested` / `interface-match` / `unsupported`). It is conservative: it never reports unknown setups as secure.
+2. **Upgrade:** a planner for add → test → protect → tighten that resumes after interruption and refuses configurations it cannot reason about.
+3. **Protect:**
+   - A rolling-24-hour cumulative USD allowance priced by Reflector, shared across rules and tokens.
+   - Hybrid signatures above it.
+   - Admin changes and code upgrades always need both signatures.
+4. **SDK:** JavaScript with TypeScript declarations covering inspection, upgrade planning, policy installation, allowance reads, and signed but unsubmitted transaction preparation.
+5. **Live demo:** each visitor gets browser-local testnet keys; explorer links, transaction size and fee are shown for every transaction.
+
+## Integrations and attribution
+- **OpenZeppelin `stellar-contracts` 0.8.0:** smart account (unchanged multisig example), WebAuthn verifier and policy framework. Our policy implements OZ's `Policy` trait.
+- **Reflector:** SEP-40 XLM/USD price feed on testnet. Prices that are stale (default limit 15 minutes), future-dated, zero or negative are refused on-chain.
+- **Manatee Wallet:** the ML-DSA verifier is Manatee's source, used unchanged (MIT, commit `e243f900…`, licence in `THIRD_PARTY_LICENSES/`). Signatures are format-compatible, and results were cross-checked against Manatee's deployed verifier.
+- **Stellar docs:** the upgrade order follows *Adding ML-DSA to an Existing Account*.
+
+## SDK integration (short)
+```bash
+git clone https://github.com/kivancbeser/hybrid-pq-signer && cd hybrid-pq-signer/sdk && npm ci --ignore-scripts
+node examples/scan-upgrade-protect.mjs   # testnet, no keys needed
+```
+`inspectAccount` → `planUpgrade` → `client.invokeAsAccount` per step → `getAllowance`. Full guide: docs/INTEGRATION.md.
 
 ## Problem and solution
 | Problem | Solution |
@@ -93,6 +134,13 @@ See [EVIDENCE.md](EVIDENCE.md). Highlights:
 - **Unit tests:** verifier 6/6, policy 18/18, scanner 19/19.
 - **Cross-check:** identical results against Manatee's deployed verifier.
 - **Measured:** passkey payment 2.2 kB; hybrid payment 5.6 kB / 0.0022 XLM.
+
+## Roadmap
+1. Real-device (Touch ID) run of the in-place upgrade on the live demo.
+2. A native-unit cap next to the USD cap, plus an optional second oracle, to reduce trust in a single oracle.
+3. Scanner and planner support for threshold and weighted policies, and for OZ 0.9.
+4. Rust integration tests against the real account, an independent audit, then an npm package.
+5. Separate-device custody and recovery for the ML-DSA key.
 
 ## Honest status
 - Testnet only, unaudited, not production-ready.

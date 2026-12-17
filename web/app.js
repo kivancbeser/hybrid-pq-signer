@@ -443,9 +443,10 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
   for (const x of document.querySelectorAll('nav button')) x.setAttribute('aria-selected', String(x === b));
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.id === `tab-${b.dataset.tab}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (b.dataset.tab === 'upgrade' || b.dataset.tab === 'demo') { renderLegacy().catch(() => {}); render(); }
 };
 const guard = (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { const d = describe(e); log(d.kind, `${d.title}: ${d.detail}`); toast(d.title); } });
-$('btn-setup').onclick = (e) => guard(e.currentTarget, setup);
+$('btn-setup').onclick = (e) => guard(e.currentTarget, async () => { try { await setup(); } finally { renderLegacy().catch(() => {}); render(); } });
 $('form-limit').onsubmit = (e) => { e.preventDefault(); guard($('btn-limit'), setLimit); };
 $('btn-send').onclick = (e) => busy(e.currentTarget, () => sendFromForm(false));
 $('btn-force-pk').onclick = (e) => busy(e.currentTarget, () => sendFromForm(true));
