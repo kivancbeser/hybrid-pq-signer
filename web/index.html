@@ -34,17 +34,18 @@
     <div><strong>Hybrid PQ Signer</strong><span>Adaptive security for existing Stellar smart accounts</span></div>
   </div>
   <nav role="tablist">
-    <button role="tab" data-tab="dashboard" aria-selected="true">Dashboard</button>
-    <button role="tab" data-tab="demo">Guided demo</button>
-    <button role="tab" data-tab="upgrade">Scan &amp; upgrade</button>
-    <button role="tab" data-tab="developers">Developers</button>
-    <button role="tab" data-tab="about">About</button>
+    <button role="tab" id="tabbtn-dashboard" aria-controls="tab-dashboard" data-tab="dashboard" aria-selected="true">Dashboard</button>
+    <button role="tab" id="tabbtn-demo" aria-controls="tab-demo" data-tab="demo">Guided demo</button>
+    <button role="tab" id="tabbtn-upgrade" aria-controls="tab-upgrade" data-tab="upgrade">Scan &amp; upgrade</button>
+    <button role="tab" id="tabbtn-developers" aria-controls="tab-developers" data-tab="developers">Developers</button>
+    <button role="tab" id="tabbtn-about" aria-controls="tab-about" data-tab="about">About</button>
   </nav>
+  <div class="toplinks"><a href="https://github.com/kivancbeser/hybrid-pq-signer" target="_blank" rel="noopener">GitHub ↗</a><a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">Docs ↗</a></div>
 </header>
 
 <main>
 <!-- ============================================================ DASHBOARD -->
-<section id="tab-dashboard" class="tab active">
+<section id="tab-dashboard" role="tabpanel" aria-labelledby="tabbtn-dashboard" class="tab active">
   <div class="hero">
     <h1>Adaptive security for existing Stellar smart accounts.<br><em>Scan the risks. Upgrade in place. Protect high-value transactions.</em></h1>
     <p>Everyday payments with one passkey; above a cumulative USD allowance — and for every admin change — the account also requires a post-quantum ML-DSA signature. Works on OpenZeppelin smart accounts; spending is priced by the Reflector oracle and enforced on-chain. Testnet only, unaudited.</p>
@@ -82,7 +83,7 @@
 
     <article class="card" id="card-policy">
       <header><h2>Security policy</h2><span class="pill" id="pol-state">inactive</span></header>
-      <div class="meter" aria-label="Passkey-only allowance used"><div id="meter-fill"></div></div>
+      <div class="meter" id="meter" role="progressbar" aria-label="Passkey-only allowance used (rolling 24 h)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
       <div class="kpis">
         <div><span>Used (24h)</span><b id="pol-used">—</b></div>
         <div><span>Remaining</span><b id="pol-left">—</b></div>
@@ -119,13 +120,13 @@
 
     <article class="card span2" id="card-activity">
       <header><h2>Activity</h2><span class="legend"><i class="ok"></i>submitted <i class="rej"></i>rejected in simulation (not submitted, no fee) <i class="err"></i>error</span></header>
-      <ol id="log" class="log"><li class="empty">No activity yet.</li></ol>
+      <ol id="log" class="log" aria-live="polite" aria-relevant="additions"><li class="empty">No activity yet.</li></ol>
     </article>
   </div>
 </section>
 
 <!-- ============================================================ GUIDED DEMO -->
-<section id="tab-demo" class="tab">
+<section id="tab-demo" role="tabpanel" aria-labelledby="tabbtn-demo" class="tab">
   <div class="hero sm">
     <h1>Guided demo</h1>
     <p>Five scenarios on Stellar testnet with your real passkey. Amounts are computed from the live Reflector price and your remaining allowance. Each scenario asks for Touch ID; scenarios that should fail are stopped by the contracts during signed simulation and are never submitted.</p>
@@ -135,7 +136,7 @@
 </section>
 
 <!-- ============================================================ EXISTING ACCOUNTS -->
-<section id="tab-upgrade" class="tab">
+<section id="tab-upgrade" role="tabpanel" aria-labelledby="tabbtn-upgrade" class="tab">
   <div class="hero sm"><h1>Scan an account. Upgrade it in place.</h1>
   <p>No new wallet and no migration. An OpenZeppelin smart account keeps its address and balance; its current admin adds an ML-DSA signer and the USD-allowance rule.</p></div>
   <div class="grid">
@@ -184,7 +185,7 @@ await getAllowance(client, policy, account);                // Protect: remainin
 </section>
 
 <!-- ============================================================ DEVELOPERS -->
-<section id="tab-developers" class="tab">
+<section id="tab-developers" role="tabpanel" aria-labelledby="tabbtn-developers" class="tab">
   <div class="hero sm"><h1>Integrate the policy</h1><p>Any OpenZeppelin <code>stellar-accounts</code> 0.8 smart account can use it. No changes to the account contract.</p></div>
   <div class="grid">
     <article class="card span2">
@@ -238,7 +239,7 @@ signAuthEntry(entry, {
 </section>
 
 <!-- ============================================================ ABOUT -->
-<section id="tab-about" class="tab">
+<section id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" class="tab">
   <div class="hero sm"><h1>Adaptive security, not another wallet</h1>
   <p>Post-quantum signatures are large and costly. Requiring them for every coffee makes wallets slow; never requiring them leaves treasuries exposed. This module lets an account decide by value: what matters gets the extra signature.</p></div>
   <div class="grid">
@@ -249,7 +250,7 @@ signAuthEntry(entry, {
         <div><span class="badge impl">Implemented</span><h3>Wallet infrastructure</h3><p>A drop-in OZ policy contract plus reference client code for wallets built on smart accounts.</p></div>
         <div><span class="badge future">Possible integration</span><h3>Corporate treasuries</h3><p>Operations staff pay small invoices with passkeys; large movements need a second, post-quantum key held separately.</p></div>
         <div><span class="badge future">Possible integration</span><h3>AI agent payments</h3><p>An agent's key spends within a USD budget; anything above needs a human's hybrid signature.</p></div>
-        <div><span class="badge future">Investigating</span><h3>Escrow &amp; milestones</h3><p>A smart account as Trustless Work release signer, so releasing large escrows needs the hybrid rule.</p></div>
+        <div><span class="badge future">Out of scope</span><h3>Escrow &amp; milestones</h3><p>Investigated only, not built: a smart account could act as an escrow release signer so large releases need the hybrid rule (would need an escrow-aware policy).</p></div>
         <div><span class="badge future">Possible integration</span><h3>DAO treasuries</h3><p>Small grants within a budget; larger ones via the hybrid rule or governance.</p></div>
       </div>
     </article>
@@ -281,7 +282,7 @@ signAuthEntry(entry, {
 </section>
 </main>
 
-<footer class="foot">Hybrid PQ Signer · Stellar testnet · unaudited · MIT</footer>
+<footer class="foot">Hybrid PQ Signer · Stellar testnet only · unaudited · MIT · <a href="https://github.com/kivancbeser/hybrid-pq-signer" target="_blank" rel="noopener">Source</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">Getting started</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md" target="_blank" rel="noopener">Testnet evidence</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/SECURITY.md" target="_blank" rel="noopener">Security &amp; limitations</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>

@@ -120,7 +120,7 @@ function render() {
   $('pol-left').textContent = b ? usd(Math.max(0, b.limit - b.spent)) : '—';
   $('pol-limit').textContent = b ? usd(b.limit) : '—';
   const pct = b ? Math.min(100, (b.spent / b.limit) * 100) : 0;
-  $('meter-fill').style.width = `${pct}%`; $('meter-fill').classList.toggle('hi', pct > 80);
+  $('meter-fill').style.width = `${pct}%`; $('meter').setAttribute('aria-valuenow', String(Math.round(pct))); $('meter-fill').classList.toggle('hi', pct > 80);
   if (b?.history.length) {
     const next = new Date((Math.min(...b.history.map((h) => h.ts)) + 86400) * 1000);
     $('pol-window').innerHTML = `The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours. The oldest one in the window frees up at <b>${next.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</b>.`;

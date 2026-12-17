@@ -177,3 +177,10 @@ table.contracts { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .issues { margin: 0; padding-left: 1.1rem; font-size: .84rem; color: var(--amber); }
 .pill.good { color: var(--em2); border-color: var(--em); } .pill.bad { color: var(--red); border-color: var(--red); } .pill.warn { color: var(--amber); border-color: var(--amber); }
 .meas { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* release polish: header links, footer links, keyboard focus */
+.toplinks { display: flex; gap: .9rem; font-size: .85rem; }
+.toplinks a, .foot a { color: var(--muted); text-decoration: none; }
+.toplinks a:hover, .foot a:hover { color: var(--fg); text-decoration: underline; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--em); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 760px) { .toplinks { width: 100%; justify-content: flex-end; } }
