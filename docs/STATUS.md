@@ -78,3 +78,10 @@ All work is testnet-only and unaudited.
 - Smoke test of the published URL (in-app browser, no passkey ceremony): page served over HTTPS, `isSecureContext` true, WebAuthn API present, 36 assets loaded with no failed requests and no console errors, testnet banner shown, RPC calls go only to `soroban-testnet.stellar.org`, testnet passphrase in use, nothing in localStorage before the visitor acts, read-only scan of `CD3IFJ2…ADMFZ` returns *protected* (OZ 0.8.0, tested).
 - Not yet tested on the published URL: passkey creation and signing with a real device (needs the owner; passkeys created on localhost do not work on github.io).
 - CI workflow (`.github/workflows/ci.yml`) is prepared but not pushed yet: the GitHub CLI token lacks the `workflow` scope.
+
+## 2026-12-17 · Release preparation
+- Live demo: the upgrade and demo panels now refresh right after the passkey is created. Found while recording the automated demo.
+- CI green on `main`, including the optional testnet job (run 50089237137).
+- Submission package expanded in docs/SUBMISSION.md, with prior art from Stellar hackathon builds via Stellar Raven/Scout.
+- Release notes drafted: docs/RELEASE_NOTES_v0.1.0-hackathon.md. The release is not published.
+- Demo video produced locally from the live testnet demo with a disclosed software passkey. Not published.
