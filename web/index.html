@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hybrid PQ Signer — adaptive security for existing Stellar smart accounts</title>
-<meta name="description" content="Everyday payments with passkeys. High-value transactions with an additional post-quantum signature.">
+<title>Hybrid PQ Signer — Upgrade security. Keep your account.</title>
+<meta name="description" content="Adaptive post-quantum security infrastructure for Stellar smart accounts. Scan, upgrade in place, protect high-value transactions. Testnet beta, unaudited.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%2310b981'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/stellar-sdk/stellar-sdk.min.js"></script>
@@ -26,12 +26,12 @@
 </script>
 </head>
 <body>
-<div class="banner" role="note">Testnet only · Unaudited hackathon code · Do not use real funds</div>
+<div class="banner" role="note">Testnet Beta · Developer Preview · Unaudited · Do not use real funds</div>
 
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="currentColor" opacity=".18"/><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 16.5l3.3 3.3L21.5 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><strong>Hybrid PQ Signer</strong><span>Adaptive security for existing Stellar smart accounts</span></div>
+    <div><strong>Hybrid PQ Signer</strong><span>Upgrade security. Keep your account.</span></div>
   </div>
   <nav role="tablist">
     <button role="tab" id="tabbtn-dashboard" aria-controls="tab-dashboard" data-tab="dashboard" aria-selected="true">Dashboard</button>
@@ -47,11 +47,11 @@
 <!-- ============================================================ DASHBOARD -->
 <section id="tab-dashboard" role="tabpanel" aria-labelledby="tabbtn-dashboard" class="tab active">
   <div class="hero">
-    <h1>Adaptive security for existing Stellar smart accounts.<br><em>Scan the risks. Upgrade in place. Protect high-value transactions.</em></h1>
-    <p>Everyday payments with one passkey; above a cumulative USD allowance — and for every admin change — the account also requires a post-quantum ML-DSA signature. Works on OpenZeppelin smart accounts; spending is priced by the Reflector oracle and enforced on-chain. Testnet only, unaudited.</p>
+    <h1>Upgrade security. Keep your account.<br><em>Adaptive post-quantum security for Stellar smart accounts.</em></h1>
+    <p>Everyday payments with one passkey; above a cumulative USD allowance — and for every admin change — the account also requires a post-quantum ML-DSA signature. Tested with OpenZeppelin <code>stellar-accounts</code> 0.8 smart accounts; spending is priced by the Reflector oracle and enforced on-chain. Open source · Testnet Beta · unaudited.</p>
   </div>
   <div class="features">
-    <a class="feature" href="#" data-goto="upgrade"><span class="fi">⌕</span><b>Scan</b><span>Reads any OpenZeppelin smart account's rules and lists every path a classical key can still use alone.</span></a>
+    <a class="feature" href="#" data-goto="upgrade"><span class="fi">⌕</span><b>Scan</b><span>Reads an OpenZeppelin smart account's rules on-chain and lists every path a classical key can still use alone. Unknown setups are reported as unsupported.</span></a>
     <a class="feature" href="#" data-goto="upgrade"><span class="fi">⇪</span><b>Upgrade</b><span>Adds ML-DSA to the compatible account you already have: add, test, then tighten. Same address, same balance.</span></a>
     <a class="feature" href="#" data-goto="dashboard-pay"><span class="fi">⇄</span><b>Protect</b><span>Small payments with one passkey; above the USD allowance the contract demands the post-quantum signature too.</span></a>
   </div>
@@ -61,6 +61,7 @@
       <h2>Create a smart account with your passkey</h2>
       <p>This creates a passkey on this device (Touch ID / Windows Hello), an ML-DSA-44 key and an OpenZeppelin smart account on testnet whose main rule needs <b>both</b>. A throwaway fee-payer account is funded by Friendbot.</p>
       <p class="fine">Demo key custody: the ML-DSA key is stored in this browser's local storage. That is a demo, not independent production-grade key custody.</p>
+      <p class="fine">Passkeys belong to the website that created them: one created on <span id="this-host">this site</span> does not work on the other hosted copy (GitHub Pages or Vercel), and each copy keeps its own testnet account.</p>
     </div>
     <button id="btn-setup" class="primary lg">Create with passkey</button>
   </div>
@@ -240,17 +241,18 @@ signAuthEntry(entry, {
 
 <!-- ============================================================ ABOUT -->
 <section id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" class="tab">
-  <div class="hero sm"><h1>Adaptive security, not another wallet</h1>
+  <div class="hero sm"><h1>Security infrastructure, not another wallet</h1>
   <p>Post-quantum signatures are large and costly. Requiring them for every coffee makes wallets slow; never requiring them leaves treasuries exposed. This module lets an account decide by value: what matters gets the extra signature.</p></div>
   <div class="grid">
     <article class="card span2">
       <h2>Where it fits</h2>
       <div class="uses">
-        <div><span class="badge impl">Implemented</span><h3>Consumer wallets</h3><p>Passkey UX for daily spending; ML-DSA confirmation only for large transfers and every account change.</p></div>
-        <div><span class="badge impl">Implemented</span><h3>Wallet infrastructure</h3><p>A drop-in OZ policy contract plus reference client code for wallets built on smart accounts.</p></div>
-        <div><span class="badge future">Possible integration</span><h3>Corporate treasuries</h3><p>Operations staff pay small invoices with passkeys; large movements need a second, post-quantum key held separately.</p></div>
+        <div><span class="badge impl">Implemented</span><h3>Smart account users</h3><p>Passkey UX for daily spending; ML-DSA confirmation only for large transfers and every account change.</p></div>
+        <div><span class="badge impl">Implemented</span><h3>Wallet developers</h3><p>A drop-in OZ policy contract, an account scanner, an upgrade planner and a JavaScript SDK with TypeScript types.</p></div>
+        <div><span class="badge future">Possible integration</span><h3>Treasury platforms</h3><p>Operations staff pay small invoices with passkeys; large movements need a second, post-quantum key held separately.</p></div>
         <div><span class="badge future">Possible integration</span><h3>AI agent payments</h3><p>An agent's key spends within a USD budget; anything above needs a human's hybrid signature.</p></div>
         <div><span class="badge future">Out of scope</span><h3>Escrow &amp; milestones</h3><p>Investigated only, not built: a smart account could act as an escrow release signer so large releases need the hybrid rule (would need an escrow-aware policy).</p></div>
+        <div><span class="badge future">Possible integration</span><h3>Payment providers</h3><p>Per-merchant or per-operator USD budgets with hybrid confirmation for settlements above them.</p></div>
         <div><span class="badge future">Possible integration</span><h3>DAO treasuries</h3><p>Small grants within a budget; larger ones via the hybrid rule or governance.</p></div>
       </div>
     </article>
@@ -282,7 +284,7 @@ signAuthEntry(entry, {
 </section>
 </main>
 
-<footer class="foot">Hybrid PQ Signer · Stellar testnet only · unaudited · MIT · <a href="https://github.com/kivancbeser/hybrid-pq-signer" target="_blank" rel="noopener">Source</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">Getting started</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md" target="_blank" rel="noopener">Testnet evidence</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/SECURITY.md" target="_blank" rel="noopener">Security &amp; limitations</a></footer>
+<footer class="foot">Hybrid PQ Signer · open source (MIT) · Stellar Testnet Beta · unaudited · <a href="https://github.com/kivancbeser/hybrid-pq-signer" target="_blank" rel="noopener">Source</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">Getting started</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md" target="_blank" rel="noopener">Testnet evidence</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/SECURITY.md" target="_blank" rel="noopener">Security &amp; limitations</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>

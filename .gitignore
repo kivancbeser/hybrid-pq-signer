@@ -8,3 +8,4 @@ node_modules/
 test_snapshots/
 .vendor/
 sdk/build/
+dist/

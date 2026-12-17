@@ -13,7 +13,7 @@ export { signerScVal, struct, hex, unhex, derToCompactLowS, TxError, client };
 export async function createPasskey() {
   const cred = await navigator.credentials.create({ publicKey: {
     challenge: crypto.getRandomValues(new Uint8Array(32)),
-    rp: { name: 'Hybrid PQ Signer demo', id: location.hostname },
+    rp: { name: 'Hybrid PQ Signer (testnet)', id: location.hostname },
     user: { id: crypto.getRandomValues(new Uint8Array(16)), name: `pq-demo-${Date.now()}`, displayName: 'PQ demo (testnet)' },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }], // ES256 = P-256
     authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },

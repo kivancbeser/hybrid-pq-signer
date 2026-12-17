@@ -453,5 +453,6 @@ $('btn-force-pk').onclick = (e) => busy(e.currentTarget, () => sendFromForm(true
 $('btn-copy').onclick = async () => { await navigator.clipboard.writeText(st.account); toast('Address copied'); };
 $('amount').oninput = renderPreview;
 $('contracts').innerHTML = CONTRACT_ROWS.map(([n, v, k]) => `<tr><td>${n}</td><td>${k ? `<a href="${explC(v)}" target="_blank" rel="noopener">${v}</a>` : v}</td></tr>`).join('');
+if ($('this-host')) $('this-host').textContent = location.hostname;
 render(); renderLegacy(); refresh(); setInterval(refresh, 20000);
 if (st.account) $('inspect-addr').value = st.account;
