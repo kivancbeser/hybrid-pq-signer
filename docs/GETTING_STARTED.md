@@ -4,7 +4,7 @@ Hybrid PQ Signer is testnet-only and unaudited. Nothing here touches real funds.
 
 ## A. In the browser (no install)
 
-Open **https://kivancbeser.github.io/hybrid-pq-signer/** in a current Chrome, Edge, Safari (16.4+) or Firefox (108+). The device needs a passkey (Touch ID, Windows Hello, a phone or a security key).
+Open **https://hybrid-pq-signer.vercel.app/** (fallback: https://kivancbeser.github.io/hybrid-pq-signer/) in a current Chrome, Edge, Safari (16.4+) or Firefox (108+). Passkeys are tied to the site that created them: a passkey and account created on one URL do not appear on the other. The device needs a passkey (Touch ID, Windows Hello, a phone or a security key).
 
 Your browser creates its own keys and a throwaway testnet fee payer funded by Friendbot. They stay in that browser's localStorage. No keys are shared with other visitors or with us. Clearing this site's data in the browser deletes them.
 

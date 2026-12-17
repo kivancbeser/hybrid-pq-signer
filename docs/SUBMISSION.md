@@ -17,7 +17,8 @@ Open / Builder Tools. Hybrid PQ Signer is reusable infrastructure for wallet dev
 ## Links
 - Video: https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.1.0-hackathon (demo-90s.mp4, teaser-30s.mp4)
 - Repository: https://github.com/kivancbeser/hybrid-pq-signer
-- Live demo (testnet): https://kivancbeser.github.io/hybrid-pq-signer/
+- Live demo (testnet): https://hybrid-pq-signer.vercel.app/
+- Fallback (GitHub Pages): https://kivancbeser.github.io/hybrid-pq-signer/
 - Evidence (explorer links): https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md
 - Judges' guide: https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md
 

@@ -1,22 +1,32 @@
 # Hybrid PQ Signer
 
 [![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
-[![live demo](https://img.shields.io/badge/live%20demo-testnet-2ea44f)](https://kivancbeser.github.io/hybrid-pq-signer/)
+[![live demo](https://img.shields.io/badge/live%20demo-testnet%20beta-2ea44f)](https://hybrid-pq-signer.vercel.app/)
 [![network](https://img.shields.io/badge/network-Stellar%20testnet%20only-orange)](docs/EVIDENCE.md)
 [![status](https://img.shields.io/badge/status-unaudited-red)](SECURITY.md)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Adaptive security for existing Stellar smart accounts.**
+**Upgrade security. Keep your account.**
 
-**Live demo:** https://kivancbeser.github.io/hybrid-pq-signer/ (Stellar testnet) · **Judges:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+Adaptive post-quantum security infrastructure for Stellar smart accounts: an open-source policy contract, account scanner, upgrade planner and SDK for wallet developers. Status: **Testnet Beta / Developer Preview**.
 
-> ⚠️ **Testnet only · unaudited hackathon code · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
+**Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+
+> ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
 | | | |
 |---|---|---|
 | **Scan** authorization risks | Inspect an OpenZeppelin smart account's authorization rules on-chain and list every path a classical key can still use alone. Unknown policies, verifiers and unreadable rules are never reported as safe. | `inspectAccount` · web *Scan & upgrade* tab |
 | **Upgrade** existing compatible accounts | Add hybrid passkey + ML-DSA authorization **without changing the account address**, following Stellar's *add first, test, then tighten*: the ML-DSA key is proven on-chain before the old passkey-only path is removed. | `planUpgrade` · resumable after interruptions |
 | **Protect** high-value transactions | Everyday payments with one passkey signature up to a **cumulative rolling-24h USD allowance**, priced by Reflector and enforced by a reusable OZ policy contract. Anything above it — and every admin change or code upgrade — needs the post-quantum signature too. | `usd-tier-policy` · `getAllowance` |
+
+### Who it is for
+| Audience | Today (implemented, testnet) | Future use cases (not built) |
+|---|---|---|
+| Stellar wallet developers | Policy contract, scanner, upgrade planner, SDK with TypeScript types | npm package, OZ 0.9 support |
+| Individual smart account users | Passkey for daily spending, ML-DSA above the allowance (via the web demo) | Separate-device ML-DSA custody and recovery |
+| Treasury platforms, payment providers, DAOs | Same policy contract, configurable USD allowance | Threshold/weighted policies, per-operator budgets |
+| AI agent payment systems | — | Agent keys spending within a USD budget, hybrid human approval above it |
 
 It is not a new wallet. It is infrastructure that wallet teams can add to the OZ smart accounts their users already have: a policy contract, a small JavaScript SDK (TypeScript declarations included), and a web demo that runs on that SDK.
 
@@ -116,7 +126,7 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 
 ## Try it
 
-**Web demo** — https://kivancbeser.github.io/hybrid-pq-signer/ or locally. Each visitor's browser creates its own passkey, ML-DSA key and throwaway Friendbot fee payer; nothing is shared and no key leaves the browser (stored in that browser's localStorage, testnet only). Needs a browser with passkeys and import maps: current Chrome, Edge, Safari 16.4+ or Firefox 108+, on HTTPS or `localhost`.
+**Web demo** — https://hybrid-pq-signer.vercel.app/ (primary), https://kivancbeser.github.io/hybrid-pq-signer/ (fallback), or locally. Passkeys are bound to the site that created them, so each hosted copy has its own passkeys and testnet accounts. Each visitor's browser creates its own passkey, ML-DSA key and throwaway Friendbot fee payer; nothing is shared and no key leaves the browser (stored in that browser's localStorage, testnet only). Needs a browser with passkeys and import maps: current Chrome, Edge, Safari 16.4+ or Firefox 108+, on HTTPS or `localhost`.
 
 ```bash
 git clone https://github.com/kivancbeser/hybrid-pq-signer.git && cd hybrid-pq-signer

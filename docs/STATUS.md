@@ -84,3 +84,15 @@ All work is testnet-only and unaudited.
 - CI green on `main`, including the optional testnet job (run 50089237137).
 - Submission package expanded in docs/SUBMISSION.md, with prior art from Stellar hackathon builds via Stellar Raven/Scout.
 - Release v0.1.0-hackathon published with the owner's approval (notes: docs/RELEASE_NOTES_v0.1.0-hackathon.md). It includes the demo video, teaser and thumbnail, recorded on the live testnet demo with a disclosed software passkey.
+
+## 2026-12-17 · Vercel hosting and product positioning
+- Positioning: "Upgrade security. Keep your account." Adaptive post-quantum security infrastructure for Stellar smart accounts, labelled Testnet Beta / Developer Preview. Hackathon wording was removed from the app; competition material stays in docs/SUBMISSION.md. The release `v0.1.0-hackathon` is kept unchanged.
+- Primary demo: https://hybrid-pq-signer.vercel.app/ (Vercel Hobby, static build `scripts/build-site.mjs`, auto-deploys from `main`). Fallback: GitHub Pages.
+- Verified on the Vercel domain with a software (virtual) authenticator:
+  - full flow 24/24 steps;
+  - upgraded account CAKYQ56C…C5FQ, where the scan shows the hybrid admin rule plus the everyday rule with the USD policy;
+  - no console errors and no failed requests;
+  - only the site and soroban-testnet were contacted;
+  - Reflector price loaded;
+  - repo files (contracts/, docs/, .git) are not served.
+- Real Touch ID run on the Vercel domain: pending.

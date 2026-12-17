@@ -95,3 +95,8 @@ See [SECURITY.md](../SECURITY.md):
 - Payments within the allowance are not post-quantum protected.
 - The scanner reads rules, not contract code.
 - No audit.
+
+## Hosting and passkey origins
+- WebAuthn credentials are bound to the relying-party ID. The web app uses `location.hostname` as the RP ID, so each host has its own passkeys and its own accounts. The two hosted copies are https://hybrid-pq-signer.vercel.app/ (primary) and https://kivancbeser.github.io/hybrid-pq-signer/ (fallback).
+- Register passkeys only on a stable production domain, never on temporary preview URLs: a credential created on a preview URL cannot be used anywhere else.
+- `node scripts/build-site.mjs` produces the static site in `dist/`: the `web/` files plus `sdk/src/`, with no build dependencies. `vercel.json` uses this build and adds security headers. Any static host works.

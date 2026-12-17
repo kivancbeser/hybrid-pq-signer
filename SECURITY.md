@@ -1,10 +1,10 @@
 # Security
 
-**Status: hackathon prototype. Testnet only. Not audited. Do not use with real funds.**
+**Status: Testnet Beta / Developer Preview. Testnet only. Not audited. Do not use with real funds.**
 
 ## Reporting a vulnerability
 
-Please open a private report through GitHub's "Report a vulnerability" (Security tab) on this repository. Do not open a public issue for security problems. This is a personal hackathon project: there is no bug bounty and no response-time guarantee.
+Please open a private report through GitHub's "Report a vulnerability" (Security tab) on this repository. Do not open a public issue for security problems. This is a personal open-source project: there is no bug bounty and no response-time guarantee.
 
 ## What the contracts enforce
 
