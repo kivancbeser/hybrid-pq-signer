@@ -125,6 +125,6 @@ Record with a real passkey on the live demo. If any software-passkey footage is 
 - [x] Unit tests, TypeScript check, cross-verification with Manatee's verifier
 - [x] Measured transaction sizes and fees
 - [x] Prior-art comparison; no "first" claims; AI-assistance disclosure
-- [ ] Live demo verified after deployment (see STATUS.md)
+- [x] Live demo deployed and smoke-tested (see STATUS.md); real-device passkey flow not yet run there
 - [ ] Real Touch ID run of the in-place upgrade on the live demo
 - [ ] Demo video

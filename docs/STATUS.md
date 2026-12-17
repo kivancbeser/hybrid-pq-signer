@@ -71,3 +71,10 @@ All work is testnet-only and unaudited.
 - `sdk/test/security-testnet.mjs` 5/5: OZ threshold policy 1-of-2 lets the passkey alone pay (scanner: review); leftover passkey-only Default rule and passkey-only `CallContract(self)` rule let the passkey alone change admin rules (scanner: unprotected); hybrid control refuses (#3002); two concurrent passkey payments of 60% each: one succeeds, one fails on-chain.
 - Web demo rewritten on the SDK; browser-checked with a software test authenticator (create → add → test → protect → tighten → use; guided demo on rule ids ≠ 0). Browser dependencies vendored in `web/vendor/` for static hosting.
 - Positioning: "Adaptive security infrastructure for existing Stellar smart accounts" — Scan / Upgrade / Protect. Pitch, video script, evidence checklist and prior-art comparison in `docs/`.
+
+## 2026-12-17 · Published
+- Repository: https://github.com/kivancbeser/hybrid-pq-signer (public, MIT). Commits use the account's GitHub noreply address.
+- GitHub Pages: https://kivancbeser.github.io/hybrid-pq-signer/ (served from `main`, HTTPS enforced; root redirects to `web/`).
+- Smoke test of the published URL (in-app browser, no passkey ceremony): page served over HTTPS, `isSecureContext` true, WebAuthn API present, 36 assets loaded with no failed requests and no console errors, testnet banner shown, RPC calls go only to `soroban-testnet.stellar.org`, testnet passphrase in use, nothing in localStorage before the visitor acts, read-only scan of `CD3IFJ2…ADMFZ` returns *protected* (OZ 0.8.0, tested).
+- Not yet tested on the published URL: passkey creation and signing with a real device (needs the owner; passkeys created on localhost do not work on github.io).
+- CI workflow (`.github/workflows/ci.yml`) is prepared but not pushed yet: the GitHub CLI token lacks the `workflow` scope.
