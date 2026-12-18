@@ -79,7 +79,10 @@ export function classifyRule(rule, ledger, account, trust) {
 /**
  * rules: every rule that could be read; count: get_context_rules_count(); account: the account's C… address.
  * trust (from inspectAccount): { accountWasm: 'tested'|'untested'|'unknown', consistent, contracts, policyConfigs, approvals }.
- * Returns { status: 'protected'|'review'|'unprotected', results, issues (why not protected), caveats (true even when protected) }.
+ * Returns { status, authorization, approvals, results, issues, caveats }:
+ *   authorization: 'protected'|'review'|'unprotected' — the account's own rules (and the trust evidence for them)
+ *   approvals: { coverage: 'none'|'partial'|'complete', active[] } — external SEP-41 allowances, searched separately
+ *   status (overall): 'unprotected' | 'review' | 'partial' (rules protected, approval history not fully assessed) | 'protected'
  */
 export function scanAccount(rules, count, ledger, account, trust) {
   const results = rules.map((r) => ({ rule: r, ...classifyRule(r, ledger, account, trust) }));
@@ -114,17 +117,28 @@ export function scanAccount(rules, count, ledger, account, trust) {
     if (unchecked.length) flag(`Code identity of ${unchecked.join(', ')} was not checked.`);
     const unvalidated = active.filter((r) => r.rule.policies.includes(USD_POLICY) && !trust.policyConfigs?.[r.rule.id]);
     if (unvalidated.length) flag(`USD policy configuration of rule(s) ${unvalidated.map((r) => r.rule.id).join(', ')} was not validated.`);
-    const ap = trust.approvals;
-    if (ap?.active?.length) flag(`${ap.active.length} token approval(s) let another address move this account's tokens with no signature from it, bypassing ML-DSA and the USD allowance: ${ap.active.map((a) => `${a.spender} (${a.amount} units of ${a.token})`).join(', ')}. Revoke them with passkey + ML-DSA.`);
-    if (!ap) caveats.push('Existing token approvals (allowances) were not assessed: an approved spender can move tokens without this account\'s signers.');
-    else if (ap.assessed !== 'complete') caveats.push(`Existing token approvals were only partly assessed: ${ap.reason}`);
     for (const r of active.filter((x) => x.level === 'capped')) for (const n of trust.policyConfigs?.[r.rule.id]?.notes ?? []) caveats.push(`Rule ${r.rule.id}: ${n}`);
   }
-  if (active.some((r) => r.level === 'capped')) caveats.push('Payments within the USD allowance need only the classical signer: they are not post-quantum protected.');
+  if (active.some((r) => r.level === 'capped')) caveats.push('Payments within the allowance need only the classical signer: they are not post-quantum protected.');
 
-  const status = bad.length ? 'unprotected'
+  // 1. Authorization-rule security: the account's own rules only.
+  const authorization = bad.length ? 'unprotected'
     : (review.length || rules.length < count || dupes || !active.length || !durableAdmin || untrusted) ? 'review' : 'protected';
-  return { status, results, issues, caveats };
+
+  // 2. External approvals (SEP-41 allowances): a separate question. A spender's transfer_from is
+  //    authorized by the spender, so the account's rules never see it.
+  const ap = trust?.approvals;
+  const approvals = { coverage: ap?.assessed ?? 'none', active: ap?.active ?? [], detail: ap?.reason ?? 'not searched' };
+  if (approvals.active.length) issues.push(`${approvals.active.length} active token approval(s) let another address move this account's tokens with no signature from it, bypassing ML-DSA and the allowance: ${approvals.active.map((a) => `${a.spender} (${a.amount} units of ${a.token})`).join(', ')}. Revoke them with passkey + ML-DSA.`);
+  if (approvals.coverage === 'none') caveats.push('External token approvals (allowances) were not searched: an approved spender can move tokens without this account\'s signers. Run a deep scan.');
+  else if (approvals.coverage !== 'complete') caveats.push(`External token approvals were only partly searched: ${approvals.detail}`);
+
+  // Overall: "protected" only when the rules are protected AND approval history was fully assessed
+  // with none active. Protected rules with incomplete approval coverage are "partial", never "protected".
+  const status = authorization === 'unprotected' ? 'unprotected'
+    : authorization === 'review' || approvals.active.length ? 'review'
+    : approvals.coverage === 'complete' ? 'protected' : 'partial';
+  return { status, authorization, approvals, results, issues, caveats };
 }
 
 /** What a passkey (or any single classical key) can do alone, derived from the scan. */

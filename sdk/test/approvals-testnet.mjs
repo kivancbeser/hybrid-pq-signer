@@ -48,7 +48,7 @@ for (let i = 0; i < 4; i++) {
 insp = await inspectAccount(client, account, { token: C.xlm });
 report.observations.scanAfterUpgrade = insp.scan.status;
 report.observations.approvalsFound = insp.approvals;
-report.steps.push({ label: 'v0.1.2 scanner reports the surviving approval (status review, not protected)', pass: insp.scan.status === 'review' && insp.approvals?.active?.some((a) => a.spender === spender.publicKey()) });
+report.steps.push({ label: 'scanner: rules protected, overall review because of the surviving approval', pass: insp.scan.status === 'review' && insp.scan.authorization === 'protected' && insp.approvals?.active?.some((a) => a.spender === spender.publicKey()) });
 console.log(`${report.steps.at(-1).pass ? 'PASS' : 'FAIL'}  scanner: ${insp.scan.status} · approvals found: ${insp.approvals?.active?.length} (${insp.approvals?.assessed})`);
 report.observations.allowanceAfterUpgrade = String(await allowanceOf());
 console.log('scanner after upgrade:', insp.scan.status, '· allowance still', Number(await allowanceOf()) / 1e7, 'XLM');
@@ -66,13 +66,15 @@ const { sequence: now } = await client.server.getLatestLedger();
 const revoke = revokeApprovalStep({ account, token: C.xlm, spender: spender.publicKey(), hybridRuleId: hybridRule, ledger: now });
 const revokeArgs = revoke.args;
 await run('revoke with the passkey alone (hybrid rule) is refused', () => asAccount({ contractId: C.xlm, fn: 'approve', signers: [passkey], ruleIds: [hybridRule], args: revokeArgs }), '#3002');
+const everydayRule = insp.rules.find((r) => r.name === 'everyday').id;
+await run('revoke with the passkey alone through the everyday (allowance) rule is refused', () => asAccount({ contractId: C.xlm, fn: 'approve', signers: [passkey], ruleIds: [everydayRule], args: revokeArgs }), 'rejected');
 await run('revoke with passkey + ML-DSA (approve amount 0)', () => asAccount({ contractId: C.xlm, fn: 'approve', signers: [passkey, mldsa], ruleIds: [hybridRule], args: revokeArgs }));
 report.observations.allowanceAfterRevoke = String(await allowanceOf());
 await run('spender pull after revoke is refused', () => pull(1n * XLM), 'rejected');
 const finalInsp = await inspectAccount(client, account, { token: C.xlm });
 report.observations.scanAfterRevoke = finalInsp.scan.status;
 report.observations.caveatsAfterRevoke = finalInsp.scan.caveats;
-report.steps.push({ label: 'after revoke: scanner protected again, with the partial-assessment caveat', pass: finalInsp.scan.status === 'protected' && finalInsp.scan.caveats.some((c) => /partly assessed/.test(c)) });
+report.steps.push({ label: 'after revoke: rules protected, overall partial (approval history only partly searched), never protected', pass: finalInsp.scan.authorization === 'protected' && finalInsp.scan.status === 'partial' && finalInsp.scan.caveats.some((c) => /partly searched/.test(c)) });
 console.log(`${report.steps.at(-1).pass ? 'PASS' : 'FAIL'}  scanner after revoke: ${finalInsp.scan.status}`);
 
 const failed = report.steps.filter((x) => !x.pass).length;

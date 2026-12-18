@@ -59,9 +59,9 @@ async function run(label, o, expect = 'success') {
 }
 async function scan(label, expectStatus) {
   const i = await inspectAccount(client, account, { token: C.xlm });
-  const pass = i.scan.status === expectStatus && i.account === account;
-  report.scans.push({ label, account: i.account, compatibility: i.compatibility, status: i.scan.status, issues: i.scan.issues, caveats: i.scan.caveats, passkeyAloneCan: i.passkeyAloneCan, rules: i.rules.map((r) => r.id), balanceXlm: Number(i.balance) / 1e7, pass });
-  log(`${pass ? 'PASS' : 'FAIL'}  scan [${label}]: ${i.scan.status} (expected ${expectStatus}) · ${i.compatibility} · rules ${i.rules.map((r) => r.id).join(',')} · ${Number(i.balance) / 1e7} XLM`);
+  const pass = i.scan.authorization === expectStatus && i.account === account;
+  report.scans.push({ label, account: i.account, compatibility: i.compatibility, status: i.scan.status, authorization: i.scan.authorization, approvalCoverage: i.scan.approvals.coverage, issues: i.scan.issues, caveats: i.scan.caveats, passkeyAloneCan: i.passkeyAloneCan, rules: i.rules.map((r) => r.id), balanceXlm: Number(i.balance) / 1e7, pass });
+  log(`${pass ? 'PASS' : 'FAIL'}  scan [${label}]: rules ${i.scan.authorization} · overall ${i.scan.status} (expected ${expectStatus}) · ${i.compatibility} · rules ${i.rules.map((r) => r.id).join(',')} · ${Number(i.balance) / 1e7} XLM`);
   return i;
 }
 

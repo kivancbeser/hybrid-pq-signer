@@ -306,7 +306,7 @@ export function planUpgrade(inspection, { passkey, mldsa, token, policy, params,
     // Precondition: the configuration left after removing the old rules must have no unprotected path and a durable ML-DSA admin rule.
     const left = inspection.rules.filter((r) => !oldAdmin.includes(r));
     const after = scanAccount(left, inspection.count - oldAdmin.length, inspection.ledger, acct, inspection.trust);
-    if (after.status === 'unprotected' || !after.results.some((r) => r.level === 'protected' && r.rule.valid_until == null && isAdminScope(r.rule, acct)))
+    if (after.authorization !== 'protected' && after.authorization !== 'review' || !after.results.some((r) => r.level === 'protected' && r.rule.valid_until == null && isAdminScope(r.rule, acct)))
       throw new Error(`refusing to tighten: the remaining rules would be ${after.status} (${after.issues.join(' ')})`);
     for (const r of oldAdmin) steps.push({ step: 'tighten', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn,
       args: [u32(r.id)], note: `Removes passkey-only admin rule ${r.id}. Precondition checked: non-expiring Default rule ${hybrid.id} needs ML-DSA and the test evidence matches it.` });

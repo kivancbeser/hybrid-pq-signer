@@ -21,127 +21,135 @@ let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 t('passkey-only wallet (before upgrade) is unprotected', () => {
   const s = scan([rule(0, [PK])]);
-  assert.equal(s.status, 'unprotected');
+  assert.equal(s.authorization, 'unprotected');
   assert.deepEqual(passkeyAloneCan(s, ACCT), { smallPayment: true, largePayment: true, adminChange: true, upgradeCode: true });
 });
 t('after step 1 only (ML-DSA added, no everyday rule): protected, passkey alone can do nothing', () => {
   const s = scan([rule(0, [PK, PQ])]);
-  assert.equal(s.status, 'protected');
+  assert.equal(s.authorization, 'protected');
   assert.deepEqual(passkeyAloneCan(s, ACCT), { smallPayment: false, largePayment: false, adminChange: false, upgradeCode: false });
 });
 t('wrong order: everyday rule added while rule 0 is still passkey-only -> unprotected', () => {
-  assert.equal(scan([rule(0, [PK]), everyday()]).status, 'unprotected');
+  assert.equal(scan([rule(0, [PK]), everyday()]).authorization, 'unprotected');
 });
 t('full upgrade: protected, passkey alone only small payments', () => {
   const s = scan([rule(0, [PK, PQ]), everyday()]);
-  assert.equal(s.status, 'protected');
+  assert.equal(s.authorization, 'protected');
   assert.deepEqual(passkeyAloneCan(s, ACCT), { smallPayment: true, largePayment: false, adminChange: false, upgradeCode: false });
 });
 t('leftover passkey-only rule for another contract keeps it unprotected', () => {
-  assert.equal(scan([rule(0, [PK, PQ]), everyday(), rule(2, [PK], [], ['CallContract', 'CDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD'])]).status, 'unprotected');
+  assert.equal(scan([rule(0, [PK, PQ]), everyday(), rule(2, [PK], [], ['CallContract', 'CDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD'])]).authorization, 'unprotected');
 });
 t('ML-DSA listed but an unknown policy decides -> review, not protected', () => {
   const s = scan([rule(0, [PK, PQ], [THRESHOLD])]);
-  assert.equal(s.status, 'review');
+  assert.equal(s.authorization, 'review');
   assert.equal(passkeyAloneCan(s, ACCT).adminChange, true);
 });
 t('our policy plus an unknown policy on the same rule -> review', () => {
-  assert.equal(scan([rule(0, [PK, PQ]), rule(1, [PK], [USD_POLICY, THRESHOLD], ['CallContract', XLM])]).status, 'review');
+  assert.equal(scan([rule(0, [PK, PQ]), rule(1, [PK], [USD_POLICY, THRESHOLD], ['CallContract', XLM])]).authorization, 'review');
 });
 t('delegated G-account signer alone is classical -> unprotected', () => {
-  assert.equal(scan([rule(0, [G])]).status, 'unprotected');
+  assert.equal(scan([rule(0, [G])]).authorization, 'unprotected');
 });
 t('unknown verifier without ML-DSA -> review', () => {
-  assert.equal(scan([rule(0, [UNKNOWN])]).status, 'review');
+  assert.equal(scan([rule(0, [UNKNOWN])]).authorization, 'review');
 });
 t('Manatee verifier counts as ML-DSA', () => {
-  assert.equal(scan([rule(0, [PK, MANATEE])]).status, 'protected');
+  assert.equal(scan([rule(0, [PK, MANATEE])]).authorization, 'protected');
 });
 t('rules that could not be read -> review, never protected', () => {
-  assert.equal(scan([rule(0, [PK, PQ])], 2).status, 'review');
+  assert.equal(scan([rule(0, [PK, PQ])], 2).authorization, 'review');
 });
 t('expired passkey-only rule is ignored', () => {
-  assert.equal(scan([rule(0, [PK, PQ]), rule(3, [PK], [], ['Default'], 900)]).status, 'protected');
+  assert.equal(scan([rule(0, [PK, PQ]), rule(3, [PK], [], ['Default'], 900)]).authorization, 'protected');
 });
 t('not-yet-expired passkey-only rule still counts', () => {
-  assert.equal(scan([rule(0, [PK, PQ]), rule(3, [PK], [], ['Default'], 5000)]).status, 'unprotected');
+  assert.equal(scan([rule(0, [PK, PQ]), rule(3, [PK], [], ['Default'], 5000)]).authorization, 'unprotected');
 });
 t('only capped rules, no ML-DSA anywhere -> review', () => {
-  assert.equal(scan([everyday(0)]).status, 'review');
+  assert.equal(scan([everyday(0)]).authorization, 'review');
 });
 t('add-test-tighten, mid-way: new hybrid rule added, old passkey-only Default rule still there -> unprotected', () => {
-  assert.equal(scan([rule(0, [PK]), rule(1, [PK, PQ]), everyday(2)]).status, 'unprotected');
+  assert.equal(scan([rule(0, [PK]), rule(1, [PK, PQ]), everyday(2)]).authorization, 'unprotected');
 });
 t('add-test-tighten, done: old rule removed (ids 1 and 2 remain) -> protected', () => {
   const s = scan([rule(1, [PK, PQ]), everyday(2)], 2);
-  assert.equal(s.status, 'protected');
+  assert.equal(s.authorization, 'protected');
   assert.deepEqual(passkeyAloneCan(s, ACCT), { smallPayment: true, largePayment: false, adminChange: false, upgradeCode: false });
 });
 t('passkey-only rule for calls to the account itself is an admin bypass', () => {
   const s = scan([rule(0, [PK, PQ]), rule(1, [PK], [], ['CallContract', ACCT])]);
-  assert.equal(s.status, 'unprotected');
+  assert.equal(s.authorization, 'unprotected');
   assert.equal(passkeyAloneCan(s, ACCT).adminChange, true);
 });
 t('only an expiring admin rule needs ML-DSA -> review (lockout / expiry risk)', () => {
-  assert.equal(scan([rule(0, [PK, PQ], [], ['Default'], 5000)]).status, 'review');
+  assert.equal(scan([rule(0, [PK, PQ], [], ['Default'], 5000)]).authorization, 'review');
 });
 t('ML-DSA only in a non-admin rule (e.g. one token) is not enough -> review', () => {
-  assert.equal(scan([rule(0, [PK, PQ], [], ['CallContract', XLM])]).status, 'review');
+  assert.equal(scan([rule(0, [PK, PQ], [], ['CallContract', XLM])]).authorization, 'review');
 });
 
 // ---- v0.1.2 regression tests: trust evidence must hold before "protected"
 const UPGRADED = [rule(1, [PK, PQ]), everyday(2)];
 t('no trust evidence at all -> review, never protected', () => {
-  assert.equal(scanAccount(UPGRADED, 2, 1000, ACCT).status, 'review');
+  assert.equal(scanAccount(UPGRADED, 2, 1000, ACCT).authorization, 'review');
 });
 t('untested account Wasm (interface match only) -> review', () => {
   const s = scan(UPGRADED, 2, 1000, { accountWasm: 'untested' });
-  assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /not tested/);
+  assert.equal(s.authorization, 'review'); assert.match(s.issues.join(' '), /not tested/);
 });
 t('account Wasm unreadable -> review', () => {
-  assert.equal(scan(UPGRADED, 2, 1000, { accountWasm: 'unknown' }).status, 'review');
+  assert.equal(scan(UPGRADED, 2, 1000, { accountWasm: 'unknown' }).authorization, 'review');
 });
 t('ML-DSA verifier at a known address but with different code -> rule review, account review', () => {
   const s = scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [PQ[1]]: 'ff'.repeat(32) } });
-  assert.equal(s.status, 'review'); assert.equal(s.results[0].level, 'review');
+  assert.equal(s.authorization, 'review'); assert.equal(s.results[0].level, 'review');
 });
 t('passkey verifier code changed -> review (a changed verifier could accept anything)', () => {
-  assert.equal(scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [PK[1]]: '00'.repeat(32) } }).status, 'review');
+  assert.equal(scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [PK[1]]: '00'.repeat(32) } }).authorization, 'review');
 });
 t('USD policy code changed -> capped rule becomes review', () => {
   const s = scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [USD_POLICY]: '11'.repeat(32) } });
-  assert.equal(s.results[1].level, 'review'); assert.equal(s.status, 'review');
+  assert.equal(s.results[1].level, 'review'); assert.equal(s.authorization, 'review');
 });
 t('verifier identity not checked -> review', () => {
   const c = { ...KNOWN_WASM }; delete c[PQ[1]];
-  assert.equal(scan(UPGRADED, 2, 1000, { contracts: c }).status, 'review');
+  assert.equal(scan(UPGRADED, 2, 1000, { contracts: c }).authorization, 'review');
 });
 t('USD policy config invalid (wrong oracle) -> capped rule review', () => {
   const s = scan(UPGRADED, 2, 1000, { policyConfigs: { 2: { ok: false, problems: ['oracle X is not a reviewed price feed'], notes: [] } } });
-  assert.equal(s.results[1].level, 'review'); assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /manual review: 2/);
+  assert.equal(s.results[1].level, 'review'); assert.equal(s.authorization, 'review'); assert.match(s.issues.join(' '), /manual review: 2/);
 });
 t('USD policy config not validated -> review', () => {
-  assert.equal(scan(UPGRADED, 2, 1000, { policyConfigs: {} }).status, 'review');
+  assert.equal(scan(UPGRADED, 2, 1000, { policyConfigs: {} }).authorization, 'review');
 });
 t('USD policy on a Default rule -> review (policy cannot cap admin)', () => {
-  assert.equal(scan([rule(1, [PK, PQ]), rule(2, [PK], [USD_POLICY], ['Default'])]).status, 'review');
+  assert.equal(scan([rule(1, [PK, PQ]), rule(2, [PK], [USD_POLICY], ['Default'])]).authorization, 'review');
 });
 t('rule count changed during the read -> review', () => {
-  assert.equal(scan(UPGRADED, 2, 1000, { consistent: false }).status, 'review');
+  assert.equal(scan(UPGRADED, 2, 1000, { consistent: false }).authorization, 'review');
 });
 t('duplicate rule ids -> review', () => {
-  assert.equal(scan([rule(1, [PK, PQ]), rule(1, [PK, PQ])], 2).status, 'review');
+  assert.equal(scan([rule(1, [PK, PQ]), rule(1, [PK, PQ])], 2).authorization, 'review');
 });
-t('active token approval to another address -> review (spender bypasses ML-DSA and the cap)', () => {
+t('active token approval -> overall review, while the rules alone stay protected', () => {
   const s = scan(UPGRADED, 2, 1000, { approvals: { assessed: 'partial', reason: 'x', active: [{ token: XLM, spender: 'GSPENDER', amount: '400000000' }] } });
-  assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /approval/);
+  assert.equal(s.status, 'review'); assert.equal(s.authorization, 'protected'); assert.equal(s.approvals.active.length, 1); assert.match(s.issues.join(' '), /approval/);
 });
-t('approvals only partly assessed -> still protected, but with an explicit caveat', () => {
+t('protected rules + partial approval coverage -> overall "partial", never "protected"', () => {
   const s = scan(UPGRADED);
-  assert.equal(s.status, 'protected'); assert.match(s.caveats.join(' '), /only partly assessed/);
+  assert.equal(s.authorization, 'protected'); assert.equal(s.status, 'partial'); assert.equal(s.approvals.coverage, 'partial');
+  assert.match(s.caveats.join(' '), /only partly searched/);
 });
-t('approvals not assessed at all -> caveat says so', () => {
-  assert.match(scan(UPGRADED, 2, 1000, { approvals: undefined }).caveats.join(' '), /not assessed/);
+t('protected rules + approvals not searched (quick scan) -> "partial" with a deep-scan caveat', () => {
+  const s = scan(UPGRADED, 2, 1000, { approvals: undefined });
+  assert.equal(s.status, 'partial'); assert.equal(s.approvals.coverage, 'none'); assert.match(s.caveats.join(' '), /deep scan/);
+});
+t('only complete approval coverage with none active gives overall "protected"', () => {
+  assert.equal(scan(UPGRADED, 2, 1000, { approvals: { assessed: 'complete', reason: 'indexer', active: [] } }).status, 'protected');
+});
+t('unprotected rules stay "unprotected" overall regardless of approvals', () => {
+  assert.equal(scan([rule(0, [PK])], 1, 1000, { approvals: { assessed: 'complete', reason: '', active: [] } }).status, 'unprotected');
 });
 t('capped payments are always flagged as not post-quantum protected', () => {
   assert.match(scan(UPGRADED).caveats.join(' '), /not post-quantum protected/);

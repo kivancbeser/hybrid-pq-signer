@@ -47,8 +47,8 @@ async function check(name, account, attack, expectAttack, expectScan) {
   const i = await inspectAccount(client, account); // scan the configuration before the attack changes it
   let attackOutcome;
   try { const r = await attack(); attackOutcome = `succeeded (tx ${r.hash})`; } catch (e) { attackOutcome = `refused ${e instanceof TxError && e.codes.length ? '#' + e.codes.join(',#') : String(e.message).slice(0, 60)}`; }
-  const pass = attackOutcome.startsWith(expectAttack) && i.scan.status === expectScan;
-  results.push({ name, account, attack: attackOutcome, scanner: i.scan.status, issues: i.scan.issues, passkeyAloneCan: i.passkeyAloneCan, pass });
+  const pass = attackOutcome.startsWith(expectAttack) && i.scan.authorization === expectScan;
+  results.push({ name, account, attack: attackOutcome, scanner: i.scan.authorization, overall: i.scan.status, issues: i.scan.issues, passkeyAloneCan: i.passkeyAloneCan, pass });
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}\n      passkey-alone attack: ${attackOutcome}\n      scanner: ${i.scan.status} — ${i.scan.issues.join(' ') || 'no issues'}`);
 }
 

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T12:02:27.599Z",
+  "date": "2026-12-18T13:01:21.753Z",
   "network": "testnet",
   "signer": "software P-256 passkey (in-memory)",
   "steps": [
@@ -7,14 +7,14 @@
       "label": "approve 40 XLM to spender with the passkey alone (before upgrade)",
       "expect": "success",
       "outcome": "success",
-      "hash": "5e74870d3c9d356279b006145c94c169748849942a4fa0cd77fbe3871e6f076b",
+      "hash": "ae0713c9793e335a9c1f8517ccd6a5d89e2b437e2d9d3721e20cddad66effeeb",
       "pass": true
     },
     {
       "label": "upgrade add",
       "expect": "success",
       "outcome": "success",
-      "hash": "9f5b1d7fdd970c452f9a5655b10bab85ed9d3e2a5bc8dfa365ac1761c991dc87",
+      "hash": "18c12a7cf2a7217ff241348935f155bdefc888328581cebb5e969953d3025338",
       "pass": true
     },
     {
@@ -29,32 +29,32 @@
       "label": "test: 1 stroop with passkey + ML-DSA",
       "expect": "success",
       "outcome": "success",
-      "hash": "5d3dd8cd60f4f8d3526d7a8d652d3e3c32874b4c187bce9a4b38603fe46b23d9",
+      "hash": "aaaeaa44ee38da567307ac57bbe923fe1117bc8a5136e02cca4100dec885e7e0",
       "pass": true
     },
     {
       "label": "upgrade protect",
       "expect": "success",
       "outcome": "success",
-      "hash": "553480917c72a4e3b8e1d3e9be4c82489d7fb7a16ab96bf8d04a3bfb9b3aed4d",
+      "hash": "b71277a8eb3856343950386cbf08880a3d7007511d250e25b72a8abdfa360873",
       "pass": true
     },
     {
       "label": "upgrade tighten",
       "expect": "success",
       "outcome": "success",
-      "hash": "c2d317a9073110aa1273baaaba191fa645c49d1d1068d2ad106503cdf7eb95a9",
+      "hash": "9769bc44937ad2a0ff3ff2f613930fba9ea26e08b579e2c066063c48862db02b",
       "pass": true
     },
     {
-      "label": "v0.1.2 scanner reports the surviving approval (status review, not protected)",
+      "label": "scanner: rules protected, overall review because of the surviving approval",
       "pass": true
     },
     {
       "label": "FINDING: spender pulls 30 XLM via the pre-upgrade allowance (no passkey, no ML-DSA, no USD cap)",
       "expect": "success",
       "outcome": "success",
-      "hash": "7c1c0e2defd5b9cb5e3835d34a682e270351d225af5143d9b33098109b80d9e3",
+      "hash": "3c51bdb22ec5d083c70467b0344bb031ae57484b4419661f9a6f97e676192a4e",
       "pass": true
     },
     {
@@ -66,10 +66,18 @@
       "pass": true
     },
     {
+      "label": "revoke with the passkey alone through the everyday (allowance) rule is refused",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "#5105",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
       "label": "revoke with passkey + ML-DSA (approve amount 0)",
       "expect": "success",
       "outcome": "success",
-      "hash": "944eab5f6eee0eadb8dcd70e0419ef28b3179cba10788a4c263ba415aef8b8bf",
+      "hash": "4db7ac52f0b864e1ee333354b63968ef555cac7aa4446f40d8e7b0bc9381b87a",
       "pass": true
     },
     {
@@ -81,7 +89,7 @@
       "pass": true
     },
     {
-      "label": "after revoke: scanner protected again, with the partial-assessment caveat",
+      "label": "after revoke: rules protected, overall partial (approval history only partly searched), never protected",
       "pass": true
     }
   ],
@@ -90,20 +98,20 @@
     "scanAfterUpgrade": "review",
     "approvalsFound": {
       "assessed": "partial",
-      "fromLedger": 6264392,
-      "toLedger": 6314391,
+      "fromLedger": 6205086,
+      "toLedger": 6315085,
       "tokens": [
         "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
       ],
       "active": [
         {
           "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-          "spender": "GAL5YMQWE32HCZB2ZQPNDHQBINRGD7SJNQ653OSRQMUIXX6T3V5HTXEZ",
+          "spender": "GB5OZHRY5REAQGZE5GA72FGUTA6APKHDQ5GPNEHIPENZWTCCXFTYUYHK",
           "amount": "400000000"
         }
       ],
       "spendersSeen": 1,
-      "reason": "only approve events from ledger 6264392 to 6314391 (about 2.9 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist."
+      "reason": "only approve events from ledger 6205086 to 6315085 (about 6.4 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist."
     },
     "allowanceAfterUpgrade": "400000000",
     "bypassConfirmed": true,
@@ -114,12 +122,12 @@
       "spends": []
     },
     "allowanceAfterRevoke": "0",
-    "scanAfterRevoke": "protected",
+    "scanAfterRevoke": "partial",
     "caveatsAfterRevoke": [
-      "Existing token approvals were only partly assessed: only approve events from ledger 6254400 to 6314399 (about 3.5 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist.",
-      "Payments within the USD allowance need only the classical signer: they are not post-quantum protected."
+      "Payments within the allowance need only the classical signer: they are not post-quantum protected.",
+      "External token approvals were only partly searched: only approve events from ledger 6195098 to 6315098 (about 6.9 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist."
     ]
   },
-  "account": "CAGWZZTGWXOUQWTHUZAX7DSCI7STNXNZCQSIMJZ43BXBT2HBALNCOY6I",
-  "spender": "GAL5YMQWE32HCZB2ZQPNDHQBINRGD7SJNQ653OSRQMUIXX6T3V5HTXEZ"
+  "account": "CBUNRH7BHVGCN2LAT3PGEFMLR3MHILIJZMHI67MOQE6REX4YDP53C575",
+  "spender": "GB5OZHRY5REAQGZE5GA72FGUTA6APKHDQ5GPNEHIPENZWTCCXFTYUYHK"
 }
