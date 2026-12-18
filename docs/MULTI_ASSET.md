@@ -1,11 +1,14 @@
 # Dual limits and XLM + USDC: research and design (v0.2.0 release candidate)
 
-Status (2026-12-18):
-- The contract (`contracts/dual-limit-policy`) is implemented and unit-tested (24 tests).
-- The SDK has parameter helpers for it (`dualLimitParams`, `V2_ASSETS`, `POLICY_VERSIONS`).
-- **Not deployed and not used by the live app.** Deploying it needs the maintainer's approval and
-  goes to a separately versioned testnet address. The deployed v1 USD tier policy is not changed and
-  no account is migrated automatically.
+Status (2026-12-18, updated after the approved testnet deployment):
+- The contract (`contracts/dual-limit-policy`) is implemented, unit-tested (24 tests) and **deployed to a
+  separate testnet address** `CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32`. v1 is unchanged and no
+  account was migrated.
+- XLM under v2: verified on testnet (31 checks, [EVIDENCE §7](EVIDENCE.md)).
+- USDC under v2: rule install, shared USD budget, separate unit budget, Reflector pricing (0.9997 USD, not a
+  fixed 1 USD) and scanner validation verified on testnet. **USDC transfers are not yet verified**, so USDC
+  stays **experimental**.
+- The SDK (`dualLimitParams`, `V2_ASSETS`, `getUnitAllowance`, `planPolicyMigration`) and the web scanner read v2.
 
 ## Why two limits
 
@@ -99,12 +102,13 @@ Interpretation, and its limits:
 
 ## Not done yet: what is blocked and why
 
-1. **Testnet deployment and live evidence.** Deploying the v2 contract needs the maintainer's
-   approval.
-2. **Live USDC payments.** The test account needs testnet USDC. Circle's faucet (faucet.circle.com)
-   is a web form the maintainer has to use personally. Buying USDC on the testnet DEX would be a
-   trade, which this project does not automate. Until then, USDC behaviour is covered only by unit
-   tests with a mock oracle and test tokens. The live app does not offer USDC.
-3. **Concurrency on the network.** The ordering argument above comes from Soroban's execution model.
-   A parallel-submission testnet test is planned once v2 is deployed.
-4. **Web app.** It shows v1 data only, until v2 is deployed.
+1. **Live USDC transfers.** The test accounts need testnet USDC. Circle's faucet is a web form the maintainer
+   has to use personally; buying USDC on the testnet DEX would be a trade, which this project does not automate.
+   Prepared: a holder account with a USDC trustline, key in the macOS Keychain only:
+   `GBZNNFC4MDZWWCBGGAL4WM5H7UKLDBX5IZKQM5KLSUUEJA4Z64GPWBT2`.
+   Steps: open https://faucet.circle.com → **USDC** → network **Stellar Testnet** → paste that address →
+   **Send 20 USDC** (one request per 2 hours). Then run `node sdk/test/multi-asset-testnet.mjs` and
+   `node sdk/test/v2-testnet.mjs`: the 5 + 1 deferred checks run with real USDC.
+2. **Rolling-window expiry on testnet:** due after 2026-12-19 13:12 UTC (`sdk/test/v2-rolling-check.mjs`).
+3. **Web app:** reads and explains v2 accounts; creating v2 accounts from the web UI is not offered yet
+   (the SDK example `sdk/examples/multi-asset-wallet.mjs` does it).

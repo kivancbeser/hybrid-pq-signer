@@ -85,8 +85,11 @@ Security work comes first.
 - **Trade-offs:** an agent key is hot by definition, so limits must stay small. Agent tooling
   already has many spending-limit projects (see [PRIOR_ART.md](PRIOR_ART.md)). Our increment would be
   the post-quantum owner path and the scanner.
-- **Effort:** about 2 weeks.
+- **Effort:** about 2–3 weeks.
 - **Ecosystem value:** medium. It is a crowded space.
+- **Full design with prior-art comparison (OZ, Stellar x402, Coinbase Spend Permissions, ERC-7715/7710):**
+  [AGENT_SPENDING_DESIGN.md](AGENT_SPENDING_DESIGN.md). Key additions: agent spends count against the account's
+  shared USD budget, `approve` is refused for agents, recipient allow-list, expiry by `valid_until`.
 
 ## 5. Treasury and DAO integrations
 

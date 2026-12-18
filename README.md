@@ -12,6 +12,8 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 
 **Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
+> **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, not yet on the live demo):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The live demo still runs v0.1.1.
+
 > ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
 | | | |
@@ -98,7 +100,13 @@ Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EV
 | ML-DSA verifier vs `@noble/post-quantum` (44/65/87, negative cases) | 6/6 `cargo test` |
 | Same vectors on our verifier and **Manatee's deployed verifier** | identical (`docs/cross-verify-testnet-2026-12-17.txt`) |
 | USD tier policy (limit boundaries, rounding, rolling window, splitting, prices, non-transfer calls, history cap) | 18/18 `cargo test` |
-| Scanner unit tests | 19/19 `node scripts/test-scanner.mjs` |
+| Dual-limit policy v2 on testnet: within both limits, split payments, wrong low price vs unit cap, out-of-band / stale / missing prices fail closed, refused attempts consume nothing, concurrent overspend (one lands, one fails on-chain), two rules share one budget, v1 + v2 side by side flagged | 31 checks · [docs/v2-testnet-2026-12-18.json](docs/v2-testnet-2026-12-18.json) |
+| XLM + USDC under one shared USD budget (USDC spending deferred until testnet USDC is funded) | 7 pass · 5 deferred · [docs/multi-asset-testnet-2026-12-18.json](docs/multi-asset-testnet-2026-12-18.json) |
+| Pre-upgrade token approval bypass reproduced, detected, revoked with passkey + ML-DSA (passkey alone refused) | 13/13 · [SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md) |
+| Config change between upgrade stages, test-evidence misuse | 12/12 · [docs/stages-testnet-2026-12-18.json](docs/stages-testnet-2026-12-18.json) |
+| Interop: hybrid rule using **Manatee's deployed ML-DSA verifier**, full upgrade, scan protected | [docs/interop-manatee-testnet-2026-12-18.json](docs/interop-manatee-testnet-2026-12-18.json) |
+| Dual-limit policy v2 unit tests | 24/24 `cargo test` |
+| Scanner / planner / approval-discovery unit tests | 37 / 27 / 6 · `node scripts/test-*.mjs` |
 | SDK type declarations (`index.d.ts`) + TypeScript consumer example | `npm run typecheck` (TypeScript 5.9.3) · `npm run consumer` |
 
 Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 kB**; passkey + ML-DSA payment **5.6 kB / 0.0022 XLM**. The first payment under the policy costs more (~0.22 XLM), most likely because it creates the account's spending-history entry (storage rent).
@@ -108,7 +116,10 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 | Contract | Address |
 |---|---|
 | ML-DSA verifier (Manatee source, unchanged) | `CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF` |
-| USD tier policy | `CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU` |
+| USD tier policy (v1) | `CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU` |
+| Dual-limit policy v2 (separate deployment, 2026-12-18) | `CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32` |
+| Circle testnet USDC (SAC, experimental) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
+| TEST-ONLY settable oracle (fixture for fail-closed tests; never trusted) | `CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F` |
 | WebAuthn verifier (OpenZeppelin) | `CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6` |
 | Reflector oracle (CEX/DEX, USD) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | Smart account Wasm hash (OZ multisig example v0.8.0) | `223a4d56afb6c75f251e559d973e6f0b7893b300d3a67337714c4ee06cf71c2c` |
@@ -123,7 +134,7 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 | Admin rules with threshold or other policies, delegated or unknown signers | ✅ flagged for review | ❌ refused by `planUpgrade` | needs manual review |
 | Any account with code, verifier, policy or oracle Wasm that differs from the reviewed hashes, an invalid policy configuration, an incomplete read or an active token approval | ✅ reported `review` | ❌ refused | since v0.1.2 (branch); see [COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 | Other contracts, classic `G…` accounts | ❌ unsupported | ❌ | classic accounts cannot run contract policies |
-| **Assets** | XLM tested. The policy is written for any SEP-41 token with a Reflector feed; others are untested. | | |
+| **Assets** | XLM tested (v1, v2). USDC (Circle testnet) with v2: install, shared budget and pricing tested; transfers **experimental** until verified. Other tokens unsupported. | | |
 | **Signers** | OZ WebAuthn verifier (P-256 passkeys); ML-DSA-44 via the Manatee verifier. | | |
 
 ## Try it
@@ -182,7 +193,9 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 ## Limitations
 
 - Payments within the allowance are **not** post-quantum protected — the allowance is the user's risk choice.
-- The **oracle is trusted**: a wrong low price raises the effective allowance. The v0.2.0 dual-limit policy (built and unit-tested, **not deployed**) adds a per-token unit cap and a price band; see [MULTI_ASSET.md](docs/MULTI_ASSET.md).
+- The **oracle is trusted** under v1: a wrong low price raises the effective allowance. The v2 dual-limit policy (deployed on testnet) bounds that with a per-token unit cap and a price band; within the band a wrong price still shifts the USD accounting.
+- A scan can never establish **full** account security: approval history is only searched in recent RPC history (about 7 days). The best real-world result is **"rules protected · approvals not fully checked"**.
+- v1 and v2 allowance rules must not coexist on one account (their limits add up); migrate with `planPolicyMigration` ([MIGRATION_v0.2.md](docs/MIGRATION_v0.2.md)). Spending history does not carry over.
 - **Token approvals** granted before an upgrade stay valid and let the spender move tokens without ML-DSA (reproduced on testnet, [SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md)). The v0.1.2 scanner searches recent approvals only (RPC history, days) and reports the check as partial; revoke with passkey + ML-DSA.
 - The scanner checks that verifier, policy, oracle and account code match reviewed Wasm hashes, but it does not audit that code.
 - Demo key custody: the ML-DSA key lives in browser storage. **After tightening, losing it blocks admin changes** (see SECURITY.md).
@@ -195,7 +208,8 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 ## Roadmap
 
 0. ~~Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.~~ Done on 2026-12-18 (EVIDENCE §1.1; video in release v0.1.0-hackathon).
-1. ~~Native-unit cap next to the USD cap~~: implemented and unit-tested as the dual-limit policy v0.2.0 (not deployed yet). Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
+1. ~~Native-unit cap next to the USD cap~~: dual-limit policy v2, deployed on testnet (2026-12-18). Next: verify USDC transfers, then the live demo. Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
+1b. AI-agent spending rules (scoped, expiring, recipient-restricted, inside the shared limit): design only, [AGENT_SPENDING_DESIGN.md](docs/AGENT_SPENDING_DESIGN.md).
 2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
 3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.
 4. Rust integration tests against the real account; independent audit; npm package once the API settles.

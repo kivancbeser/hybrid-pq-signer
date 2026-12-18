@@ -172,15 +172,19 @@
     </article>
     <article class="card span2">
       <h2>For wallet developers: the two calls</h2>
-<pre><code>import { createClient, inspectAccount, planUpgrade, usdPolicyParams, getAllowance } from 'hybrid-pq-signer-sdk';
+<pre><code>import { createClient, inspectAccount, planUpgrade, assertPlanCurrent, testEvidence, dualLimitParams, getAllowance } from 'hybrid-pq-signer-sdk';
 const client = createClient({ readSource: feePayer.publicKey() });
-let acct = await inspectAccount(client, account);          // Scan: rules, compatibility, risks
-for (const step of planUpgrade(acct, { passkey, mldsa, token, policy, params, tested })) {
-  await client.invokeAsAccount({ feePayer, account, ...step, signers: pick(step.signers) });
-  acct = await inspectAccount(client, account);              // re-plan from chain state after each step
+let evidence;
+for (;;) {
+  const acct = await inspectAccount(client, account, { mode: 'quick' });   // rules, code, policy config
+  const [step] = planUpgrade(acct, { passkey, mldsa, token, policy, params, testEvidence: evidence, testRecipient });
+  if (!step) break;
+  await assertPlanCurrent(client, account, step);                         // refuse if rules changed since planning
+  const r = await client.invokeAsAccount({ feePayer, account, ...step, signers: pick(step.signers) });
+  if (step.step === 'test') evidence = testEvidence({ account, ruleId: step.ruleIds[0], signers: [passkey, mldsa], hash: r.hash });
 }
-await getAllowance(client, policy, account);                // Protect: remaining USD allowance</code></pre>
-      <p class="fine">The SDK (<code>sdk/</code>) is what this page runs. Order matters: <code>planUpgrade</code> only offers <b>tighten</b> after the ML-DSA key passed a real test, and refuses accounts with admin rules it does not understand (e.g. threshold policies). Runnable example: <code>sdk/examples/scan-upgrade-protect.mjs</code>.</p>
+await getAllowance(client, policy, account);                              // remaining shared USD allowance</code></pre>
+      <p class="fine">The SDK (<code>sdk/</code>) is what this page runs. Order matters: <code>planUpgrade</code> only offers <b>tighten</b> after the ML-DSA key passed a real test, and refuses accounts with admin rules it does not understand (e.g. threshold policies). Runnable examples: <code>sdk/examples/scan-upgrade-protect.mjs</code> (v1), <code>sdk/examples/multi-asset-wallet.mjs</code> (v2, XLM + USDC).</p>
     </article>
   </div>
 </section>
