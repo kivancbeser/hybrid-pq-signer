@@ -6,6 +6,9 @@ const { xdr, Address, Keypair, Operation, nativeToScVal } = S;
 
 // ------------------------------------------------------------------ testnet contracts (deployments/testnet.json)
 const C = {
+  dualLimitPolicy: 'CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32',
+  usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+  testOracle: 'CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F',
   accountWasm: '223a4d56afb6c75f251e559d973e6f0b7893b300d3a67337714c4ee06cf71c2c',
   mldsaVerifier: 'CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF',
   p256Verifier: 'CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6',
@@ -301,34 +304,76 @@ document.addEventListener('click', async (e) => {
 });
 
 // ------------------------------------------------------------------ scan & upgrade (SDK)
-const KNOWN = { [C.mldsaVerifier]: 'ML-DSA-44 (post-quantum)', [C.p256Verifier]: 'passkey (WebAuthn P-256)', [C.policy]: 'USD tier policy (this project)', [C.xlm]: 'XLM token' };
+const KNOWN = { [C.mldsaVerifier]: 'ML-DSA-44 (post-quantum)', [C.p256Verifier]: 'passkey (WebAuthn P-256)', [C.policy]: 'USD tier policy v1 (this project)', [C.dualLimitPolicy]: 'dual-limit policy v2 (this project)', [C.xlm]: 'XLM token', [C.usdc]: 'USDC token (Circle testnet, experimental)', [C.reflector]: 'Reflector oracle', [C.testOracle]: 'TEST-ONLY settable oracle (untrusted)' };
 const name = (a) => KNOWN[a] ?? short(a);
 const ctxLabel = (t, acct) => t[0] === 'Default' ? 'Default · any action, incl. admin' : t[0] === 'CallContract' ? (t[1] === acct ? 'calls to the account itself · admin' : `calls to ${name(t[1])}`) : 'contract creation';
-const LEVEL = { protected: ['good', 'Needs ML-DSA'], capped: ['good', 'Limited by USD allowance'], unprotected: ['bad', 'Unprotected'], review: ['warn', 'Needs review'], inactive: ['', 'Expired'] };
+const LEVEL = { protected: ['good', 'Needs ML-DSA'], capped: ['good', 'Limited by allowance'], unprotected: ['bad', 'Unprotected'], review: ['warn', 'Needs review'], inactive: ['', 'Expired'] };
 const sdk = () => createClient({ readSource: reader().publicKey() });
 const COMPAT = { tested: ['good', 'OZ stellar-accounts 0.8.0 · tested'], 'interface-match': ['warn', 'OZ-compatible interface · untested code'], unknown: ['warn', 'account code unreadable'] };
 
-async function scanOnChain(addr, { approvals = { timeBudgetMs: 12000 }, onProgress } = {}) {
-  const i = await inspectAccount(sdk(), addr, { token: C.xlm, approvals, onProgress });
-  if (!i.supported) throw new Error(`Unsupported: ${i.reason}`);
-  i.balanceXlm = Number(i.balance) / XLM;
-  return i;
+async function scanOnChain(addr, { approvals = { timeBudgetMs: 12000 }, onProgress, onQuick, signal } = {}) {
+  const fix = (i) => { if (!i.supported) throw new Error(`Unsupported: ${i.reason}`); i.balanceXlm = Number(i.balance) / XLM; return i; };
+  return fix(await inspectAccount(sdk(), addr, { token: C.xlm, approvals, onProgress, signal, onQuick: onQuick && ((q) => onQuick(fix(q))) }));
+}
+const SYM = { [C.xlm]: 'XLM', [C.usdc]: 'USDC' };
+const OVERALL = {
+  protected: ['good', 'Protected', 'Every authorization rule needs ML-DSA or is limited, and the approval history was fully checked.'],
+  partial: ['warn', 'Rules protected · approvals not fully checked', 'The account\'s own rules are protected. External token approvals were searched only partly (or not at all), so complete account security is NOT established.'],
+  review: ['warn', 'Review required', 'Protection could not be established.'],
+  unprotected: ['bad', 'Not protected', 'A classical key alone can still act without limits.'],
+};
+const AUTH = { protected: ['good', 'protected'], review: ['warn', 'needs review'], unprotected: ['bad', 'unprotected'] };
+const COVER = { none: ['warn', 'not searched (quick scan)'], partial: ['warn', 'recent history only'], complete: ['good', 'complete'] };
+function policyHtml(id, c) {
+  const v = c.version ? `v${c.version}` : '';
+  const sym = SYM[c.config?.token] ?? (c.config ? short(c.config.token) : '');
+  const parts = [c.ok ? '<span class="pill good">configuration valid</span>' : `<span class="pill bad">invalid</span> ${esc(c.problems.join('; '))}`];
+  if (c.budget) parts.push(`shared USD limit ${c.budget.dailyLimitUsd} / 24 h · <b>${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left</b>${c.budget.rules > 1 ? ` (shared by ${c.budget.rules} rules)` : ''}`);
+  if (c.units) parts.push(`${esc(sym)} cap ${c.units.limit} / 24 h · <b>${(c.units.limit - c.units.spent).toLocaleString()} ${esc(sym)} left</b>`);
+  if (c.price) {
+    const fresh = c.price.ageSeconds <= c.config.maxPriceAge;
+    parts.push(`oracle ${c.price.usd.toFixed(4)} USD <span class="pill ${fresh ? 'good' : 'bad'}">${c.price.ageSeconds} s old · max ${c.config.maxPriceAge} s</span>`);
+    if (c.config.priceBandUsd) parts.push(`band ${c.config.priceBandUsd.join('–')} USD <span class="pill ${c.price.inBand ? 'good' : 'bad'}">${c.price.inBand ? 'in band' : 'OUT of band: payments refused'}</span>`);
+  }
+  const exp = c.notes.some((n) => /experimental/.test(n)) ? ' <span class="pill warn">experimental</span>' : '';
+  return `<li>Rule ${id} · ${esc(sym)} allowance (policy ${v})${exp}: ${parts.join(' · ')}</li>`;
+}
+/** Which rule would authorize `amount` of `token` now: an estimate from the scan; the chain decides. */
+function previewAuth(i, token, amount) {
+  const capped = i.scan.results.filter((r) => r.level === 'capped' && r.rule.context_type[1] === token);
+  if (!capped.length) return ['warn', `No allowance rule for ${SYM[token] ?? 'this token'}: every payment needs passkey + ML-DSA.`];
+  for (const r of capped) {
+    const c = i.trust.policyConfigs[r.rule.id];
+    if (!c?.ok || !c.price) return ['warn', `Rule ${r.rule.id}: configuration or price unavailable — the policy fails closed, so passkey + ML-DSA is needed.`];
+    if (c.price.ageSeconds > c.config.maxPriceAge || c.price.inBand === false) return ['warn', `Rule ${r.rule.id}: oracle price is stale or out of band — passkey-only payments are refused now; passkey + ML-DSA is needed.`];
+    const usd = amount * c.price.usd, left = c.budget.dailyLimitUsd - c.budget.spentUsd;
+    const unitsLeft = c.units ? c.units.limit - c.units.spent : Infinity;
+    if (amount <= unitsLeft && usd <= left) return ['good', `≈${usd.toFixed(2)} USD fits (${left.toFixed(2)} USD${c.units ? ` and ${unitsLeft} ${SYM[token]}` : ''} left): <b>passkey alone</b> via rule ${r.rule.id}. Not post-quantum protected.`];
+    return ['', `≈${usd.toFixed(2)} USD${amount > unitsLeft ? ` exceeds the ${SYM[token]} unit cap (${unitsLeft} left)` : ` exceeds the ${left.toFixed(2)} USD left`}: needs <b>passkey + ML-DSA</b>.`];
+  }
 }
 
 function scanHtml(i) {
   const { scan } = i;
-  const head = { protected: ['good', 'Protected: no unprotected authorization path found.'], review: ['warn', 'Review required: protection could not be established.'], unprotected: ['bad', 'Not protected: a classical key alone can still act without limits.'] }[scan.status];
-  const pc = Object.entries(i.trust?.policyConfigs ?? {}).map(([id, c]) => `<li>Rule ${id} USD policy: ${c.ok ? 'configuration valid' : `<b>invalid</b> (${esc(c.problems.join('; '))})`}${c.budget ? ` · limit ${c.budget.dailyLimitUsd} USD / 24 h, ${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left` : ''}${c.price ? ` · oracle ${c.price.usd.toFixed(4)} USD, ${c.price.ageSeconds} s old (max ${c.config.maxPriceAge} s)` : ''}</li>`).join('');
-  const ap = i.approvals;
-  const apHtml = ap ? `<li>Token approvals: ${ap.active.length ? `<b>${ap.active.length} active</b>: ${ap.active.map((a) => `${esc(short(a.spender))} may move ${(Number(a.amount) / XLM).toLocaleString()} ${esc(name(a.token))}${i.account === st.legacy?.account && st.legacy?.hybridRuleId != null ? ` <button class="secondary sm" data-revoke="${esc(a.token)}|${esc(a.spender)}">Revoke (Touch ID + ML-DSA)</button>` : ''}`).join(', ')}` : 'none found'} · <span class="fine">${esc(ap.assessed)} check</span></li>` : '';
+  const head = OVERALL[scan.status];
+  const pc = Object.entries(i.trust?.policyConfigs ?? {}).map(([id, c]) => policyHtml(id, c)).join('');
+  const ap = i.approvals, cov = COVER[scan.approvals.coverage];
+  const apHtml = `<li>External token approvals: <span class="pill ${cov[0]}">${cov[1]}</span> ${!ap ? '— run a <b>deep scan</b> to search them.' : ap.active.length ? `<b>${ap.active.length} active</b>: ${ap.active.map((a) => `${esc(short(a.spender))} may move ${(Number(a.amount) / XLM).toLocaleString()} ${esc(name(a.token))} with no signature from this account${i.account === st.legacy?.account && st.legacy?.hybridRuleId != null ? ` <button class="secondary sm" data-revoke="${esc(a.token)}|${esc(a.spender)}">Revoke (Touch ID + ML-DSA)</button>` : ''}`).join(', ')}` : `none active in ledgers ${ap.fromLedger ?? '–'}–${ap.toLedger ?? '–'}`}</li>`;
+  const tokens = [...new Set(scan.results.filter((r) => r.level === 'capped').map((r) => r.rule.context_type[1]))].filter((t) => SYM[t]);
+  const prev = tokens.length ? `<form class="inline preview" data-preview><label>Authorization preview<input type="number" min="0" step="any" value="5" name="amt" aria-label="amount"></label><select name="tok" aria-label="token">${tokens.map((t) => `<option value="${t}">${SYM[t]}</option>`).join('')}</select><button class="secondary sm" type="submit">Check</button><span class="pv fine"></span></form>` : '';
   const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${x.id} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${x.valid_until}</span>` : ''}</h3>
     <ul><li>Signers: ${x.signers.map((g) => g[0] === 'External' ? name(g[1]) : `account ${short(g[1])} (delegated)`).map(esc).join(' + ') || 'none'}</li><li>Policies: ${x.policies.map((p) => esc(name(p))).join(', ') || 'none'}</li></ul>
     <div class="verdict ${LEVEL[level][0]}">${esc(reason)}</div></div>`).join('');
   const c = COMPAT[i.compatibility];
-  return `<div class="verdict ${head[0]}"><b>${head[1]}</b> ${scan.results.length} of ${i.count} rule(s) read · ${i.balanceXlm.toLocaleString()} XLM · <span class="pill ${c[0]}">${c[1]}</span> · <a href="${explC(i.account)}" target="_blank" rel="noopener">explorer ↗</a></div>
+  const a = AUTH[scan.authorization];
+  return `<div class="verdict ${head[0]}"><b>${head[1]}.</b> ${head[2]}<br><span class="fine">${i.mode === 'quick' ? 'Quick scan' : 'Deep scan'} · ${scan.results.length} of ${i.count} rule(s) read · ${i.balanceXlm.toLocaleString()} XLM · <a href="${explC(i.account)}" target="_blank" rel="noopener">explorer ↗</a></span></div>
+    <ul class="checks">
+      <li>1 · Authorization rules (this account): <span class="pill ${a[0]}">${a[1]}</span> · code <span class="pill ${c[0]}">${c[1]}</span></li>
+      ${apHtml.replace('<li>External', '<li>2 · External')}
+    </ul>
     ${scan.issues.length ? `<ul class="issues">${scan.issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-    ${pc || apHtml ? `<ul class="checks">${pc}${apHtml}</ul>` : ''}
-    ${scan.caveats?.length ? `<details class="caveats"><summary>${scan.caveats.length} limitation(s) that apply even when protected</summary><ul>${scan.caveats.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}${rules}`;
+    ${pc ? `<ul class="checks">${pc}</ul>` : ''}${prev}
+    ${scan.caveats?.length ? `<details class="caveats"><summary>${scan.caveats.length} limitation(s) and warning(s)</summary><ul>${scan.caveats.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}${rules}`;
 }
 
 // Live upgrade demo following Stellar's "add first, test, then tighten". Progress comes from the chain
@@ -343,7 +388,7 @@ function compareHtml(before, after, addr) {
   const col = (title, s) => `<div><h3>${title}</h3><table>${rows.map(([l, k]) => {
     const can = s.can[k]; const cap = k === 'smallPayment' && can && !s.can.largePayment;
     return `<tr><td>${l}</td><td class="${cap ? 'cap' : can ? 'can' : 'cannot'}">${cap ? 'yes, capped' : can ? 'yes' : 'no'}</td></tr>`; }).join('')}</table>
-    <p class="fine">Scanner: <b>${s.status}</b> · ${s.balance} XLM</p></div>`;
+    <p class="fine">Authorization rules: <b>${s.status}</b> · ${s.balance} XLM</p></div>`;
   return `<p class="fine" style="grid-column:1/-1">What the <b>passkey alone</b> can do · same account <code>${short(addr)}</code> before and now</p>${col('Before upgrade', before)}${col('Now', after)}`;
 }
 async function renderLegacy() {
@@ -376,11 +421,11 @@ async function renderLegacy() {
     let res = li.querySelector('.res'); if (!res) { res = document.createElement('div'); res.className = 'res'; li.append(res); }
     const tx = { create: L.createTx, add: L.addTx, test: L.testTx, protect: L.protectTx, tighten: L.tightenTx }[k];
     res.innerHTML = k === 'create' && L.account ? `<a href="${explC(L.account)}" target="_blank" rel="noopener">${short(L.account)} ↗</a>${L.beforeTx ? ` · passkey alone paid 20 XLM before the upgrade: ${txLink(L.beforeTx)}` : ''}`
-      : tx ? `${txLink(tx)}${L.meas?.[k] ?? ''}${k === 'test' && L.negative ? ` · ${L.negative}` : ''}` : done[k] && k !== 'use' ? 'found on-chain' : '';
+      : tx ? `${txLink(tx)}${L.meas?.[k] ?? ''}${k === 'test' && L.negative ? ` · ${L.negative}` : ''}${k === 'test' && L.testEvidence ? ` · <span class="pill good">evidence bound to rule ${L.testEvidence.ruleId} + both keys, verified on-chain</span>` : ''}` : done[k] && k !== 'use' ? 'found on-chain' : '';
   }
   $('legacy-state').textContent = !st.passkey ? 'create a passkey on the Dashboard first' : !L.account ? 'not started'
     : doneUpTo >= 4 ? 'upgraded' : `step ${doneUpTo + 2} of 5 pending${doneUpTo >= 1 ? ' · resumable' : ''}`;
-  if (L.account && L.before && insp) { $('compare').hidden = false; $('compare').innerHTML = compareHtml(L.before, { status: insp.scan.status, can: insp.passkeyAloneCan, balance: insp.balanceXlm }, L.account); }
+  if (L.account && L.before && insp) { $('compare').hidden = false; $('compare').innerHTML = compareHtml(L.before, { status: insp.scan.authorization, can: insp.passkeyAloneCan, balance: insp.balanceXlm }, L.account); }
   return { insp, plan };
 }
 const asLegacy = (o) => invokeAsAccount({ feePayer: feePayer(), account: st.legacy.account, onStep: (s) => log('', s), ...o });
@@ -412,7 +457,7 @@ const LEGACY = {
       args: [new Address(st.legacy.account).toScVal(), new Address(feePayer().publicKey()).toScVal(), nativeToScVal(BigInt(20 * XLM), { type: 'i128' })] });
     lg().beforeTx = p.hash;
     const i = await scanOnChain(st.legacy.account);
-    lg().before = { status: i.scan.status, can: i.passkeyAloneCan, balance: i.balanceXlm }; save();
+    lg().before = { status: i.scan.authorization, can: i.passkeyAloneCan, balance: i.balanceXlm }; save();
     log('ok', `Without protection, the passkey alone moved 20 XLM · ${txLink(p.hash)}${meas(p)}`);
   },
   add: () => runPlanned('add', 'Add (1/4) hybrid admin rule, old rule kept'),
@@ -464,12 +509,31 @@ document.addEventListener('click', (e) => {
     $('inspect-out').innerHTML = scanHtml(await scanOnChain(st.legacy.account));
   });
 });
-$('form-inspect').onsubmit = (e) => { e.preventDefault(); busy($('btn-inspect'), async () => {
+let scanAbort = null, lastScan = null;
+async function runScan(deep) {
+  scanAbort?.abort(); const ac = scanAbort = new AbortController();
   const addr = $('inspect-addr').value.trim();
-  const progress = (m) => { $('inspect-out').innerHTML = `<div class="verdict loading" role="status" aria-live="polite"><span class="spin"></span> ${esc(m)}</div>`; };
+  const out = $('inspect-out'), status = (m) => `<div class="verdict loading" role="status" aria-live="polite"><span class="spin"></span> ${esc(m)} <button type="button" class="secondary sm" id="btn-cancel">Cancel</button></div>`;
+  const progress = (m) => { if (!ac.signal.aborted && !lastScanShown) out.innerHTML = status(m); else if (!ac.signal.aborted) $('scan-more').innerHTML = status(m); };
+  let lastScanShown = false;
   progress('connecting to Stellar testnet…');
-  try { $('inspect-out').innerHTML = scanHtml(await scanOnChain(addr, { onProgress: progress })); }
-  catch (x) { $('inspect-out').innerHTML = `<div class="verdict warn">${esc(x.message ?? x)}</div>`; } }); };
+  try {
+    const i = await scanOnChain(addr, { approvals: deep ? { timeBudgetMs: 20000 } : false, onProgress: progress, signal: ac.signal,
+      onQuick: (q) => { lastScan = q; lastScanShown = true; out.innerHTML = scanHtml(q) + '<div id="scan-more"></div>'; } });
+    if (ac.signal.aborted) return;
+    lastScan = i; out.innerHTML = scanHtml(i);
+  } catch (x) {
+    if (ac.signal.aborted) { const m = $('scan-more'); if (m) m.innerHTML = '<div class="verdict warn">Approval search cancelled: approvals were not assessed.</div>'; else out.innerHTML = '<div class="verdict warn">Scan cancelled.</div>'; return; }
+    out.innerHTML = `<div class="verdict warn">${esc(x.message ?? x)}</div>`;
+  }
+}
+$('form-inspect').onsubmit = (e) => { e.preventDefault(); busy(e.submitter ?? $('btn-inspect'), () => runScan(e.submitter?.id === 'btn-deep')); };
+$('inspect-out').addEventListener('click', (e) => { if (e.target.id === 'btn-cancel') scanAbort?.abort(); });
+$('inspect-out').addEventListener('submit', (e) => {
+  if (!e.target.matches('[data-preview]')) return; e.preventDefault();
+  const f = e.target, [cls, html] = previewAuth(lastScan, f.tok.value, Number(f.amt.value));
+  f.querySelector('.pv').innerHTML = `<span class="pill ${cls}">estimate</span> ${html}`;
+});
 for (const a of document.querySelectorAll('[data-goto]')) a.onclick = (e) => {
   e.preventDefault(); const g = a.dataset.goto;
   document.querySelector(`nav button[data-tab=${g === 'dashboard-pay' ? 'dashboard' : g}]`).click();

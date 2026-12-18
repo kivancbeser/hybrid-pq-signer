@@ -25,16 +25,22 @@ Each item is marked as **implemented**, **designed (not deployed)** or **planned
 | Delegated signer (G or C address) | — | classical |
 | Any verifier with a different Wasm, or unknown | — | `review` |
 | USD tier policy v1 | `CBS5S3WD…ALTU` / `ddba3aee…` | allowance (configuration validated) |
-| Dual-limit policy v2 | not deployed / build `6a93bb99…` | designed, not deployed |
+| Dual-limit policy v2 | `CCUHZWDI…ZG32` / `6a93bb99…` (deployed 2026-12-18) | allowance (configuration, band and unit budget validated) |
+| v1 and v2 allowance rules on one account | — | `review` (separate budgets: limits add up) |
+| TEST-ONLY settable oracle fixture | `CDR6YHSW…3L5F` / `146b0d91…` | never trusted: `review` |
 | Any other policy (threshold, weighted, spending-limit…) | — | `review` |
 | Reflector testnet feed | `CCYOZJCO…RN63` / `25fc3060…` | the only accepted oracle |
+
+Scan results have two parts: **authorization rules** (`scan.authorization`) and **external token approvals**
+(`scan.approvals.coverage`). Overall `protected` needs complete approval coverage, which RPC history cannot give,
+so real accounts show at best **`partial`** ("rules protected · approvals not fully checked").
 
 ### Assets
 
 | Asset | Token contract | v1 policy | v2 policy |
 |---|---|---|---|
-| XLM | native SAC `CDLZFC3S…GCYSC` | supported | designed, band 0.01–10 USD |
-| USDC (Circle testnet issuer `GBBD47IF…FLA5`) | SAC `CBIELTK6…DAMA` | not supported | designed, band 0.95–1.05 USD; live test blocked (see [MULTI_ASSET.md](MULTI_ASSET.md)) |
+| XLM | native SAC `CDLZFC3S…GCYSC` | supported | supported, band 0.01–10 USD; tested on testnet (`docs/v2-testnet-2026-12-18.json`) |
+| USDC (Circle testnet issuer `GBBD47IF…FLA5`) | SAC `CBIELTK6…DAMA` | not supported | **experimental**: rule install, shared budget and oracle pricing tested on testnet; USDC transfers not yet verified (need testnet USDC, see [MULTI_ASSET.md](MULTI_ASSET.md)) |
 | Anything else, including other tokens named USDC | — | unsupported | unsupported |
 
 ## Threat model
@@ -116,6 +122,14 @@ Runnable examples (testnet, throwaway keys):
 | **Manatee Wallet** | Same ML-DSA verifier format (we reuse its verifier); the scanner already recognizes its testnet verifier | High on our side (scanner support exists). A Manatee-side allowance would need their adoption |
 | **Nido / Perch** | Different policy framework (ML-DSA-65); the scanner would report its policies as `review` | Medium. It would need their policy's semantics documented before the scanner can trust it |
 
-Most feasible first external integration: **scanner support for real OZ-based accounts deployed by
-other projects**, read-only, with no change to their repositories. It needs a list of public testnet
-accounts and their Wasm hashes. Any contact or pull request waits for the maintainer's approval.
+Proof of concept built (2026-12-18, isolated, nothing external modified):
+`sdk/examples/interop-manatee-verifier.mjs` upgrades a fresh OZ account whose hybrid rule uses **Manatee's
+deployed testnet ML-DSA verifier** (`CANJ3PIM…`, Wasm `041be009…` matching the reviewed hash) instead of this
+project's. add → test (a corrupted signature was refused by Manatee's verifier) → protect (dual-limit v2) →
+tighten all landed, and the scanner reports the rules `protected`. Evidence:
+`docs/interop-manatee-testnet-2026-12-18.json`. This shows the two projects' ML-DSA signers are
+interchangeable at the verifier level; it says nothing about Manatee's wallet UX or their plans.
+
+Next realistic step: scanner support for real OZ-based accounts deployed by other projects, read-only, with no
+change to their repositories. It needs a list of public testnet accounts and their Wasm hashes. Any contact or
+pull request waits for the maintainer's approval.

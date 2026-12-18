@@ -193,3 +193,6 @@ button.sm { padding: .15rem .5rem; font-size: .78rem; }
 .verdict.loading { color: var(--muted, #9aa4b2); display: flex; align-items: center; gap: .5rem; }
 .spin { width: .9rem; height: .9rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+form.preview { margin-top: .6rem; flex-wrap: wrap; align-items: end; gap: .5rem; }
+form.preview input { width: 7rem; }
+form.preview .pv { flex-basis: 100%; }

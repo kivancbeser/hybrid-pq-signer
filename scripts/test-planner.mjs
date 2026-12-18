@@ -1,7 +1,7 @@
 // Unit tests for planUpgrade (pure, no network): node scripts/test-planner.mjs
 import assert from 'node:assert/strict';
-import { scanAccount, USD_POLICY, KNOWN_WASM } from '../sdk/src/scanner.js';
-import { planUpgrade, configFingerprint, testEvidence } from '../sdk/src/account.js';
+import { scanAccount, USD_POLICY, DUAL_LIMIT_POLICY, isAllowancePolicy, KNOWN_WASM } from '../sdk/src/scanner.js';
+import { planUpgrade, planPolicyMigration, configFingerprint, testEvidence } from '../sdk/src/account.js';
 
 const PKV = 'CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6', PQV = 'CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF';
 const XLM = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
@@ -15,7 +15,7 @@ const rule = (id, signers, policies = [], context_type = ['Default'], valid_unti
 const everyday = (id) => rule(id, [passkey], [USD_POLICY], ['CallContract', XLM]);
 const insp = (rules, extra = {}, count = rules.length) => {
   const trust = { accountWasm: 'tested', consistent: true, contracts: { ...KNOWN_WASM },
-    policyConfigs: Object.fromEntries(rules.filter((r) => r.policies.includes(USD_POLICY)).map((r) => [r.id, { ok: true, problems: [], notes: [] }])),
+    policyConfigs: Object.fromEntries(rules.filter((r) => r.policies.some(isAllowancePolicy)).map((r) => [r.id, { ok: true, problems: [], notes: [] }])),
     approvals: { assessed: 'partial', reason: 'x', active: [] }, ...(extra.trust ?? {}) };
   return { supported: true, account: ACCT, compatibility: 'tested', wasmHash: 'h', ledger: 1000, count, rules, trust,
     scan: scanAccount(rules, count, 1000, ACCT, trust), fingerprint: configFingerprint(rules, count), ...extra };
@@ -58,4 +58,23 @@ t('fingerprint changes when any rule changes', () => {
   assert.notEqual(configFingerprint([rule(0, [passkey])], 1), configFingerprint([rule(0, [passkey, mldsa])], 1));
   assert.notEqual(configFingerprint([rule(0, [passkey])], 1), configFingerprint([rule(0, [passkey])], 2));
 });
+const USDC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';
+const v2rule = (id, token = XLM) => rule(id, [passkey], [DUAL_LIMIT_POLICY], ['CallContract', token]);
+const upgradedV2 = [rule(1, [passkey, mldsa]), v2rule(2), v2rule(3, USDC)];
+t('v2 rules for XLM and USDC (same policy, shared budget) do not block re-planning', () =>
+  assert.deepEqual(steps(insp(upgradedV2), { policy: DUAL_LIMIT_POLICY, testEvidence: ev(1) }), []));
+t('planning v2 next to an existing v1 allowance rule is refused (limits would add up)', () =>
+  assert.throws(() => planUpgrade(insp([rule(1, [passkey, mldsa]), everyday(2)]), opts({ policy: DUAL_LIMIT_POLICY, testEvidence: ev(1) })), /already grant/));
+t('scanner: v1 + v2 allowance rules -> authorization review', () => {
+  const i = insp([rule(1, [passkey, mldsa]), everyday(2), v2rule(3)]);
+  assert.equal(i.scan.authorization, 'review'); assert.match(i.scan.issues.join(' '), /limits add up/);
+});
+t('scanner: v2 XLM + v2 USDC -> authorization protected', () => assert.equal(insp(upgradedV2).scan.authorization, 'protected'));
+t('migration v1 -> v2: remove the old rule FIRST, then add', () => {
+  const m = planPolicyMigration(insp([rule(1, [passkey, mldsa]), everyday(2)]), { passkey, mldsa, token: XLM, toPolicy: DUAL_LIMIT_POLICY, params: {} });
+  assert.deepEqual(m.map((x) => x.step), ['migrate-remove', 'migrate-add']); assert.equal(m[0].args[0].u32(), 2);
+  assert.ok(m.every((x) => x.signers.includes('mldsa') && x.ruleIds[0] === 1));
+});
+t('migration refused on a non-upgraded account', () =>
+  assert.throws(() => planPolicyMigration(insp([rule(0, [passkey]), everyday(2)]), { passkey, mldsa, token: XLM, toPolicy: DUAL_LIMIT_POLICY, params: {} }), /not upgraded|no durable/));
 console.log(`\n${n} planner tests passed`);

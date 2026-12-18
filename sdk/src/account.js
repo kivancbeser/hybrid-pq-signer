@@ -357,7 +357,8 @@ export function planUpgrade(inspection, { passkey, mldsa, token, policy, params,
   if (conflicting.length) throw new Error(`manual review needed: rule(s) ${conflicting.map((r) => `${r.rule.id} (${r.level})`).join(', ')} would remain an unprotected or unverified path`);
   if (allowance) { const a = results.find((r) => r.rule === allowance); if (a.level !== 'capped') throw new Error(`manual review needed: allowance rule ${allowance.id} is ${a.level}: ${a.reason}`); }
   // A second allowance policy would keep its own budget, so the classical signer's limits would add up.
-  const otherAllowance = active.filter((r) => r !== allowance && r.policies.some(isAllowancePolicy));
+  // Rules under the SAME policy share its budgets (v2: one USD budget across tokens), so only a different policy adds up.
+  const otherAllowance = active.filter((r) => r.policies.some((p) => isAllowancePolicy(p) && p !== policy));
   if (otherAllowance.length) throw new Error(`manual review needed: rule(s) ${otherAllowance.map((r) => `${r.id} (policy v${ALLOWANCE_POLICIES[r.policies.find(isAllowancePolicy)]})`).join(', ')} already grant a classical-only allowance; adding another would add the limits up. Use planPolicyMigration to replace it.`);
   if (!hybrid && !oldAdmin.length) throw new Error('no passkey-only admin rule found to authorize the upgrade');
   const basedOn = inspection.fingerprint;
