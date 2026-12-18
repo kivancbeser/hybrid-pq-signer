@@ -12,7 +12,7 @@ import { Keypair, Operation, Address, nativeToScVal, scValToNative, xdr } from '
 import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import {
-  createClient, TESTNET, TESTNET_CONTRACTS as C, inspectAccount, planUpgrade, usdPolicyParams, getAllowance,
+  createClient, TESTNET, TESTNET_CONTRACTS as C, inspectAccount, planUpgrade, usdPolicyParams, getAllowance, testEvidence, verifyTestEvidence, assertPlanCurrent,
   mldsa44Signer, webauthnSigner, corruptSigner, signerScVal, hex, unhex, TxError,
 } from '../src/index.js';
 
@@ -60,7 +60,7 @@ async function run(label, o, expect = 'success') {
 async function scan(label, expectStatus) {
   const i = await inspectAccount(client, account, { token: C.xlm });
   const pass = i.scan.status === expectStatus && i.account === account;
-  report.scans.push({ label, account: i.account, compatibility: i.compatibility, status: i.scan.status, issues: i.scan.issues, passkeyAloneCan: i.passkeyAloneCan, rules: i.rules.map((r) => r.id), balanceXlm: Number(i.balance) / 1e7, pass });
+  report.scans.push({ label, account: i.account, compatibility: i.compatibility, status: i.scan.status, issues: i.scan.issues, caveats: i.scan.caveats, passkeyAloneCan: i.passkeyAloneCan, rules: i.rules.map((r) => r.id), balanceXlm: Number(i.balance) / 1e7, pass });
   log(`${pass ? 'PASS' : 'FAIL'}  scan [${label}]: ${i.scan.status} (expected ${expectStatus}) · ${i.compatibility} · rules ${i.rules.map((r) => r.id).join(',')} · ${Number(i.balance) / 1e7} XLM`);
   return i;
 }
@@ -88,17 +88,24 @@ for (const s of planUpgrade(insp, opts)) await run(`add: ${s.note}`, { account, 
 insp = await scan('after add (old passkey-only rule still active)', 'unprotected');
 
 // ---- Upgrade: test (positive and negative) before anything is removed
-let tested = false;
+let evidence;
 for (const s of planUpgrade(insp, opts).filter((x) => x.step === 'test')) {
   const ok = await run('test: 1 stroop through the new rule with passkey + ML-DSA', { account, ...s, signers: pick(s.signers) });
   await run('test: same call with one flipped ML-DSA signature byte', { account, ...s, signers: [passkey, corruptSigner(mldsa)] }, 'rejected');
   await run('test: same call with a different ML-DSA key', { account, ...s, signers: [passkey, mldsa44Signer(hex(crypto.getRandomValues(new Uint8Array(32))), C.mldsaVerifier)] }, '#3002');
-  tested = !!ok;
+  // Evidence is bound to this account, this rule and these keys, and checked against the chain.
+  if (ok) { evidence = testEvidence({ account, ruleId: s.ruleIds[0], signers: [passkey, mldsa], hash: ok.hash }); await verifyTestEvidence(client, evidence); }
 }
-if (!tested) throw new Error('ML-DSA test failed: not tightening');
+if (!evidence) throw new Error('ML-DSA test failed: not tightening');
 
-// ---- Protect, then tighten
-for (const s of planUpgrade(insp, { ...opts, tested })) await run(`${s.step}: ${s.note}`, { account, ...s, signers: pick(s.signers) });
+// ---- Protect, then tighten: one step at a time, re-planned from the chain; re-inspect right before sending
+for (let i = 0; i < 4; i++) {
+  insp = await inspectAccount(client, account, { token: C.xlm });
+  const [s] = planUpgrade(insp, { ...opts, testEvidence: evidence });
+  if (!s) break;
+  await assertPlanCurrent(client, account, s);
+  if (!(await run(`${s.step}: ${s.note}`, { account, ...s, signers: pick(s.signers) }))) break;
+}
 insp = await scan('upgraded', 'protected');
 const hybridRule = insp.rules.find((r) => r.name === 'hybrid-admin').id;
 const everydayRule = insp.rules.find((r) => r.name === 'everyday').id;

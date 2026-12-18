@@ -1,7 +1,8 @@
 // Account inspection, upgrade planning (add → test → protect → tighten), policy install and allowance.
-import { xdr, Address, nativeToScVal } from '@stellar/stellar-sdk';
+import { xdr, Address, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { addr, u32, struct, signerScVal, hex, concat } from './core.js';
-import { scanAccount, passkeyAloneCan, isAdminScope } from './scanner.js';
+import { scanAccount, passkeyAloneCan, isAdminScope, ruleContracts, KNOWN_WASM, USD_POLICY } from './scanner.js';
 
 /** Account Wasm hashes this project has tested against (OZ stellar-accounts 0.8.0 multisig example). */
 export const TESTED_ACCOUNT_WASM = {
@@ -17,7 +18,16 @@ export const TESTNET_CONTRACTS = {
   xlm: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
 };
 
-async function wasmHash(client, contractId) {
+/** Reflector feeds this project reviewed (USD base). */
+export const KNOWN_ORACLES = { CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63: 'Reflector testnet CEX/DEX feed (USD base)' };
+/** Explicitly supported tokens: token contract -> how the oracle names it and its decimals. Anything else is unsupported. */
+export const SUPPORTED_ASSETS = {
+  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: { symbol: 'XLM', asset: ['Other', 'XLM'], decimals: 7, note: 'native XLM Stellar Asset Contract (testnet)' },
+};
+/** Recommended upper bound for max_price_age (the contract accepts up to 3600 s). */
+export const RECOMMENDED_MAX_PRICE_AGE = 900;
+
+export async function wasmHash(client, contractId) {
   try {
     const e = await client.server.getContractData(contractId, xdr.ScVal.scvLedgerKeyContractInstance(), 'persistent');
     const exe = e.val.contractData().val().instance().executable();
@@ -25,26 +35,142 @@ async function wasmHash(client, contractId) {
   } catch { return null; }
 }
 
+const json = (v) => JSON.stringify(v, (_, x) => typeof x === 'bigint' ? x.toString() : x instanceof Uint8Array ? hex(x) : x?.type === 'Buffer' ? hex(new Uint8Array(x.data)) : x);
+/** Stable identity of an account's authorization configuration (rule set + count). Changes on any rule change. */
+export const configFingerprint = (rules, count) => hex(sha256(new TextEncoder().encode(json({ count, rules: [...rules].sort((a, b) => a.id - b.id) }))));
+const assetScVal = (a) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(a[0]), a[0] === 'Other' ? xdr.ScVal.scvSymbol(a[1]) : addr(a[1])]);
+
 /**
- * Reads every authorization rule of a smart account and scans it. Never throws for unsupported accounts;
- * returns { supported: false, reason } instead.
- * compatibility: 'tested' (known OZ 0.8.0 Wasm) | 'interface-match' (answers the OZ interface, untested) | 'unsupported'
+ * Validates the on-chain configuration of a USD-tier-policy rule: oracle identity and code, token = rule target,
+ * asset-to-feed mapping, token decimals, price-age bound, current price freshness, daily limit and installed rule count.
+ * Returns { ok, problems (make the rule "review"), notes (informational), config, price, budget }.
  */
-export async function inspectAccount(client, account, { token } = {}) {
+export async function validatePolicyRule(client, account, rule, { maxDailyLimitUsd, now } = {}) {
+  const problems = [], notes = [];
+  const policy = rule.policies.find((p) => p === USD_POLICY);
+  const out = { ok: false, problems, notes };
+  let cfg;
+  try { cfg = await client.view(policy, 'get_rule_config', [addr(account), u32(rule.id)]); }
+  catch { problems.push('the policy has no configuration for this rule (not installed)'); return out; }
+  out.config = { oracle: cfg.oracle, token: cfg.token, asset: cfg.asset, tokenDecimals: cfg.token_decimals, maxPriceAge: Number(cfg.max_price_age) };
+  if (!KNOWN_ORACLES[cfg.oracle]) problems.push(`oracle ${cfg.oracle} is not a reviewed price feed`);
+  else { const h = await wasmHash(client, cfg.oracle); if (h !== KNOWN_WASM[cfg.oracle]) problems.push(`oracle code changed (Wasm ${h})`); }
+  if (cfg.token !== rule.context_type[1]) problems.push(`configured token ${cfg.token} differs from the rule's target ${rule.context_type[1]}`);
+  const sup = SUPPORTED_ASSETS[cfg.token];
+  if (!sup) problems.push(`token ${cfg.token} is not an explicitly supported asset`);
+  else if (json(cfg.asset) !== json(sup.asset)) problems.push(`token is priced as ${json(cfg.asset)}, expected ${json(sup.asset)}`);
+  try { const d = Number(await client.view(cfg.token, 'decimals')); if (d !== cfg.token_decimals) problems.push(`token has ${d} decimals, policy assumes ${cfg.token_decimals}`); }
+  catch { problems.push('token decimals could not be read'); }
+  if (out.config.maxPriceAge > RECOMMENDED_MAX_PRICE_AGE) notes.push(`accepts prices up to ${out.config.maxPriceAge} s old (recommended ≤ ${RECOMMENDED_MAX_PRICE_AGE} s)`);
+  try {
+    const b = await client.view(policy, 'get_budget', [addr(account)]);
+    out.budget = { dailyLimitUsd: Number(b.daily_limit_usd) / 1e7, spentUsd: Number(b.spent_usd) / 1e7, rules: Number(b.rules) };
+    if (b.daily_limit_usd <= 0n) problems.push('daily limit is not positive');
+    if (maxDailyLimitUsd != null && out.budget.dailyLimitUsd > maxDailyLimitUsd) problems.push(`daily limit ${out.budget.dailyLimitUsd} USD exceeds the accepted maximum ${maxDailyLimitUsd} USD`);
+  } catch { problems.push('budget could not be read'); }
+  try {
+    const [dec, p] = await Promise.all([client.view(cfg.oracle, 'decimals'), client.view(cfg.oracle, 'lastprice', [assetScVal(cfg.asset)])]);
+    const t = now ?? Math.floor(Date.now() / 1000);
+    if (!p) notes.push('the oracle has no price now: passkey-only payments are refused (fail closed)');
+    else {
+      out.price = { usd: Number(p.price) / 10 ** Number(dec), timestamp: Number(p.timestamp), ageSeconds: t - Number(p.timestamp) };
+      if (p.price <= 0n) notes.push('the oracle price is not positive: passkey-only payments are refused (fail closed)');
+      else if (out.price.ageSeconds > out.config.maxPriceAge) notes.push(`the oracle price is ${out.price.ageSeconds} s old: passkey-only payments are refused until it updates (fail closed)`);
+    }
+  } catch { notes.push('the oracle price could not be read now'); }
+  out.ok = problems.length === 0;
+  return out;
+}
+
+/**
+ * Best-effort discovery of SEP-41 approvals (allowances) granted BY `account` on `tokens`, from RPC `approve`
+ * events (retention: about 7 days) and a live `allowance` read for every spender seen. It can never prove that
+ * no older approval exists, so `assessed` is always 'partial'.
+ * Returns { assessed, reason, fromLedger, toLedger, tokens, active: [{ token, spender, amount, liveUntilLedger }] }.
+ */
+export async function discoverApprovals(client, account, tokens, { lookbackLedgers = 120_000, timeBudgetMs = 60_000 } = {}) {
+  const latest = (await client.server.getLatestLedger()).sequence;
+  const topic = (n) => [xdr.ScVal.scvSymbol('approve').toXDR('base64'), addr(account).toXDR('base64'), ...Array(n - 2).fill('*')];
+  const filters = [{ type: 'contract', contractIds: tokens.slice(0, 5), topics: [topic(3), topic(4)] }];
+  const seen = new Map();
+  const cursorLedger = (c) => { try { return Number(BigInt(String(c).split('-')[0]) >> 32n); } catch { return 0; } };
+  const get = async (q) => { for (let t = 0; t < 3; t++) { try { return await client.server.getEvents(q); } catch (e) { if (/retention|range|oldest/i.test(String(e.message))) throw e; await new Promise((r) => setTimeout(r, 1000 * (t + 1))); } } return null; };
+  // Newest first, in windows: the RPC scans a bounded range per request. Coverage is contiguous from the
+  // latest ledger back to `fromLedger`; the search stops at the retention limit or the time budget.
+  const deadline = Date.now() + timeBudgetMs, WINDOW = 10_000;
+  let fromLedger = latest + 1;
+  outer: for (let end = latest + 1; end > latest - lookbackLedgers && Date.now() < deadline; end -= WINDOW) {
+    let start = Math.max(end - WINDOW, latest - lookbackLedgers);
+    const windowStart = start;
+    while (start < end) {
+      let page;
+      try { page = await get({ startLedger: start, endLedger: end, filters, limit: 200 }); } catch { break outer; } // before retention
+      if (!page) break outer;
+      for (const ev of page.events) {
+        const [, , spender] = ev.topic.map((t) => scValToNative(t));
+        seen.set(`${ev.contractId}|${spender}`, { token: String(ev.contractId), spender });
+      }
+      const c = cursorLedger(page.cursor);
+      if (!c || c >= end - 1 || Date.now() >= deadline) { if (c && c < end - 1) break outer; break; }
+      start = c + 1;
+    }
+    fromLedger = windowStart;
+  }
+  const toLedger = latest;
+  if (fromLedger > latest) return { assessed: 'none', reason: 'RPC event history was unavailable; no approval was checked.', tokens, active: [] };
+  const active = [];
+  for (const { token, spender } of seen.values()) {
+    const amount = BigInt(await client.view(token, 'allowance', [addr(account), addr(spender)]));
+    if (amount > 0n) active.push({ token, spender, amount: amount.toString() });
+  }
+  return { assessed: 'partial', fromLedger, toLedger, tokens, active, spendersSeen: seen.size,
+    reason: `only approve events from ledger ${fromLedger} to ${toLedger} (about ${Math.round((toLedger - fromLedger) / 17280 * 10) / 10} days; RPC event retention is about 7 days) on token(s) ${tokens.join(', ')} were searched; older approvals or other tokens may still exist.` };
+}
+
+/** A user-approved revocation: approve(account, spender, 0) through the hybrid rule (passkey + ML-DSA). Never sent automatically. */
+export function revokeApprovalStep({ account, token, spender, hybridRuleId, ledger }) {
+  return { step: 'revoke', contractId: token, fn: 'approve', ruleIds: [hybridRuleId], signers: ['passkey', 'mldsa'],
+    args: [addr(account), addr(spender), nativeToScVal(0n, { type: 'i128' }), u32(ledger)],
+    note: `Sets the allowance of ${spender} on ${token} to 0. Needs passkey + ML-DSA.` };
+}
+
+/**
+ * Reads every authorization rule of a smart account, gathers trust evidence and scans it. Never throws for
+ * unsupported accounts; returns { supported: false, reason } instead.
+ * compatibility: 'tested' (known OZ 0.8.0 Wasm) | 'interface-match' (answers the OZ interface, untested) | 'unknown' (code unreadable)
+ * opts.onProgress(message): loading-state callback. opts.token: also read the balance; opts.approvals: true (default, 20 s budget) | false | { timeBudgetMs, lookbackLedgers }; opts.maxDailyLimitUsd.
+ */
+export async function inspectAccount(client, account, { token, approvals = true, maxDailyLimitUsd, onProgress = () => {} } = {}) {
   if (/^G[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Classic Stellar account (G…): cannot run contract policies. A wallet would first need to move funds to a smart account (C…).' };
   if (!/^C[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Not a Stellar contract address.' };
   let count;
   try { count = Number(await client.view(account, 'get_context_rules_count')); }
   catch { return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
+  onProgress(`reading ${count} authorization rule(s)…`);
   const rules = [];
+  let mismatch = false;
   for (let id = 0, miss = 0; rules.length < count && miss < 32 && id < 512; id++) {
-    try { rules.push(await client.view(account, 'get_context_rule', [u32(id)])); miss = 0; } catch { miss++; }
+    try { const r = await client.view(account, 'get_context_rule', [u32(id)]); if (r.id !== id) mismatch = true; rules.push(r); miss = 0; } catch { miss++; }
   }
-  const { sequence } = await client.server.getLatestLedger();
-  const scan = scanAccount(rules, count, sequence, account);
+  const countAfter = Number(await client.view(account, 'get_context_rules_count').catch(() => -1));
+  const { sequence, closeTime } = await client.server.getLatestLedger();
+  onProgress('checking account, verifier and policy code (Wasm hashes)…');
   const h = await wasmHash(client, account);
-  const out = { account, supported: true, compatibility: TESTED_ACCOUNT_WASM[h] ? 'tested' : 'interface-match', wasmHash: h, ledger: sequence,
-    count, rules, scan, passkeyAloneCan: passkeyAloneCan(scan, account) };
+  const compatibility = TESTED_ACCOUNT_WASM[h] ? 'tested' : h ? 'interface-match' : 'unknown';
+  const used = [...new Set(rules.flatMap(ruleContracts))].filter((c) => KNOWN_WASM[c]);
+  const contracts = Object.fromEntries(await Promise.all(used.map(async (c) => [c, await wasmHash(client, c)])));
+  const policyConfigs = {};
+  if (rules.some((x) => x.policies.includes(USD_POLICY))) onProgress('validating USD policy configuration and oracle price…');
+  for (const r of rules.filter((x) => x.policies.includes(USD_POLICY)))
+    policyConfigs[r.id] = await validatePolicyRule(client, account, r, { maxDailyLimitUsd, now: Number(closeTime) || undefined });
+  const tokens = [...new Set([token, ...rules.filter((r) => r.context_type[0] === 'CallContract' && r.context_type[1] !== account).map((r) => r.context_type[1])].filter(Boolean))];
+  if (approvals && tokens.length) onProgress('searching recent token approvals (RPC history, may take ~15 s)…');
+  const ap = approvals && tokens.length ? await discoverApprovals(client, account, tokens, { timeBudgetMs: 20_000, ...(typeof approvals === 'object' ? approvals : {}) }).catch((e) => ({ assessed: 'none', reason: `approval discovery failed: ${e.message}`, tokens, active: [] })) : undefined;
+  const trust = { accountWasm: compatibility === 'tested' ? 'tested' : compatibility === 'unknown' ? 'unknown' : 'untested',
+    consistent: !mismatch && countAfter === count, contracts, policyConfigs, approvals: ap };
+  const scan = scanAccount(rules, count, sequence, account, trust);
+  const out = { account, supported: true, compatibility, wasmHash: h, ledger: sequence, count, rules, trust, scan,
+    fingerprint: configFingerprint(rules, count), passkeyAloneCan: passkeyAloneCan(scan, account), approvals: ap };
   if (token) out.balance = BigInt(await client.view(token, 'balance', [addr(account)]));
   return out;
 }
@@ -83,42 +209,104 @@ const sameSigner = (g, s) => g[0] === 'External' && g[1] === s.verifier && hex(n
 const signersAre = (rule, list) => rule.signers.length === list.length && list.every((s) => rule.signers.some((g) => sameSigner(g, s)));
 
 /**
+ * Evidence that the ML-DSA key worked through a specific rule of a specific account. Built from the
+ * successful test transaction; planUpgrade only tightens when the evidence names the same account, the
+ * same hybrid rule and the same signer keys as the configuration it is about to lock in.
+ */
+export const testEvidence = ({ account, ruleId, signers, hash, ledger }) => ({ account, ruleId, signerKeys: signers.map((s) => hex(s.keyData)).sort(), hash, ledger });
+const evidenceMatches = (ev, acct, hybrid, keys) => !!ev && ev.account === acct && ev.ruleId === hybrid.id && typeof ev.hash === 'string'
+  && json([...ev.signerKeys].sort()) === json(keys.map((s) => hex(s.keyData)).sort());
+
+/**
  * Next steps to upgrade `inspection` (from inspectAccount) following Stellar's "add first, test, then tighten":
  *   add     – new non-expiring Default rule [passkey, ML-DSA], authorized by the existing passkey admin rule
  *   test    – a small call through the new rule (caller also checks a corrupted signature is refused)
  *   protect – passkey-only allowance rule with the USD policy, authorized by passkey + ML-DSA
- *   tighten – remove the old passkey-only admin rule(s), authorized by passkey + ML-DSA, only after `tested`
+ *   tighten – remove the old passkey-only admin rule(s), authorized by passkey + ML-DSA, only with matching `testEvidence`
  * Re-run after every step: progress is derived from the chain, so an interrupted upgrade resumes safely.
- * Supported starting point: admin through one or more passkey-only rules without policies. Anything else
- * (threshold policies, delegated or unknown signers on admin rules) throws: it needs manual review.
- * Each step: { step, contractId, fn, args, ruleIds, signers: ['passkey'] | ['passkey','mldsa'], note }.
+ * Refuses (throws) when the inspection is incomplete or inconsistent, the account code is untested (unless
+ * allowUntestedAccount), any admin rule is not the known passkey-only or hybrid rule, any other active rule is
+ * unprotected or needs review, or tightening would not leave the account without an unprotected path.
+ * Each step: { step, contractId, fn, args, ruleIds, signers: ['passkey'] | ['passkey','mldsa'], note, basedOn }.
+ * basedOn = inspection.fingerprint; call assertPlanCurrent() right before sending a step.
  */
-export function planUpgrade(inspection, { passkey, mldsa, token, policy, params, tested = false, testAmount = 1n, testRecipient }) {
+export function planUpgrade(inspection, { passkey, mldsa, token, policy, params, testEvidence: ev, tested, testAmount = 1n, testRecipient, allowUntestedAccount = false }) {
   if (!inspection.supported) throw new Error(`unsupported account: ${inspection.reason}`);
+  if (tested !== undefined) throw new Error('planUpgrade: `tested` was replaced by `testEvidence` (bound to account, rule and signer keys)');
   const acct = inspection.account;
-  const active = inspection.scan.results.filter((r) => r.level !== 'inactive').map((r) => r.rule);
+  if (inspection.rules.length < inspection.count || inspection.trust?.consistent === false)
+    throw new Error('manual review needed: the inspection is incomplete or the account changed while it was read; inspect again');
+  if (inspection.compatibility !== 'tested' && !allowUntestedAccount)
+    throw new Error(`manual review needed: account code ${inspection.wasmHash ?? '(unreadable)'} is not a tested OpenZeppelin stellar-accounts build`);
+  const results = inspection.scan.results.filter((r) => r.level !== 'inactive');
+  const active = results.map((r) => r.rule);
   const admin = active.filter((r) => isAdminScope(r, acct));
   const oldAdmin = admin.filter((r) => !r.policies.length && signersAre(r, [passkey]));
   const hybrid = admin.find((r) => r.context_type[0] === 'Default' && !r.policies.length && r.valid_until == null && signersAre(r, [passkey, mldsa]));
-  const allowance = active.find((r) => r.policies.includes(policy) && r.context_type[1] === token && signersAre(r, [passkey]));
+  const allowance = active.find((r) => r.policies.length === 1 && r.policies[0] === policy && r.context_type[0] === 'CallContract' && r.context_type[1] === token && signersAre(r, [passkey]));
   const other = admin.filter((r) => r !== hybrid && !oldAdmin.includes(r));
   if (other.length) throw new Error(`manual review needed: admin rule(s) ${other.map((r) => r.id).join(', ')} are neither the passkey-only rule nor the new hybrid rule`);
+  // Every other authorization path must already be safe: the upgrade would otherwise report success while a bypass stays open.
+  const conflicting = results.filter((r) => !isAdminScope(r.rule, acct) && r.rule !== allowance && (r.level === 'unprotected' || r.level === 'review'));
+  if (conflicting.length) throw new Error(`manual review needed: rule(s) ${conflicting.map((r) => `${r.rule.id} (${r.level})`).join(', ')} would remain an unprotected or unverified path`);
+  if (allowance) { const a = results.find((r) => r.rule === allowance); if (a.level !== 'capped') throw new Error(`manual review needed: allowance rule ${allowance.id} is ${a.level}: ${a.reason}`); }
   if (!hybrid && !oldAdmin.length) throw new Error('no passkey-only admin rule found to authorize the upgrade');
+  const basedOn = inspection.fingerprint;
   const steps = [];
   if (!hybrid) {
-    steps.push({ step: 'add', contractId: acct, fn: 'add_context_rule', ruleIds: [oldAdmin[0].id], signers: ['passkey'],
+    steps.push({ step: 'add', contractId: acct, fn: 'add_context_rule', ruleIds: [oldAdmin[0].id], signers: ['passkey'], basedOn,
       args: [xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Default')]), xdr.ScVal.scvString('hybrid-admin'), xdr.ScVal.scvVoid(), xdr.ScVal.scvVec([signerScVal(passkey), signerScVal(mldsa)]), xdr.ScVal.scvMap([])],
       note: 'Adds a rule; removes nothing. The old passkey-only rule keeps working.' });
     return steps; // later steps need the new rule id: re-inspect after this one
   }
-  if (!tested) steps.push({ step: 'test', contractId: token, fn: 'transfer', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'],
+  const proven = evidenceMatches(ev, acct, hybrid, [passkey, mldsa]);
+  if (ev && !proven) throw new Error('test evidence does not match this account, its hybrid rule or its signer keys: run the test step again');
+  if (!proven) steps.push({ step: 'test', contractId: token, fn: 'transfer', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn,
     args: [addr(acct), addr(testRecipient), nativeToScVal(testAmount, { type: 'i128' })],
     note: 'Proves the ML-DSA key signs correctly through the new rule before anything is removed. Also check that a corrupted signature is refused.' });
-  if (!allowance) steps.push({ step: 'protect', contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'],
+  if (!allowance) steps.push({ step: 'protect', contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn,
     args: allowanceRuleArgs({ token, everydaySigner: passkey, policy, params }), note: 'Passkey-only payments within the USD allowance.' });
-  if (tested) for (const r of oldAdmin) steps.push({ step: 'tighten', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'],
-    args: [u32(r.id)], note: `Removes passkey-only admin rule ${r.id}. Precondition checked: non-expiring Default rule ${hybrid.id} needs ML-DSA.` });
+  if (proven && oldAdmin.length) {
+    // Precondition: the configuration left after removing the old rules must have no unprotected path and a durable ML-DSA admin rule.
+    const left = inspection.rules.filter((r) => !oldAdmin.includes(r));
+    const after = scanAccount(left, inspection.count - oldAdmin.length, inspection.ledger, acct, inspection.trust);
+    if (after.status === 'unprotected' || !after.results.some((r) => r.level === 'protected' && r.rule.valid_until == null && isAdminScope(r.rule, acct)))
+      throw new Error(`refusing to tighten: the remaining rules would be ${after.status} (${after.issues.join(' ')})`);
+    for (const r of oldAdmin) steps.push({ step: 'tighten', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn,
+      args: [u32(r.id)], note: `Removes passkey-only admin rule ${r.id}. Precondition checked: non-expiring Default rule ${hybrid.id} needs ML-DSA and the test evidence matches it.` });
+  }
   return steps;
+}
+
+/**
+ * Re-inspects the account right before a planned step is sent and throws if its rules changed since the plan
+ * was made (step.basedOn). Use it before every step, and always before "tighten". Returns the fresh inspection.
+ */
+export async function assertPlanCurrent(client, account, step, opts = {}) {
+  const fresh = await inspectAccount(client, account, { approvals: false, ...opts });
+  if (!fresh.supported || fresh.fingerprint !== step.basedOn)
+    throw new Error(`the account's rules changed since this ${step.step} step was planned: inspect again and re-plan`);
+  return fresh;
+}
+
+/**
+ * Checks test evidence against the chain: the transaction succeeded, was authorized by `account` under exactly
+ * [ruleId], and carried signatures from exactly the evidence's signer keys. Throws on any mismatch.
+ */
+export async function verifyTestEvidence(client, ev) {
+  const r = await client.server.getTransaction(ev.hash);
+  if (r.status !== 'SUCCESS') throw new Error(`test transaction ${ev.hash} is ${r.status}`);
+  const env = r.envelopeXdr; const tx = env.switch().name === 'envelopeTypeTx' ? env.v1().tx() : env.feeBump().tx().innerTx().v1().tx();
+  const op = tx.operations()[0].body().invokeHostFunctionOp();
+  const entry = op.auth().find((a) => a.credentials().switch().name === 'sorobanCredentialsAddress' && Address.fromScAddress(a.credentials().address().address()).toString() === ev.account);
+  if (!entry) throw new Error('the test transaction was not authorized by this account');
+  const sig = entry.credentials().address().signature().map();
+  const get = (k) => sig.find((e) => e.key().sym().toString() === k).val();
+  const ids = get('context_rule_ids').vec().map((v) => v.u32());
+  const keys = get('signers').map().map((e) => hex(new Uint8Array(e.key().vec()[2].bytes()))).sort();
+  if (json(ids) !== json([ev.ruleId])) throw new Error(`the test used rule(s) ${ids.join(',')}, not ${ev.ruleId}`);
+  if (json(keys) !== json([...ev.signerKeys].sort())) throw new Error('the test was signed by different keys');
+  return true;
 }
 
 /** Test helper: a signer whose signature has one flipped byte (must be refused on-chain). */

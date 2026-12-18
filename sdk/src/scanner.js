@@ -7,9 +7,13 @@
 //    signer act even when the rule lists an ML-DSA signer -> "review", never "protected".
 //  * The USD tier policy of this project requires every rule signer and caps passkey-only
 //    spending in USD; it only installs on CallContract(token) rules.
-// The scanner is conservative: anything it cannot prove is reported as a risk, and the account
-// is only called protected when every active rule is proven to need ML-DSA or to be capped.
+// The scanner is conservative: anything it cannot prove is reported as a risk, and the account is
+// only called protected when every active rule is proven to need ML-DSA or to be capped AND the
+// trust evidence gathered by inspectAccount (account Wasm, verifier/policy code identity, policy
+// configuration, complete and consistent rule reads, token approvals) holds. Without that evidence
+// the best possible status is "review".
 
+/** Verifier contracts whose code this project reviewed: address -> label. Identity = address AND Wasm hash. */
 export const PQ_VERIFIERS = {
   CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF: 'ML-DSA (this project, Manatee source)',
   CANJ3PIMAOBUEIJRQN7FZ2MHUISKQH7PDXHU4L5HLRMK6HSUSFTB6J43: 'ML-DSA (Manatee testnet)',
@@ -18,17 +22,38 @@ export const CLASSICAL_VERIFIERS = {
   CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6: 'passkey (WebAuthn P-256)',
 };
 export const USD_POLICY = 'CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU';
+/** Reviewed Wasm (sha256) for every contract the scanner trusts by address. A contract whose code differs is "review". */
+export const KNOWN_WASM = {
+  CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF: '2617761fc781117fe211079d4d8184bb6372d021b91bbb27fca6bf65a7ab80b6',
+  CANJ3PIMAOBUEIJRQN7FZ2MHUISKQH7PDXHU4L5HLRMK6HSUSFTB6J43: '041be009d865a6e1358c3b59d48e50348e6684d514b9e60aef4a544101c5249b',
+  CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6: 'e63a030d0f1a1481e36059a4837c433083b33e704c1f9625b7314795b6d72b76',
+  CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU: 'ddba3aee2f75cbbfcd0586150cfea4a13b617db1c58f5ab3208cc60cca761b34',
+  CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63: '25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439',
+};
 
 /** rule: native form of OZ ContextRule ({id, name, context_type, signers, policies, valid_until}). */
 /** Admin scope: OZ authorizes account management through a Default rule or a CallContract rule for the account itself. */
 export const isAdminScope = (rule, account) => rule.context_type[0] === 'Default' || (rule.context_type[0] === 'CallContract' && rule.context_type[1] === account);
 
-export function classifyRule(rule, ledger, account) {
+/** Contracts a rule relies on (verifiers and policies). */
+export const ruleContracts = (rule) => [...rule.signers.filter((s) => s[0] === 'External').map((s) => s[1]), ...rule.policies];
+
+/** A contract whose identity was checked and does not match the reviewed Wasm. undefined trust = not checked. */
+const codeMismatch = (trust, c) => trust?.contracts && KNOWN_WASM[c] && c in trust.contracts && trust.contracts[c] !== KNOWN_WASM[c];
+
+/**
+ * trust (from inspectAccount; omit in pure tests of rule shape only):
+ *   contracts: { address: wasmHash|null }  policyConfigs: { ruleId: { ok, problems[], notes[] } }
+ */
+export function classifyRule(rule, ledger, account, trust) {
   const scope = rule.context_type[0] === 'Default' ? 'any action, including admin changes and upgrades'
     : isAdminScope(rule, account) ? 'calls to the account itself (admin changes and upgrades)'
     : rule.context_type[0] === 'CallContract' ? `calls to ${rule.context_type[1]}` : 'contract creation';
   if (rule.valid_until != null && ledger != null && rule.valid_until < ledger)
     return { level: 'inactive', reason: `Expired at ledger ${rule.valid_until}; cannot authorize anything.` };
+  const changed = ruleContracts(rule).filter((c) => codeMismatch(trust, c));
+  if (changed.length)
+    return { level: 'review', reason: `Contract code at ${changed.join(', ')} does not match the reviewed Wasm: its behaviour is unknown.` };
   const kinds = rule.signers.map((s) => s[0] === 'Delegated' ? 'classical'
     : PQ_VERIFIERS[s[1]] ? 'pq' : CLASSICAL_VERIFIERS[s[1]] ? 'classical' : 'unknown');
   const hasPq = kinds.includes('pq');
@@ -41,16 +66,29 @@ export function classifyRule(rule, ledger, account) {
   if (!rule.signers.length)
     return { level: 'unprotected', reason: 'No signers and no policy.' };
   if (hasPq) return { level: 'protected', reason: `Every signer is required, including ML-DSA, for ${scope}.` };
-  if (ours.length) return { level: 'capped', reason: `Classical signers only, limited to the on-chain USD allowance for ${scope}.` };
+  if (ours.length) {
+    if (rule.context_type[0] !== 'CallContract' || isAdminScope(rule, account))
+      return { level: 'review', reason: 'USD policy on a rule that is not scoped to a single token contract: unexpected configuration.' };
+    const cfg = trust?.policyConfigs?.[rule.id];
+    if (cfg && !cfg.ok) return { level: 'review', reason: `USD policy configuration could not be validated: ${cfg.problems.join('; ')}.` };
+    return { level: 'capped', reason: `Classical signers only, limited to the on-chain USD allowance for ${scope}.` };
+  }
   return { level: 'unprotected', reason: `A classical signer alone can authorize ${scope}, with no limit.` };
 }
 
-/** rules: every rule that could be read; count: get_context_rules_count(); account: the account's C… address. */
-export function scanAccount(rules, count, ledger, account) {
-  const results = rules.map((r) => ({ rule: r, ...classifyRule(r, ledger, account) }));
+/**
+ * rules: every rule that could be read; count: get_context_rules_count(); account: the account's C… address.
+ * trust (from inspectAccount): { accountWasm: 'tested'|'untested'|'unknown', consistent, contracts, policyConfigs, approvals }.
+ * Returns { status: 'protected'|'review'|'unprotected', results, issues (why not protected), caveats (true even when protected) }.
+ */
+export function scanAccount(rules, count, ledger, account, trust) {
+  const results = rules.map((r) => ({ rule: r, ...classifyRule(r, ledger, account, trust) }));
   const active = results.filter((r) => r.level !== 'inactive');
-  const issues = [];
+  const issues = [], caveats = [];
   if (rules.length < count) issues.push(`Only ${rules.length} of ${count} rules could be read; unread rules may be unprotected.`);
+  const ids = rules.map((r) => r.id);
+  const dupes = new Set(ids).size !== ids.length;
+  if (dupes) issues.push('Duplicate rule ids were returned: the inspection is inconsistent.');
   const bad = active.filter((r) => r.level === 'unprotected');
   const review = active.filter((r) => r.level === 'review');
   if (bad.length) issues.push(`${bad.length} rule(s) let a classical key act without ML-DSA and without a limit: ${bad.map((r) => r.rule.id).join(', ')}.`);
@@ -61,8 +99,32 @@ export function scanAccount(rules, count, ledger, account) {
   const durableAdmin = active.some((r) => r.level === 'protected' && r.rule.valid_until == null && isAdminScope(r.rule, account));
   if (!durableAdmin && active.some((r) => r.level === 'protected'))
     issues.push('No non-expiring admin rule (Default, or calls to the account itself) requires ML-DSA: admin access may expire or depend on other rules.');
-  const status = bad.length ? 'unprotected' : (review.length || rules.length < count || !active.length || !durableAdmin) ? 'review' : 'protected';
-  return { status, results, issues };
+
+  // Trust evidence: without it nothing is proven, so the best status is "review".
+  let untrusted = false;
+  const flag = (msg) => { issues.push(msg); untrusted = true; };
+  if (!trust) flag('Contract identities, account code and policy configuration were not verified (no trust evidence).');
+  else {
+    if (trust.accountWasm !== 'tested') flag(trust.accountWasm === 'unknown'
+      ? 'The account\'s code (Wasm hash) could not be read: OZ semantics cannot be assumed.'
+      : 'The account runs a Wasm this project has not tested: it answers the OZ interface, but its authorization logic is unverified.');
+    if (trust.consistent === false) flag('The account changed while it was being read (rule count or ids moved): inspect again.');
+    const used = [...new Set(active.flatMap((r) => ruleContracts(r.rule)))].filter((c) => KNOWN_WASM[c]);
+    const unchecked = used.filter((c) => !trust.contracts || !(c in trust.contracts));
+    if (unchecked.length) flag(`Code identity of ${unchecked.join(', ')} was not checked.`);
+    const unvalidated = active.filter((r) => r.rule.policies.includes(USD_POLICY) && !trust.policyConfigs?.[r.rule.id]);
+    if (unvalidated.length) flag(`USD policy configuration of rule(s) ${unvalidated.map((r) => r.rule.id).join(', ')} was not validated.`);
+    const ap = trust.approvals;
+    if (ap?.active?.length) flag(`${ap.active.length} token approval(s) let another address move this account's tokens with no signature from it, bypassing ML-DSA and the USD allowance: ${ap.active.map((a) => `${a.spender} (${a.amount} units of ${a.token})`).join(', ')}. Revoke them with passkey + ML-DSA.`);
+    if (!ap) caveats.push('Existing token approvals (allowances) were not assessed: an approved spender can move tokens without this account\'s signers.');
+    else if (ap.assessed !== 'complete') caveats.push(`Existing token approvals were only partly assessed: ${ap.reason}`);
+    for (const r of active.filter((x) => x.level === 'capped')) for (const n of trust.policyConfigs?.[r.rule.id]?.notes ?? []) caveats.push(`Rule ${r.rule.id}: ${n}`);
+  }
+  if (active.some((r) => r.level === 'capped')) caveats.push('Payments within the USD allowance need only the classical signer: they are not post-quantum protected.');
+
+  const status = bad.length ? 'unprotected'
+    : (review.length || rules.length < count || dupes || !active.length || !durableAdmin || untrusted) ? 'review' : 'protected';
+  return { status, results, issues, caveats };
 }
 
 /** What a passkey (or any single classical key) can do alone, derived from the scan. */

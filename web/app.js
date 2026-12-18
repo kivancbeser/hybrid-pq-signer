@@ -1,5 +1,5 @@
 import { createPasskey, passkeySigner, mldsaSigner, signerScVal, struct, sendOp, invokeAsAccount, view, hex, unhex, NET, TxError, server } from './lib.js';
-import { createClient, inspectAccount, planUpgrade, usdPolicyParams, corruptSigner } from '../sdk/src/index.js';
+import { createClient, inspectAccount, planUpgrade, usdPolicyParams, corruptSigner, testEvidence, verifyTestEvidence, assertPlanCurrent, revokeApprovalStep } from '../sdk/src/index.js';
 
 const S = window.StellarSdk;
 const { xdr, Address, Keypair, Operation, nativeToScVal } = S;
@@ -304,12 +304,12 @@ document.addEventListener('click', async (e) => {
 const KNOWN = { [C.mldsaVerifier]: 'ML-DSA-44 (post-quantum)', [C.p256Verifier]: 'passkey (WebAuthn P-256)', [C.policy]: 'USD tier policy (this project)', [C.xlm]: 'XLM token' };
 const name = (a) => KNOWN[a] ?? short(a);
 const ctxLabel = (t, acct) => t[0] === 'Default' ? 'Default · any action, incl. admin' : t[0] === 'CallContract' ? (t[1] === acct ? 'calls to the account itself · admin' : `calls to ${name(t[1])}`) : 'contract creation';
-const LEVEL = { protected: ['good', 'Needs ML-DSA'], capped: ['good', 'Capped by USD allowance'], unprotected: ['bad', 'Unprotected'], review: ['warn', 'Needs review'], inactive: ['', 'Expired'] };
+const LEVEL = { protected: ['good', 'Needs ML-DSA'], capped: ['good', 'Limited by USD allowance'], unprotected: ['bad', 'Unprotected'], review: ['warn', 'Needs review'], inactive: ['', 'Expired'] };
 const sdk = () => createClient({ readSource: reader().publicKey() });
-const COMPAT = { tested: ['good', 'OZ stellar-accounts 0.8.0 · tested'], 'interface-match': ['warn', 'OZ-compatible interface · untested version'] };
+const COMPAT = { tested: ['good', 'OZ stellar-accounts 0.8.0 · tested'], 'interface-match': ['warn', 'OZ-compatible interface · untested code'], unknown: ['warn', 'account code unreadable'] };
 
-async function scanOnChain(addr) {
-  const i = await inspectAccount(sdk(), addr, { token: C.xlm });
+async function scanOnChain(addr, { approvals = { timeBudgetMs: 12000 }, onProgress } = {}) {
+  const i = await inspectAccount(sdk(), addr, { token: C.xlm, approvals, onProgress });
   if (!i.supported) throw new Error(`Unsupported: ${i.reason}`);
   i.balanceXlm = Number(i.balance) / XLM;
   return i;
@@ -317,20 +317,26 @@ async function scanOnChain(addr) {
 
 function scanHtml(i) {
   const { scan } = i;
-  const head = { protected: ['good', 'No unprotected authorization path found.'], review: ['warn', 'Not verified: needs manual review.'], unprotected: ['bad', 'Not protected: a classical key alone can still act without limits.'] }[scan.status];
+  const head = { protected: ['good', 'Protected: no unprotected authorization path found.'], review: ['warn', 'Review required: protection could not be established.'], unprotected: ['bad', 'Not protected: a classical key alone can still act without limits.'] }[scan.status];
+  const pc = Object.entries(i.trust?.policyConfigs ?? {}).map(([id, c]) => `<li>Rule ${id} USD policy: ${c.ok ? 'configuration valid' : `<b>invalid</b> (${esc(c.problems.join('; '))})`}${c.budget ? ` · limit ${c.budget.dailyLimitUsd} USD / 24 h, ${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left` : ''}${c.price ? ` · oracle ${c.price.usd.toFixed(4)} USD, ${c.price.ageSeconds} s old (max ${c.config.maxPriceAge} s)` : ''}</li>`).join('');
+  const ap = i.approvals;
+  const apHtml = ap ? `<li>Token approvals: ${ap.active.length ? `<b>${ap.active.length} active</b>: ${ap.active.map((a) => `${esc(short(a.spender))} may move ${(Number(a.amount) / XLM).toLocaleString()} ${esc(name(a.token))}${i.account === st.legacy?.account && st.legacy?.hybridRuleId != null ? ` <button class="secondary sm" data-revoke="${esc(a.token)}|${esc(a.spender)}">Revoke (Touch ID + ML-DSA)</button>` : ''}`).join(', ')}` : 'none found'} · <span class="fine">${esc(ap.assessed)} check</span></li>` : '';
   const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${x.id} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${x.valid_until}</span>` : ''}</h3>
     <ul><li>Signers: ${x.signers.map((g) => g[0] === 'External' ? name(g[1]) : `account ${short(g[1])} (delegated)`).map(esc).join(' + ') || 'none'}</li><li>Policies: ${x.policies.map((p) => esc(name(p))).join(', ') || 'none'}</li></ul>
     <div class="verdict ${LEVEL[level][0]}">${esc(reason)}</div></div>`).join('');
   const c = COMPAT[i.compatibility];
   return `<div class="verdict ${head[0]}"><b>${head[1]}</b> ${scan.results.length} of ${i.count} rule(s) read · ${i.balanceXlm.toLocaleString()} XLM · <span class="pill ${c[0]}">${c[1]}</span> · <a href="${explC(i.account)}" target="_blank" rel="noopener">explorer ↗</a></div>
-    ${scan.issues.length ? `<ul class="issues">${scan.issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${rules}`;
+    ${scan.issues.length ? `<ul class="issues">${scan.issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${pc || apHtml ? `<ul class="checks">${pc}${apHtml}</ul>` : ''}
+    ${scan.caveats?.length ? `<details class="caveats"><summary>${scan.caveats.length} limitation(s) that apply even when protected</summary><ul>${scan.caveats.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}${rules}`;
 }
 
 // Live upgrade demo following Stellar's "add first, test, then tighten". Progress comes from the chain
-// (SDK planUpgrade), except "tested", which is recorded locally once the test transaction landed.
+// (SDK planUpgrade), except the test evidence, which is recorded locally once the test transaction landed and
+// is bound to the account, the hybrid rule id and both signer keys (checked again on-chain).
 const lg = () => (st.legacy ??= {});
 const pick = (names) => names.map((n) => (n === 'passkey' ? passkey() : pq()));
-const upgradeOpts = () => ({ passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.policy, tested: !!st.legacy?.testTx, testRecipient: feePayer().publicKey(),
+const upgradeOpts = () => ({ passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.policy, testEvidence: st.legacy?.testEvidence, testRecipient: feePayer().publicKey(),
   params: usdPolicyParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', tokenDecimals: 7, dailyLimitUsd: Number($('limit').value) > 0 ? Number($('limit').value) : 2 }) });
 function compareHtml(before, after, addr) {
   const rows = [['Small payment (within allowance)', 'smallPayment'], ['Large payment', 'largePayment'], ['Add / remove signers and rules', 'adminChange'], ['Upgrade the account code', 'upgradeCode']];
@@ -344,7 +350,16 @@ async function renderLegacy() {
   const L = st.legacy ?? {};
   let insp = null, plan = [];
   if (L.account && st.passkey) {
-    try { insp = await scanOnChain(L.account); plan = planUpgrade(insp, upgradeOpts()); }
+    try {
+      insp = await scanOnChain(L.account, { approvals: false });
+      // v0.1.1 stored only the test hash: bind it now, but only if the chain confirms account, rule and keys.
+      const hy = insp.rules.find((r) => r.name === 'hybrid-admin');
+      if (L.testTx && !L.testEvidence && hy) {
+        const ev = testEvidence({ account: L.account, ruleId: hy.id, signers: [passkey(), pq()], hash: L.testTx });
+        if (await verifyTestEvidence(sdk(), ev).catch(() => false)) { lg().testEvidence = ev; save(); }
+      }
+      plan = planUpgrade(insp, upgradeOpts());
+    }
     catch (e) { log('err', `Upgrade demo: ${esc(e.message)}`); }
   }
   const next = plan[0]?.step;
@@ -370,10 +385,12 @@ async function renderLegacy() {
 }
 const asLegacy = (o) => invokeAsAccount({ feePayer: feePayer(), account: st.legacy.account, onStep: (s) => log('', s), ...o });
 async function runPlanned(stepName, label) {
-  const { plan } = await renderLegacy();
-  const steps = plan.filter((s) => s.step === stepName);
-  if (!steps.length) return log('ok', `${label}: already done (found on-chain).`);
-  for (const s of steps) {
+  for (let n = 0; n < 4; n++) {
+    const { plan } = await renderLegacy();
+    const s = plan.find((x) => x.step === stepName);
+    if (!s) return n ? undefined : log('ok', `${label}: already done (found on-chain).`);
+    // Re-inspect right before signing: refuse if the account's rules changed since this step was planned.
+    await assertPlanCurrent(sdk(), st.legacy.account, s);
     log('', `${label}: ${s.note} — confirm with Touch ID${s.signers.length > 1 ? '; the ML-DSA key then signs' : ''}.`);
     const r = await asLegacy({ contractId: s.contractId, fn: s.fn, args: s.args, ruleIds: s.ruleIds, signers: pick(s.signers) });
     lg()[`${stepName}Tx`] = r.hash; (lg().meas ??= {})[stepName] = meas(r); save();
@@ -407,7 +424,9 @@ const LEGACY = {
     catch (e) { if (!(e instanceof TxError) || e.stage !== 'simulation') throw e; lg().negative = 'corrupted signature refused in simulation'; log('ok', 'Corrupted ML-DSA signature refused (signed simulation, not submitted).'); }
     log('', 'Test (2/4): now the real keys move 1 stroop through the new rule — confirm with Touch ID.');
     const r = await asLegacy({ contractId: s.contractId, fn: s.fn, args: s.args, ruleIds: s.ruleIds, signers: pick(s.signers) });
-    lg().testTx = r.hash; (lg().meas ??= {}).test = meas(r); save();
+    lg().testTx = r.hash; (lg().meas ??= {}).test = meas(r);
+    lg().testEvidence = testEvidence({ account: st.legacy.account, ruleId: s.ruleIds[0], signers: [passkey(), pq()], hash: r.hash }); save();
+    await verifyTestEvidence(sdk(), lg().testEvidence);
     log('ok', `ML-DSA key proven on-chain before anything is removed · ${txLink(r.hash)}${meas(r)}`);
   },
   protect: () => runPlanned('protect', 'Protect (3/4) USD allowance rule'),
@@ -428,9 +447,24 @@ document.addEventListener('click', (e) => {
   const k = e.target?.dataset?.legacy; if (!k) return;
   guard(e.target, async () => { try { await LEGACY[k](); } finally { await renderLegacy(); refresh(); } });
 });
+document.addEventListener('click', (e) => {
+  const v = e.target?.dataset?.revoke; if (!v) return;
+  const [token, spender] = v.split('|');
+  guard(e.target, async () => {
+    if (!confirm(`Revoke the approval that lets ${spender} move this account's tokens? This sets its allowance to 0 and needs Touch ID + ML-DSA.`)) return;
+    const { sequence } = await server.getLatestLedger();
+    const s = revokeApprovalStep({ account: st.legacy.account, token, spender, hybridRuleId: st.legacy.hybridRuleId, ledger: sequence });
+    log('', `Revoke: ${s.note} — confirm with Touch ID.`);
+    const r = await asLegacy({ contractId: s.contractId, fn: s.fn, args: s.args, ruleIds: s.ruleIds, signers: pick(s.signers) });
+    log('ok', `Approval revoked · ${txLink(r.hash)}`);
+    $('inspect-out').innerHTML = scanHtml(await scanOnChain(st.legacy.account));
+  });
+});
 $('form-inspect').onsubmit = (e) => { e.preventDefault(); busy($('btn-inspect'), async () => {
-  const addr = $('inspect-addr').value.trim(); $('inspect-out').innerHTML = '';
-  try { $('inspect-out').innerHTML = scanHtml(await scanOnChain(addr)); }
+  const addr = $('inspect-addr').value.trim();
+  const progress = (m) => { $('inspect-out').innerHTML = `<div class="verdict loading" role="status" aria-live="polite"><span class="spin"></span> ${esc(m)}</div>`; };
+  progress('connecting to Stellar testnet…');
+  try { $('inspect-out').innerHTML = scanHtml(await scanOnChain(addr, { onProgress: progress })); }
   catch (x) { $('inspect-out').innerHTML = `<div class="verdict warn">${esc(x.message ?? x)}</div>`; } }); };
 for (const a of document.querySelectorAll('[data-goto]')) a.onclick = (e) => {
   e.preventDefault(); const g = a.dataset.goto;

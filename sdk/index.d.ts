@@ -62,27 +62,60 @@ export function createClient(o?: { rpcUrl?: string; passphrase?: string; readSou
 // ------------------------------------------------------------------ scanner
 export type RuleLevel = 'protected' | 'capped' | 'unprotected' | 'review' | 'inactive';
 export interface ContextRule { id: number; name: string; context_type: [string, string?]; signers: any[]; policies: string[]; valid_until: number | null }
-export interface Scan { status: 'protected' | 'review' | 'unprotected'; results: { rule: ContextRule; level: RuleLevel; reason: string }[]; issues: string[] }
+export interface PolicyCheck {
+  ok: boolean; problems: string[]; notes: string[];
+  config?: { oracle: string; token: string; asset: [string, string]; tokenDecimals: number; maxPriceAge: number };
+  price?: { usd: number; timestamp: number; ageSeconds: number };
+  budget?: { dailyLimitUsd: number; spentUsd: number; rules: number };
+}
+export interface Approval { token: string; spender: string; amount: string }
+export interface ApprovalScan { assessed: 'none' | 'partial' | 'complete'; reason: string; tokens: string[]; active: Approval[]; fromLedger?: number; toLedger?: number; spendersSeen?: number }
+/** Evidence inspectAccount gathers. Without it, scanAccount never returns "protected". */
+export interface Trust {
+  accountWasm: 'tested' | 'untested' | 'unknown'; consistent: boolean;
+  contracts: Record<string, string | null>; policyConfigs: Record<number, PolicyCheck>; approvals?: ApprovalScan;
+}
+/** issues: why the account is not "protected". caveats: limits that hold even when it is. */
+export interface Scan { status: 'protected' | 'review' | 'unprotected'; results: { rule: ContextRule; level: RuleLevel; reason: string }[]; issues: string[]; caveats: string[] }
 export interface PasskeyAloneCan { smallPayment: boolean; largePayment: boolean; adminChange: boolean; upgradeCode: boolean }
 export const PQ_VERIFIERS: Record<string, string>;
 export const CLASSICAL_VERIFIERS: Record<string, string>;
 export const USD_POLICY: string;
+/** Reviewed Wasm hash per trusted contract address. */
+export const KNOWN_WASM: Record<string, string>;
 export function isAdminScope(rule: ContextRule, account: string): boolean;
-export function classifyRule(rule: ContextRule, ledger: number, account: string): { level: RuleLevel; reason: string };
-export function scanAccount(rules: ContextRule[], count: number, ledger: number, account: string): Scan;
+export function ruleContracts(rule: ContextRule): string[];
+export function classifyRule(rule: ContextRule, ledger: number, account: string, trust?: Partial<Trust>): { level: RuleLevel; reason: string };
+export function scanAccount(rules: ContextRule[], count: number, ledger: number, account: string, trust?: Partial<Trust>): Scan;
 export function passkeyAloneCan(scan: Scan, account: string): PasskeyAloneCan;
 
 // ------------------------------------------------------------------ account
 export const TESTED_ACCOUNT_WASM: Record<string, string>;
 export const TESTNET_CONTRACTS: { mldsaVerifier: string; webauthnVerifier: string; usdTierPolicy: string; reflector: string; xlm: string };
+export const KNOWN_ORACLES: Record<string, string>;
+export const SUPPORTED_ASSETS: Record<string, { symbol: string; asset: [string, string]; decimals: number; note: string }>;
+export const RECOMMENDED_MAX_PRICE_AGE: number;
 export type Inspection =
   | { account: string; supported: false; compatibility: 'unsupported'; reason: string }
-  | { account: string; supported: true; compatibility: 'tested' | 'interface-match'; wasmHash: string | null; ledger: number; count: number;
-      rules: ContextRule[]; scan: Scan; passkeyAloneCan: PasskeyAloneCan; balance?: bigint };
-export function inspectAccount(client: Client, account: string, o?: { token?: string }): Promise<Inspection>;
+  | { account: string; supported: true; compatibility: 'tested' | 'interface-match' | 'unknown'; wasmHash: string | null; ledger: number; count: number;
+      rules: ContextRule[]; trust: Trust; scan: Scan; fingerprint: string; passkeyAloneCan: PasskeyAloneCan; approvals?: ApprovalScan; balance?: bigint };
+export function wasmHash(client: Client, contractId: string): Promise<string | null>;
+export function configFingerprint(rules: ContextRule[], count: number): string;
+export function inspectAccount(client: Client, account: string, o?: { token?: string; approvals?: boolean | { timeBudgetMs?: number; lookbackLedgers?: number }; maxDailyLimitUsd?: number; onProgress?: (message: string) => void }): Promise<Inspection>;
+export function validatePolicyRule(client: Client, account: string, rule: ContextRule, o?: { maxDailyLimitUsd?: number; now?: number }): Promise<PolicyCheck>;
+/** Best effort: RPC event history only (about 7 days), so `assessed` is never 'complete'. */
+export function discoverApprovals(client: Client, account: string, tokens: string[], o?: { lookbackLedgers?: number; timeBudgetMs?: number }): Promise<ApprovalScan>;
 export function usdPolicyParams(o: { oracle: string; token: string; asset?: string | { stellar: string }; tokenDecimals?: number; dailyLimitUsd: number; maxPriceAge?: number }): xdr.ScVal;
 export function allowanceRuleArgs(o: { token: string; everydaySigner: Signer; policy: string; params: xdr.ScVal; name?: string }): xdr.ScVal[];
 export function getAllowance(client: Client, policy: string, account: string): Promise<{ limitUsd: number; spentUsd: number; remainingUsd: number; spends: { timestamp: number; usd: number }[] }>;
-export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string }
+export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string }
+export interface TestEvidence { account: string; ruleId: number; signerKeys: string[]; hash: string; ledger?: number }
+export function testEvidence(o: { account: string; ruleId: number; signers: Signer[]; hash: string; ledger?: number }): TestEvidence;
 /** Next steps (add → test → protect → tighten) derived from chain state. Throws for configurations needing manual review. */
-export function planUpgrade(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; policy: string; params: xdr.ScVal; tested?: boolean; testAmount?: bigint; testRecipient: string }): UpgradeStep[];
+export function planUpgrade(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; policy: string; params: xdr.ScVal; testEvidence?: TestEvidence; testAmount?: bigint; testRecipient: string; allowUntestedAccount?: boolean }): UpgradeStep[];
+/** Re-inspects and throws if the account's rules changed since `step` was planned. */
+export function assertPlanCurrent(client: Client, account: string, step: UpgradeStep, o?: { token?: string }): Promise<Inspection>;
+/** Checks test evidence against the chain (success, account, rule id, signer keys). */
+export function verifyTestEvidence(client: Client, evidence: TestEvidence): Promise<true>;
+/** approve(account, spender, 0) through the hybrid rule. Never sent automatically. */
+export function revokeApprovalStep(o: { account: string; token: string; spender: string; hybridRuleId: number; ledger: number }): UpgradeStep;

@@ -15,11 +15,20 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
   const networkId = hash(buf(new TextEncoder().encode(passphrase)));
   const builder = (pub, seq, fee = '10000000') => new TransactionBuilder(new Account(pub, seq), { fee, networkPassphrase: passphrase });
 
+  // Public RPCs shed load ("preflight queue full", 429, -32001): retry transient errors a few times, never contract errors.
+  const TRANSIENT = /queue full|retry later|too many|429|503|timeout|timed out|ECONNRESET|fetch failed|network|exceeded processing/i;
+  async function retry(fn, tries = 4) {
+    for (let t = 0; ; t++) {
+      try { return await fn(); }
+      catch (e) { if (t >= tries - 1 || !TRANSIENT.test(String(e?.message ?? e))) throw e; await new Promise((r) => setTimeout(r, 800 * 2 ** t)); }
+    }
+  }
+
   async function view(contractId, fn, args = [], source = readSource) {
     if (!source) throw new Error('createClient: readSource (an existing G… account) is required for read-only calls');
-    const acct = await server.getAccount(source);
+    const acct = await retry(() => server.getAccount(source));
     const tx = builder(source, acct.sequenceNumber(), '100').addOperation(Operation.invokeContractFunction({ contract: contractId, function: fn, args })).setTimeout(60).build();
-    const sim = await server.simulateTransaction(tx);
+    const sim = await retry(() => server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(sim)) throw new TxError(sim.error, contractErrors(sim.events));
     return scValToNative(sim.result.retval);
   }

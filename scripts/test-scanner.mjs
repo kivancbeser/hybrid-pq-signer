@@ -1,6 +1,6 @@
 // Unit tests for sdk/src/scanner.js: node scripts/test-scanner.mjs
 import assert from 'node:assert/strict';
-import { scanAccount, passkeyAloneCan, USD_POLICY } from '../sdk/src/scanner.js';
+import { scanAccount, passkeyAloneCan, USD_POLICY, KNOWN_WASM } from '../sdk/src/scanner.js';
 
 const PK = ['External', 'CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6', 'k1'];
 const PQ = ['External', 'CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF', 'k2'];
@@ -12,7 +12,11 @@ const THRESHOLD = 'CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const rule = (id, signers, policies = [], context_type = ['Default'], valid_until = null) => ({ id, name: `r${id}`, context_type, signers, policies, valid_until });
 const everyday = (id = 1, signers = [PK]) => rule(id, signers, [USD_POLICY], ['CallContract', XLM]);
 const ACCT = 'CACCOUNTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-const scan = (rules, count = rules.length, ledger = 1000) => scanAccount(rules, count, ledger, ACCT);
+// Trust evidence as inspectAccount gathers it for a tested, unchanged deployment.
+const okConfigs = (rules) => Object.fromEntries(rules.filter((r) => r.policies.includes(USD_POLICY)).map((r) => [r.id, { ok: true, problems: [], notes: [] }]));
+const TRUST = (rules, extra = {}) => ({ accountWasm: 'tested', consistent: true, contracts: { ...KNOWN_WASM }, policyConfigs: okConfigs(rules),
+  approvals: { assessed: 'partial', reason: 'test window', active: [] }, ...extra });
+const scan = (rules, count = rules.length, ledger = 1000, extra) => scanAccount(rules, count, ledger, ACCT, TRUST(rules, extra));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 t('passkey-only wallet (before upgrade) is unprotected', () => {
@@ -83,5 +87,63 @@ t('only an expiring admin rule needs ML-DSA -> review (lockout / expiry risk)', 
 });
 t('ML-DSA only in a non-admin rule (e.g. one token) is not enough -> review', () => {
   assert.equal(scan([rule(0, [PK, PQ], [], ['CallContract', XLM])]).status, 'review');
+});
+
+// ---- v0.1.2 regression tests: trust evidence must hold before "protected"
+const UPGRADED = [rule(1, [PK, PQ]), everyday(2)];
+t('no trust evidence at all -> review, never protected', () => {
+  assert.equal(scanAccount(UPGRADED, 2, 1000, ACCT).status, 'review');
+});
+t('untested account Wasm (interface match only) -> review', () => {
+  const s = scan(UPGRADED, 2, 1000, { accountWasm: 'untested' });
+  assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /not tested/);
+});
+t('account Wasm unreadable -> review', () => {
+  assert.equal(scan(UPGRADED, 2, 1000, { accountWasm: 'unknown' }).status, 'review');
+});
+t('ML-DSA verifier at a known address but with different code -> rule review, account review', () => {
+  const s = scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [PQ[1]]: 'ff'.repeat(32) } });
+  assert.equal(s.status, 'review'); assert.equal(s.results[0].level, 'review');
+});
+t('passkey verifier code changed -> review (a changed verifier could accept anything)', () => {
+  assert.equal(scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [PK[1]]: '00'.repeat(32) } }).status, 'review');
+});
+t('USD policy code changed -> capped rule becomes review', () => {
+  const s = scan(UPGRADED, 2, 1000, { contracts: { ...KNOWN_WASM, [USD_POLICY]: '11'.repeat(32) } });
+  assert.equal(s.results[1].level, 'review'); assert.equal(s.status, 'review');
+});
+t('verifier identity not checked -> review', () => {
+  const c = { ...KNOWN_WASM }; delete c[PQ[1]];
+  assert.equal(scan(UPGRADED, 2, 1000, { contracts: c }).status, 'review');
+});
+t('USD policy config invalid (wrong oracle) -> capped rule review', () => {
+  const s = scan(UPGRADED, 2, 1000, { policyConfigs: { 2: { ok: false, problems: ['oracle X is not a reviewed price feed'], notes: [] } } });
+  assert.equal(s.results[1].level, 'review'); assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /manual review: 2/);
+});
+t('USD policy config not validated -> review', () => {
+  assert.equal(scan(UPGRADED, 2, 1000, { policyConfigs: {} }).status, 'review');
+});
+t('USD policy on a Default rule -> review (policy cannot cap admin)', () => {
+  assert.equal(scan([rule(1, [PK, PQ]), rule(2, [PK], [USD_POLICY], ['Default'])]).status, 'review');
+});
+t('rule count changed during the read -> review', () => {
+  assert.equal(scan(UPGRADED, 2, 1000, { consistent: false }).status, 'review');
+});
+t('duplicate rule ids -> review', () => {
+  assert.equal(scan([rule(1, [PK, PQ]), rule(1, [PK, PQ])], 2).status, 'review');
+});
+t('active token approval to another address -> review (spender bypasses ML-DSA and the cap)', () => {
+  const s = scan(UPGRADED, 2, 1000, { approvals: { assessed: 'partial', reason: 'x', active: [{ token: XLM, spender: 'GSPENDER', amount: '400000000' }] } });
+  assert.equal(s.status, 'review'); assert.match(s.issues.join(' '), /approval/);
+});
+t('approvals only partly assessed -> still protected, but with an explicit caveat', () => {
+  const s = scan(UPGRADED);
+  assert.equal(s.status, 'protected'); assert.match(s.caveats.join(' '), /only partly assessed/);
+});
+t('approvals not assessed at all -> caveat says so', () => {
+  assert.match(scan(UPGRADED, 2, 1000, { approvals: undefined }).caveats.join(' '), /not assessed/);
+});
+t('capped payments are always flagged as not post-quantum protected', () => {
+  assert.match(scan(UPGRADED).caveats.join(' '), /not post-quantum protected/);
 });
 console.log(`\n${n} scanner tests passed`);

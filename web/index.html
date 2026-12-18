@@ -145,7 +145,7 @@
       <header><h2>Security scanner</h2><span class="pill">read-only · testnet</span></header>
       <form id="form-inspect" class="inline"><label>Smart account address<input id="inspect-addr" placeholder="C…" autocomplete="off" spellcheck="false"></label><button class="secondary" id="btn-inspect" type="submit">Scan</button></form>
       <div id="inspect-out" class="inspect"></div>
-      <p class="fine">Conservative by design: the account is only reported protected when every active rule provably needs ML-DSA or is capped by the USD allowance. Unknown policies, unknown verifiers and unreadable rules are reported for review, never as safe. The scanner does not audit the verifier, policy or oracle contracts themselves.</p>
+      <p class="fine">Conservative by design: an account is only reported <b>protected</b> when every active rule provably needs ML-DSA or is limited by the USD allowance, the account runs tested OpenZeppelin code, every verifier, policy and oracle matches its reviewed Wasm, the policy configuration checks out and no active token approval was found. Anything it cannot establish is <b>review required</b>, never safe. Token approvals are searched in recent RPC history only (days, not the whole chain). The scanner does not audit those contracts themselves.</p>
     </article>
     <article class="card span2">
       <header><h2>Which accounts are supported</h2></header>
