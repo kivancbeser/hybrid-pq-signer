@@ -127,6 +127,7 @@ Regression tests: `scripts/test-planner.mjs`, 21 tests (new), covering:
 | SDK typecheck | 0 errors in this package |
 | `sdk/examples/scan-upgrade-protect.mjs` (testnet; re-plans each step, verifies evidence on-chain) | 16/16 |
 | `sdk/test/approvals-testnet.mjs` (testnet) | 12/12 |
+| Web app, local build, full flow with Chrome's virtual authenticator (software, not a device): create → add → test → protect → tighten → use → 3 guided payments | 24/24 steps; account `CAJYJEAQ…P6KBV` scans `protected`, one 0.60 USD passkey-only spend recorded |
 | Web app, local build: scan of the account above | `protected`; policy configuration valid; oracle price 0.1164 USD, 125 s old; approvals: none active (partial check) |
 
 ## Not changed

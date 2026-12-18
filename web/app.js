@@ -432,11 +432,15 @@ const LEGACY = {
   protect: () => runPlanned('protect', 'Protect (3/4) USD allowance rule'),
   async tighten() {
     await runPlanned('tighten', 'Tighten (4/4) old passkey-only admin rule removed');
-    const i = await scanOnChain(st.legacy.account);
+    const i = await scanOnChain(st.legacy.account, { approvals: false }); // fast: the rule ids are needed before Use
     Object.assign(lg(), { hybridRuleId: i.rules.find((r) => r.name === 'hybrid-admin')?.id, ruleId: i.rules.find((r) => r.name === 'everyday')?.id }); save();
   },
   async use() {
     const L = st.legacy;
+    if (L.hybridRuleId == null || L.ruleId == null) { // derive from the chain if Tighten did not record them yet
+      const i = await scanOnChain(L.account, { approvals: false });
+      Object.assign(L, { hybridRuleId: i.rules.find((r) => r.name === 'hybrid-admin')?.id, ruleId: i.rules.find((r) => r.name === 'everyday')?.id }); save();
+    }
     if (st.account === L.account) { Object.assign(st, st.primary ?? {}); delete st.primary; log('', 'Switched back to the account created on the Dashboard.'); }
     else { st.primary = { account: st.account, ruleId: st.ruleId, hybridRuleId: st.hybridRuleId }; Object.assign(st, { account: L.account, ruleId: L.ruleId, hybridRuleId: L.hybridRuleId }); log('ok', 'Dashboard and Guided demo now use the upgraded account.'); }
     save(); live.budget = null; Object.keys(scState).forEach((k) => delete scState[k]); sessionStorage.removeItem('pq-sc');
