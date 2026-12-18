@@ -34,7 +34,7 @@ It is not a new wallet. It is infrastructure that wallet teams can add to the OZ
 |---|---|
 | ![Security scanner](docs/img/scanner.jpg) | ![Before and after the upgrade](docs/img/upgrade-before-after.jpg) |
 
-<sub>The before/after screenshot comes from a run of the web demo with a software test authenticator, not Touch ID.</sub>
+<sub>The before/after screenshot above comes from a run of the web demo with a software test authenticator. Screenshots of the real Touch ID upgrade on the production domain are in [EVIDENCE §1.1](docs/EVIDENCE.md).</sub>
 
 ## Why
 
@@ -89,6 +89,7 @@ Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EV
 | What | Result |
 |---|---|
 | Real Touch ID passkey: account + hybrid-signed policy change verified on-chain | [§1](docs/EVIDENCE.md) |
+| Real Touch ID on the production domain (hybrid-pq-signer.vercel.app): full in-place upgrade add → test → protect → tighten, then a passkey-only payment within the allowance, a #5110 refusal above it, and the hybrid payment. 9 submitted transactions plus 3 expected refusals, all read back from Horizon | [§1.1](docs/EVIDENCE.md) |
 | SDK upgrade add → test → protect → tighten, adaptive payments, tx size and fee | 16/16 · [§2](docs/EVIDENCE.md) |
 | Adversarial configurations: threshold policy bypass, leftover admin rule, self-scoped admin rule, control, concurrent spending | 5/5 · [§3](docs/EVIDENCE.md) |
 | Nested calls: payment made inside another contract is still priced and capped; outer call needs ML-DSA | 5/5 · [§3](docs/EVIDENCE.md) |
@@ -191,7 +192,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 
 ## Roadmap
 
-0. Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.
+0. ~~Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.~~ Done on 2026-12-18 (EVIDENCE §1.1; video in release v0.1.0-hackathon).
 1. Native-unit cap next to the USD cap (removes single-oracle trust for large values); optional second oracle.
 2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
 3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.

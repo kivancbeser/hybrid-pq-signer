@@ -95,4 +95,12 @@ All work is testnet-only and unaudited.
   - only the site and soroban-testnet were contacted;
   - Reflector price loaded;
   - repo files (contracts/, docs/, .git) are not served.
-- Real Touch ID run on the Vercel domain: pending.
+- Real Touch ID run on the Vercel domain: done on 2026-12-18. See the section below.
+
+## 2026-12-18 · Real Touch ID on the production domain
+- The owner ran the full flow on https://hybrid-pq-signer.vercel.app with macOS Touch ID: a platform authenticator, user verified, AAGUID b5397666-….
+- The on-chain WebAuthn signer key equals the registered credential's public key.
+- Hybrid account CBGO3LIS…JO3J. Existing passkey-only account CDKZRR…VZR5 upgraded in place: add, test, protect, tighten, then guided demos 1–3.
+- 11 hashes (account setup, upgrade and payments) were read back from Horizon as successful. The expected refusals (corrupted ML-DSA signature, #5110) never reached the chain.
+- One Add attempt was rejected with Error(Auth, InvalidInput): the Touch ID prompt was confirmed about 35 minutes after the auth entry was signed, past its ~100-ledger validity. The retry succeeded. This is documented as a usability limitation, not changed (feature freeze).
+- EVIDENCE §1.1 and screenshots in docs/img/touchid-vercel-*.jpg.

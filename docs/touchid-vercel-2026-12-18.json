@@ -1,0 +1,36 @@
+{
+  "note": "Real device passkey on the production domain https://hybrid-pq-signer.vercel.app (RP ID hybrid-pq-signer.vercel.app), macOS Touch ID in a Chromium-based desktop browser, 2026-12-18. The registration reported authenticatorAttachment \"platform\", AAGUID b5397666-4885-aa6b-cebf-e52262a439a2, and flags 0x45 (user present, user verified, attested credential data). The on-chain WebAuthn signer key of both accounts is that credential's public key 04ab27af…2bf6. The owner confirmed each Touch ID prompt in person. Every hash below was read back from Horizon as successful. No software authenticator was used in this run.",
+  "network": "testnet",
+  "domain": "https://hybrid-pq-signer.vercel.app",
+  "passkeyPublicKey": "04ab27af4970089709396c39e05a48ba26defa94726161df78730866b302e41845297c200f72a3ca46ee1b428052c123e122967d29baeb37183190f42ba9ec2bf6",
+  "runs": [
+    {
+      "flow": "Dashboard: new hybrid account",
+      "account": "CBGO3LISUBOFKUS2VOHTVS7DCCEFZO6UOZ2UX7RBWYJVRXR6GBHCJO3J",
+      "steps": [
+        { "step": "Passkey registered with Touch ID; account deployed with rule 0 Default = passkey + ML-DSA-44", "auth": "Touch ID (registration) · constructor", "hash": "0f4451d2feab0566c839e5bd402da59005a7989780e775d95641ad24f10416d2" },
+        { "step": "Funded with 100 test XLM", "auth": "fee payer", "hash": "c01c8b52d7909175d6aa39b8170ac35ff85c19a2220375b374c9baafbbc00a62" }
+      ]
+    },
+    {
+      "flow": "Scan & upgrade: existing passkey-only account upgraded in place (add → test → protect → tighten)",
+      "account": "CDKZRRNAVLQPAQWT7HVRSJTQ75DH6MXLAONWU5B37MYPSEIW5CUDVZR5",
+      "steps": [
+        { "step": "Passkey-only account deployed (rule 0 = passkey alone)", "auth": "constructor", "hash": "15f997d55d997e449afe0aa6fc5224cf73820a01c3234fefad93c2c49465cb37" },
+        { "step": "Funded with 60 test XLM", "auth": "fee payer", "hash": "518e44b3c6d99b105feadb65fb23b0d60a7dab1137a3a5d93a1d407d874cf0ea" },
+        { "step": "Before the upgrade: the passkey alone moves 20 XLM", "auth": "Touch ID only", "hash": "85bbe83b3db50c91a4ef7dd0e7e9fed456b86d9d68b2a53ef245f33e577f7be0" },
+        { "step": "First Add attempt: rejected in simulation with Error(Auth, InvalidInput). The Touch ID prompt was confirmed about 35 min after signing began, after the ~100-ledger signature validity had expired. Not submitted, no fee.", "auth": "Touch ID (expired)", "result": "signed simulation, not submitted" },
+        { "step": "Add: hybrid admin rule 1 (passkey + ML-DSA); old rule kept", "auth": "Touch ID (existing passkey rule)", "hash": "024bb88c8b82edcdbad32150883601ccd49047bc4ef6207f559c3879494044f3" },
+        { "step": "Test: corrupted ML-DSA signature refused", "auth": "Touch ID + corrupted ML-DSA", "result": "signed simulation, not submitted" },
+        { "step": "Test: real keys move 1 stroop through the new rule", "auth": "Touch ID + ML-DSA", "hash": "ce3171dace482d9ec5125b841a396744172c7dfee15c97ce1d990e29f4ba6098" },
+        { "step": "Protect: add rule 2 \"everyday\" (passkey only, USD tier policy)", "auth": "Touch ID + ML-DSA", "hash": "bd8d19d93c8e8db4072a93c9d1764df87fc9940ef678439ed5308da7af833c36" },
+        { "step": "Tighten: remove the old passkey-only admin rule 0", "auth": "Touch ID + ML-DSA", "hash": "c28b917693d0dff12e0371343b54ac13fc9767e689b0efb7fa9065cad993f06d" },
+        { "step": "Guided demo 1: 5.2 XLM (≈ $0.60) within the allowance", "auth": "Touch ID only (rule 2)", "hash": "12a0f0f8b2e49c6626c4eb5b6213eca54af0c9b09ea7e315c83340615d01e12a" },
+        { "step": "Guided demo 2: 25.8 XLM (≈ $3.00) with the passkey alone; rejected with #5110 as expected", "auth": "Touch ID only", "result": "signed simulation, not submitted" },
+        { "step": "Guided demo 3: the same 25.8 XLM with passkey + ML-DSA", "auth": "Touch ID + ML-DSA (rule 1)", "hash": "2e5c4c2205059a0b04e10c832297a0d6a04c17ccf45a5b3e69c4f34f23e9f676" }
+      ],
+      "finalState": "Read on-chain after the run: rule 1 hybrid-admin (Default, passkey + ML-DSA) and rule 2 everyday (passkey + USD policy). Rule 0 is gone. Scanner: protected. Same address; balance 40 → 39.9999999 XLM before the payments."
+    }
+  ],
+  "screenshots": ["docs/img/touchid-vercel-upgrade-steps.jpg", "docs/img/touchid-vercel-before-after.jpg", "docs/img/touchid-vercel-guided.jpg"]
+}

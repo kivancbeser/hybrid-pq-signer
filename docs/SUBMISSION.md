@@ -122,6 +122,10 @@ Diagram: README → Architecture.
 See [EVIDENCE.md](EVIDENCE.md). Highlights:
 
 - **Real Touch ID passkey:** account `CD3IFJ2…ADMFZ`, with a hybrid-signed policy installation verified on-chain. Listed separately from all software-passkey runs.
+- **Real Touch ID on the production domain** (https://hybrid-pq-signer.vercel.app, 2026-12-18):
+  - An existing passkey-only account (`CDKZRR…UDVZR5`) was upgraded in place: add → test (corrupted ML-DSA signature refused) → protect → tighten.
+  - Then three payments: a passkey-only payment within the allowance, a #5110 refusal above it, and the same amount with passkey + ML-DSA.
+  - Every hash was read back from Horizon (EVIDENCE §1.1).
 - **Software passkey runs:**
 
   | Suite | Result |
@@ -137,11 +141,10 @@ See [EVIDENCE.md](EVIDENCE.md). Highlights:
 - **Measured:** passkey payment 2.2 kB; hybrid payment 5.6 kB / 0.0022 XLM.
 
 ## Roadmap
-1. Real-device (Touch ID) run of the in-place upgrade on the live demo.
-2. A native-unit cap next to the USD cap, plus an optional second oracle, to reduce trust in a single oracle.
-3. Scanner and planner support for threshold and weighted policies, and for OZ 0.9.
-4. Rust integration tests against the real account, an independent audit, then an npm package.
-5. Separate-device custody and recovery for the ML-DSA key.
+1. A native-unit cap next to the USD cap, plus an optional second oracle, to reduce trust in a single oracle.
+2. Scanner and planner support for threshold and weighted policies, and for OZ 0.9.
+3. Rust integration tests against the real account, an independent audit, then an npm package.
+4. Separate-device custody and recovery for the ML-DSA key.
 
 ## Honest status
 - Testnet only, unaudited, not production-ready.
@@ -149,7 +152,7 @@ See [EVIDENCE.md](EVIDENCE.md). Highlights:
 - The oracle is trusted.
 - Payments within the allowance are not post-quantum protected.
 - The ML-DSA key is kept in browser storage in the demo.
-- The in-place upgrade has not yet been run with a real Touch ID device. Until that run is recorded, the upgrade evidence uses a software passkey.
+- The product video uses a software passkey, disclosed on screen. The real Touch ID run is documented separately with screenshots and hashes (EVIDENCE §1.1).
 - Built with substantial AI assistance (see README).
 
 ## 90-second video script
@@ -174,6 +177,6 @@ Record with a real passkey on the live demo. If any software-passkey footage is 
 - [x] Unit tests, TypeScript check, cross-verification with Manatee's verifier
 - [x] Measured transaction sizes and fees
 - [x] Prior-art comparison; no "first" claims; AI-assistance disclosure
-- [x] Live demo deployed and smoke-tested (see STATUS.md); real-device passkey flow not yet run there
-- [ ] Real Touch ID run of the in-place upgrade on the live demo
+- [x] Live demo deployed and smoke-tested (see STATUS.md)
+- [x] Real Touch ID run of the in-place upgrade on the production domain (EVIDENCE §1.1)
 - [ ] Demo video

@@ -27,6 +27,11 @@ The SDK and web demo follow Stellar's *Adding ML-DSA to an Existing Account*: **
 
 The earlier `scripts/upgrade-existing-testnet.mjs` adds ML-DSA directly to the existing rule (`add_signer`), which makes an untested key mandatory at once. It is kept as evidence for failure-path behaviour, not as the recommended flow.
 
+## Verified on a real device
+On 2026-12-18 a real macOS Touch ID passkey, created on the production domain, completed the in-place upgrade (add → test → protect → tighten) and the payment scenarios on testnet. See [EVIDENCE §1.1](docs/EVIDENCE.md). This shows that the flow works end to end with a platform authenticator. It is not an audit.
+
+Signed authorization entries expire after about 100 ledgers (roughly 8 minutes). If a Touch ID prompt is confirmed later than that, the contracts reject the transaction in simulation with `Error(Auth, InvalidInput)`. Nothing is submitted and no fee is charged; run the step again.
+
 ## Concurrency and nested calls
 
 - Two passkey-only payments prepared against the same allowance state and submitted together: one succeeds, the other fails on-chain; the budget is never exceeded (`sdk/test/security-testnet.mjs`).

@@ -10,6 +10,7 @@ const res = (x) => `${x.pass ? '✅' : '❌'} ${x.outcome}${x.error ? ' ' + x.er
 const ev = (x) => x.hash ? tx(x.hash) : x.outcome === 'rejected' ? 'signed simulation, not submitted' : 'read-only call';
 
 const touch = j('touchid-2026-12-17.json');
+const touchV = j('touchid-vercel-2026-12-18.json');
 const e2e = j('e2e-testnet-2026-12-17-user-wallet.json');
 const up = j(latest(/^upgrade-existing-.*\.json$/));
 const ex = j('sdk-example-2026-12-17.json');
@@ -34,6 +35,16 @@ for (const r of touch.runs) {
   md += '\n';
 }
 md += `The policy row is an admin change the account accepts only with both signers: a real Touch ID assertion verified on-chain by the OpenZeppelin WebAuthn verifier, together with an ML-DSA-44 signature.
+
+### 1.1 Production domain: full in-place upgrade with Touch ID (${touchV.domain})
+
+${touchV.note}
+
+${touchV.runs.map((r) => `**${r.flow}** · account ${c(r.account)}\n\n| Step | Authorization | Evidence |\n|---|---|---|\n` + r.steps.map((s) => `| ${s.step} | ${s.auth} | ${s.hash ? tx(s.hash) : s.result} |`).join('\n') + (r.finalState ? `\n\n${r.finalState}` : '')).join('\n\n')}
+
+| Upgrade steps | Before and after | Guided demo |
+|---|---|---|
+| ![](img/touchid-vercel-upgrade-steps.jpg) | ![](img/touchid-vercel-before-after.jpg) | ![](img/touchid-vercel-guided.jpg) |
 
 ## 2. Software passkey: recommended upgrade with the SDK (add → test → protect → tighten)
 

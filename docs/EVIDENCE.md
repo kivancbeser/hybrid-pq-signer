@@ -20,6 +20,40 @@ Real device passkey (platform authenticator, Touch ID on macOS, desktop browser)
 
 The policy row is an admin change the account accepts only with both signers: a real Touch ID assertion verified on-chain by the OpenZeppelin WebAuthn verifier, together with an ML-DSA-44 signature.
 
+### 1.1 Production domain: full in-place upgrade with Touch ID (https://hybrid-pq-signer.vercel.app)
+
+Real device passkey on the production domain https://hybrid-pq-signer.vercel.app (RP ID hybrid-pq-signer.vercel.app), macOS Touch ID in a Chromium-based desktop browser, 2026-12-18. The registration reported authenticatorAttachment "platform", AAGUID b5397666-4885-aa6b-cebf-e52262a439a2, and flags 0x45 (user present, user verified, attested credential data). The on-chain WebAuthn signer key of both accounts is that credential's public key 04ab27af…2bf6. The owner confirmed each Touch ID prompt in person. Every hash below was read back from Horizon as successful. No software authenticator was used in this run.
+
+**Dashboard: new hybrid account** · account [`CBGO3LISUBOFKUS2VOHTVS7DCCEFZO6UOZ2UX7RBWYJVRXR6GBHCJO3J`](https://stellar.expert/explorer/testnet/contract/CBGO3LISUBOFKUS2VOHTVS7DCCEFZO6UOZ2UX7RBWYJVRXR6GBHCJO3J)
+
+| Step | Authorization | Evidence |
+|---|---|---|
+| Passkey registered with Touch ID; account deployed with rule 0 Default = passkey + ML-DSA-44 | Touch ID (registration) · constructor | [`0f4451d2fe…`](https://stellar.expert/explorer/testnet/tx/0f4451d2feab0566c839e5bd402da59005a7989780e775d95641ad24f10416d2) |
+| Funded with 100 test XLM | fee payer | [`c01c8b52d7…`](https://stellar.expert/explorer/testnet/tx/c01c8b52d7909175d6aa39b8170ac35ff85c19a2220375b374c9baafbbc00a62) |
+
+**Scan & upgrade: existing passkey-only account upgraded in place (add → test → protect → tighten)** · account [`CDKZRRNAVLQPAQWT7HVRSJTQ75DH6MXLAONWU5B37MYPSEIW5CUDVZR5`](https://stellar.expert/explorer/testnet/contract/CDKZRRNAVLQPAQWT7HVRSJTQ75DH6MXLAONWU5B37MYPSEIW5CUDVZR5)
+
+| Step | Authorization | Evidence |
+|---|---|---|
+| Passkey-only account deployed (rule 0 = passkey alone) | constructor | [`15f997d55d…`](https://stellar.expert/explorer/testnet/tx/15f997d55d997e449afe0aa6fc5224cf73820a01c3234fefad93c2c49465cb37) |
+| Funded with 60 test XLM | fee payer | [`518e44b3c6…`](https://stellar.expert/explorer/testnet/tx/518e44b3c6d99b105feadb65fb23b0d60a7dab1137a3a5d93a1d407d874cf0ea) |
+| Before the upgrade: the passkey alone moves 20 XLM | Touch ID only | [`85bbe83b3d…`](https://stellar.expert/explorer/testnet/tx/85bbe83b3db50c91a4ef7dd0e7e9fed456b86d9d68b2a53ef245f33e577f7be0) |
+| First Add attempt: rejected in simulation with Error(Auth, InvalidInput). The Touch ID prompt was confirmed about 35 min after signing began, after the ~100-ledger signature validity had expired. Not submitted, no fee. | Touch ID (expired) | signed simulation, not submitted |
+| Add: hybrid admin rule 1 (passkey + ML-DSA); old rule kept | Touch ID (existing passkey rule) | [`024bb88c8b…`](https://stellar.expert/explorer/testnet/tx/024bb88c8b82edcdbad32150883601ccd49047bc4ef6207f559c3879494044f3) |
+| Test: corrupted ML-DSA signature refused | Touch ID + corrupted ML-DSA | signed simulation, not submitted |
+| Test: real keys move 1 stroop through the new rule | Touch ID + ML-DSA | [`ce3171dace…`](https://stellar.expert/explorer/testnet/tx/ce3171dace482d9ec5125b841a396744172c7dfee15c97ce1d990e29f4ba6098) |
+| Protect: add rule 2 "everyday" (passkey only, USD tier policy) | Touch ID + ML-DSA | [`bd8d19d93c…`](https://stellar.expert/explorer/testnet/tx/bd8d19d93c8e8db4072a93c9d1764df87fc9940ef678439ed5308da7af833c36) |
+| Tighten: remove the old passkey-only admin rule 0 | Touch ID + ML-DSA | [`c28b917693…`](https://stellar.expert/explorer/testnet/tx/c28b917693d0dff12e0371343b54ac13fc9767e689b0efb7fa9065cad993f06d) |
+| Guided demo 1: 5.2 XLM (≈ $0.60) within the allowance | Touch ID only (rule 2) | [`12a0f0f8b2…`](https://stellar.expert/explorer/testnet/tx/12a0f0f8b2e49c6626c4eb5b6213eca54af0c9b09ea7e315c83340615d01e12a) |
+| Guided demo 2: 25.8 XLM (≈ $3.00) with the passkey alone; rejected with #5110 as expected | Touch ID only | signed simulation, not submitted |
+| Guided demo 3: the same 25.8 XLM with passkey + ML-DSA | Touch ID + ML-DSA (rule 1) | [`2e5c4c2205…`](https://stellar.expert/explorer/testnet/tx/2e5c4c2205059a0b04e10c832297a0d6a04c17ccf45a5b3e69c4f34f23e9f676) |
+
+Read on-chain after the run: rule 1 hybrid-admin (Default, passkey + ML-DSA) and rule 2 everyday (passkey + USD policy). Rule 0 is gone. Scanner: protected. Same address; balance 40 → 39.9999999 XLM before the payments.
+
+| Upgrade steps | Before and after | Guided demo |
+|---|---|---|
+| ![](img/touchid-vercel-upgrade-steps.jpg) | ![](img/touchid-vercel-before-after.jpg) | ![](img/touchid-vercel-guided.jpg) |
+
 ## 2. Software passkey: recommended upgrade with the SDK (add → test → protect → tighten)
 
 `sdk/examples/scan-upgrade-protect.mjs`, 2026-12-17. Signer: software P-256 passkey (in-memory). Account [`CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR`](https://stellar.expert/explorer/testnet/contract/CCTPNMYXOTA75X3AGXNWZMJJYAVBQHZEIKK3ELZBFR7IRMXHS53USWQR) starts passkey-only; the ML-DSA key is proven on-chain before the old passkey-only admin rule is removed. Sizes are signed envelopes; fees are what the network charged (the first write to new storage includes rent).
