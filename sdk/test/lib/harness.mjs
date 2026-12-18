@@ -48,7 +48,7 @@ export function recorder(report) {
     try {
       const r = await fn();
       const pass = expect === 'success';
-      report.steps.push({ label, expect, outcome: 'success', hash: r?.hash, pass });
+      report.steps.push({ label, expect, outcome: 'success', hash: r?.hash, feeChargedStroops: r?.feeChargedStroops, envelopeBytes: r?.envelopeBytes, pass });
       console.log(`${pass ? 'PASS' : 'FAIL'}  ${label}${r?.hash ? `: tx ${r.hash}` : ''}`);
       return r;
     } catch (e) {

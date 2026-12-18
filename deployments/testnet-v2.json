@@ -1,0 +1,22 @@
+{
+  "network": "testnet",
+  "date": "2026-12-18T13:07:21.411Z",
+  "note": "Separately versioned v2 deployment; v1 contracts unchanged.",
+  "dualLimitPolicy": {
+    "address": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+    "wasmHash": "6a93bb993c1b47bcf8e65a72fc1808ad8677fbed50ae6abd757edb0d77458233",
+    "uploadTx": "3d64f1cf2ac0289182d0ce7aa9dde6467ee50f03ff636ed6048f131d74a17bde",
+    "deployTx": "758143eabeaadaf7f2ec5602609fa405e6ab56474e6bec954459bd3665cc69aa",
+    "uploadFeeStroops": 93929067,
+    "deployFeeStroops": 67907
+  },
+  "testOracle": {
+    "address": "CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F",
+    "wasmHash": "146b0d914ea056bb1b6f73fd3bcb8ece3ad6b3fa8606cefdd8f93ac9d241e1d2",
+    "uploadTx": "2018a1b8a5939df6aef8ec5684d9b57cffb1c1806e8443c67b1843d07e2966f6",
+    "deployTx": "0faccffdd69162edf1129a2abd41e56075a9ce36f40d8c9e0de8f66bb9ff38dc",
+    "uploadFeeStroops": 24259645,
+    "deployFeeStroops": 82459,
+    "note": "TEST FIXTURE ONLY: anyone can set its prices. Never trusted by the scanner."
+  }
+}

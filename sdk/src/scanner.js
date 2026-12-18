@@ -22,6 +22,11 @@ export const CLASSICAL_VERIFIERS = {
   CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6: 'passkey (WebAuthn P-256)',
 };
 export const USD_POLICY = 'CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU';
+/** Dual-limit policy v2 (shared USD + per-token units + price band), testnet, deployed 2026-12-18. */
+export const DUAL_LIMIT_POLICY = 'CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32';
+/** Allowance policies this scanner understands: address -> policy version. */
+export const ALLOWANCE_POLICIES = { [USD_POLICY]: 1, [DUAL_LIMIT_POLICY]: 2 };
+export const isAllowancePolicy = (p) => p in ALLOWANCE_POLICIES;
 /** Reviewed Wasm (sha256) for every contract the scanner trusts by address. A contract whose code differs is "review". */
 export const KNOWN_WASM = {
   CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF: '2617761fc781117fe211079d4d8184bb6372d021b91bbb27fca6bf65a7ab80b6',
@@ -29,6 +34,7 @@ export const KNOWN_WASM = {
   CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6: 'e63a030d0f1a1481e36059a4837c433083b33e704c1f9625b7314795b6d72b76',
   CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU: 'ddba3aee2f75cbbfcd0586150cfea4a13b617db1c58f5ab3208cc60cca761b34',
   CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63: '25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439',
+  CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32: '6a93bb993c1b47bcf8e65a72fc1808ad8677fbed50ae6abd757edb0d77458233',
 };
 
 /** rule: native form of OZ ContextRule ({id, name, context_type, signers, policies, valid_until}). */
@@ -57,8 +63,8 @@ export function classifyRule(rule, ledger, account, trust) {
   const kinds = rule.signers.map((s) => s[0] === 'Delegated' ? 'classical'
     : PQ_VERIFIERS[s[1]] ? 'pq' : CLASSICAL_VERIFIERS[s[1]] ? 'classical' : 'unknown');
   const hasPq = kinds.includes('pq');
-  const ours = rule.policies.filter((p) => p === USD_POLICY);
-  const others = rule.policies.filter((p) => p !== USD_POLICY);
+  const ours = rule.policies.filter(isAllowancePolicy);
+  const others = rule.policies.filter((p) => !isAllowancePolicy(p));
   if (others.length)
     return { level: 'review', reason: `Has a policy this scanner does not know (${others.join(', ')}). With policies, OZ lets the policy decide which signers are enough, so ML-DSA may not be required.` };
   if (kinds.includes('unknown') && !hasPq)
@@ -71,7 +77,9 @@ export function classifyRule(rule, ledger, account, trust) {
       return { level: 'review', reason: 'USD policy on a rule that is not scoped to a single token contract: unexpected configuration.' };
     const cfg = trust?.policyConfigs?.[rule.id];
     if (cfg && !cfg.ok) return { level: 'review', reason: `USD policy configuration could not be validated: ${cfg.problems.join('; ')}.` };
-    return { level: 'capped', reason: `Classical signers only, limited to the on-chain USD allowance for ${scope}.` };
+    return { level: 'capped', reason: ours.length > 1 ? `Classical signers only, limited by ${ours.length} allowance policies for ${scope}.` : ALLOWANCE_POLICIES[ours[0]] === 2
+      ? `Classical signers only, limited by the shared USD allowance and this token's unit cap (dual-limit v2) for ${scope}.`
+      : `Classical signers only, limited to the on-chain USD allowance (v1) for ${scope}.` };
   }
   return { level: 'unprotected', reason: `A classical signer alone can authorize ${scope}, with no limit.` };
 }
@@ -97,6 +105,11 @@ export function scanAccount(rules, count, ledger, account, trust) {
   if (bad.length) issues.push(`${bad.length} rule(s) let a classical key act without ML-DSA and without a limit: ${bad.map((r) => r.rule.id).join(', ')}.`);
   if (review.length) issues.push(`${review.length} rule(s) need manual review: ${review.map((r) => r.rule.id).join(', ')}.`);
   if (!active.some((r) => r.level === 'protected')) issues.push('No active rule requires ML-DSA.');
+  // Two different allowance policies (e.g. v1 and v2) keep separate budgets: the classical signer could
+  // spend both, so the effective allowance is their sum. Report it; migration must remove the old rule.
+  const allowancePolicies = new Set(active.filter((r) => r.level === 'capped').flatMap((r) => r.rule.policies.filter(isAllowancePolicy)));
+  const multi = allowancePolicies.size > 1;
+  if (multi) issues.push(`Classical-only rules use ${allowancePolicies.size} different allowance policies (${[...allowancePolicies].map((p) => `v${ALLOWANCE_POLICIES[p]}`).join(' + ')}): their budgets are separate, so the limits add up. Remove the old allowance rule after migrating.`);
   // OZ "Losing the last administrative rule": there must be a non-expiring admin rule that needs ML-DSA,
   // otherwise the protection (or the ability to manage the account at all) ends when a rule expires.
   const durableAdmin = active.some((r) => r.level === 'protected' && r.rule.valid_until == null && isAdminScope(r.rule, account));
@@ -115,15 +128,15 @@ export function scanAccount(rules, count, ledger, account, trust) {
     const used = [...new Set(active.flatMap((r) => ruleContracts(r.rule)))].filter((c) => KNOWN_WASM[c]);
     const unchecked = used.filter((c) => !trust.contracts || !(c in trust.contracts));
     if (unchecked.length) flag(`Code identity of ${unchecked.join(', ')} was not checked.`);
-    const unvalidated = active.filter((r) => r.rule.policies.includes(USD_POLICY) && !trust.policyConfigs?.[r.rule.id]);
-    if (unvalidated.length) flag(`USD policy configuration of rule(s) ${unvalidated.map((r) => r.rule.id).join(', ')} was not validated.`);
+    const unvalidated = active.filter((r) => r.rule.policies.some(isAllowancePolicy) && !trust.policyConfigs?.[r.rule.id]);
+    if (unvalidated.length) flag(`Allowance policy configuration of rule(s) ${unvalidated.map((r) => r.rule.id).join(', ')} was not validated.`);
     for (const r of active.filter((x) => x.level === 'capped')) for (const n of trust.policyConfigs?.[r.rule.id]?.notes ?? []) caveats.push(`Rule ${r.rule.id}: ${n}`);
   }
   if (active.some((r) => r.level === 'capped')) caveats.push('Payments within the allowance need only the classical signer: they are not post-quantum protected.');
 
   // 1. Authorization-rule security: the account's own rules only.
   const authorization = bad.length ? 'unprotected'
-    : (review.length || rules.length < count || dupes || !active.length || !durableAdmin || untrusted) ? 'review' : 'protected';
+    : (review.length || rules.length < count || dupes || !active.length || !durableAdmin || untrusted || multi) ? 'review' : 'protected';
 
   // 2. External approvals (SEP-41 allowances): a separate question. A spender's transfer_from is
   //    authorized by the spender, so the account's rules never see it.

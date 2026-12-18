@@ -2,7 +2,7 @@
 import { xdr, Address, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { addr, u32, struct, signerScVal, hex, concat } from './core.js';
-import { scanAccount, passkeyAloneCan, isAdminScope, ruleContracts, KNOWN_WASM, USD_POLICY } from './scanner.js';
+import { scanAccount, passkeyAloneCan, isAdminScope, ruleContracts, KNOWN_WASM, USD_POLICY, DUAL_LIMIT_POLICY, ALLOWANCE_POLICIES, isAllowancePolicy } from './scanner.js';
 
 /** Account Wasm hashes this project has tested against (OZ stellar-accounts 0.8.0 multisig example). */
 export const TESTED_ACCOUNT_WASM = {
@@ -16,13 +16,17 @@ export const TESTNET_CONTRACTS = {
   usdTierPolicy: 'CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU',
   reflector: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
   xlm: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+  dualLimitPolicy: 'CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32',
+  usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
 };
 
 /** Reflector feeds this project reviewed (USD base). */
 export const KNOWN_ORACLES = { CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63: 'Reflector testnet CEX/DEX feed (USD base)' };
 /** Explicitly supported tokens: token contract -> how the oracle names it and its decimals. Anything else is unsupported. */
 export const SUPPORTED_ASSETS = {
-  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: { symbol: 'XLM', asset: ['Other', 'XLM'], decimals: 7, note: 'native XLM Stellar Asset Contract (testnet)' },
+  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: { symbol: 'XLM', asset: ['Other', 'XLM'], decimals: 7, policyVersions: [1, 2], note: 'native XLM Stellar Asset Contract (testnet)' },
+  CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: { symbol: 'USDC', asset: ['Other', 'USDC'], decimals: 7, policyVersions: [2], experimental: true,
+    issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', note: 'Circle testnet USDC (SAC); priced by Reflector, never assumed 1 USD' },
 };
 /** Recommended upper bound for max_price_age (the contract accepts up to 3600 s). */
 export const RECOMMENDED_MAX_PRICE_AGE = 900;
@@ -41,43 +45,67 @@ export const configFingerprint = (rules, count) => hex(sha256(new TextEncoder().
 const assetScVal = (a) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(a[0]), a[0] === 'Other' ? xdr.ScVal.scvSymbol(a[1]) : addr(a[1])]);
 
 /**
- * Validates the on-chain configuration of a USD-tier-policy rule: oracle identity and code, token = rule target,
- * asset-to-feed mapping, token decimals, price-age bound, current price freshness, daily limit and installed rule count.
- * Returns { ok, problems (make the rule "review"), notes (informational), config, price, budget }.
+ * Validates the on-chain configuration of an allowance-policy rule (v1 USD tier or v2 dual-limit): oracle identity
+ * and code, token = rule target, asset-to-feed mapping, token decimals, price-age bound, current price freshness,
+ * v2 price band, limits and installed rule count. Independent reads run concurrently.
+ * Returns { ok, version, problems (make the rule "review"), notes (informational), config, price, budget, units }.
  */
 export async function validatePolicyRule(client, account, rule, { maxDailyLimitUsd, now } = {}) {
   const problems = [], notes = [];
-  const policy = rule.policies.find((p) => p === USD_POLICY);
-  const out = { ok: false, problems, notes };
+  const policy = rule.policies.find(isAllowancePolicy);
+  const version = ALLOWANCE_POLICIES[policy];
+  const out = { ok: false, version, policy, problems, notes };
   let cfg;
   try { cfg = await client.view(policy, 'get_rule_config', [addr(account), u32(rule.id)]); }
   catch { problems.push('the policy has no configuration for this rule (not installed)'); return out; }
-  out.config = { oracle: cfg.oracle, token: cfg.token, asset: cfg.asset, tokenDecimals: cfg.token_decimals, maxPriceAge: Number(cfg.max_price_age) };
-  if (!KNOWN_ORACLES[cfg.oracle]) problems.push(`oracle ${cfg.oracle} is not a reviewed price feed`);
-  else { const h = await wasmHash(client, cfg.oracle); if (h !== KNOWN_WASM[cfg.oracle]) problems.push(`oracle code changed (Wasm ${h})`); }
+  out.config = { oracle: cfg.oracle, token: cfg.token, asset: cfg.asset, tokenDecimals: cfg.token_decimals, maxPriceAge: Number(cfg.max_price_age),
+    ...(version === 2 ? { priceBandUsd: [Number(cfg.min_price_usd) / 1e7, Number(cfg.max_price_usd) / 1e7] } : {}) };
   if (cfg.token !== rule.context_type[1]) problems.push(`configured token ${cfg.token} differs from the rule's target ${rule.context_type[1]}`);
   const sup = SUPPORTED_ASSETS[cfg.token];
   if (!sup) problems.push(`token ${cfg.token} is not an explicitly supported asset`);
-  else if (json(cfg.asset) !== json(sup.asset)) problems.push(`token is priced as ${json(cfg.asset)}, expected ${json(sup.asset)}`);
-  try { const d = Number(await client.view(cfg.token, 'decimals')); if (d !== cfg.token_decimals) problems.push(`token has ${d} decimals, policy assumes ${cfg.token_decimals}`); }
-  catch { problems.push('token decimals could not be read'); }
+  else {
+    if (json(cfg.asset) !== json(sup.asset)) problems.push(`token is priced as ${json(cfg.asset)}, expected ${json(sup.asset)}`);
+    if (!sup.policyVersions.includes(version)) problems.push(`${sup.symbol} is not supported by policy v${version}`);
+    if (sup.experimental) notes.push(`${sup.symbol} support is experimental`);
+  }
   if (out.config.maxPriceAge > RECOMMENDED_MAX_PRICE_AGE) notes.push(`accepts prices up to ${out.config.maxPriceAge} s old (recommended ≤ ${RECOMMENDED_MAX_PRICE_AGE} s)`);
-  try {
-    const b = await client.view(policy, 'get_budget', [addr(account)]);
-    out.budget = { dailyLimitUsd: Number(b.daily_limit_usd) / 1e7, spentUsd: Number(b.spent_usd) / 1e7, rules: Number(b.rules) };
-    if (b.daily_limit_usd <= 0n) problems.push('daily limit is not positive');
+  const known = !!KNOWN_ORACLES[cfg.oracle];
+  if (!known) problems.push(`oracle ${cfg.oracle} is not a reviewed price feed`);
+  const [oh, dec, p, td, b, ub] = await Promise.all([
+    known ? wasmHash(client, cfg.oracle) : null,
+    client.view(cfg.oracle, 'decimals').catch(() => undefined),
+    client.view(cfg.oracle, 'lastprice', [assetScVal(cfg.asset)]).catch(() => undefined),
+    client.view(cfg.token, 'decimals').catch(() => undefined),
+    client.view(policy, 'get_budget', [addr(account)]).catch(() => undefined),
+    version === 2 ? client.view(policy, 'get_unit_budget', [addr(account), addr(cfg.token)]).catch(() => undefined) : null,
+  ]);
+  if (known && oh !== KNOWN_WASM[cfg.oracle]) problems.push(`oracle code changed (Wasm ${oh})`);
+  if (td === undefined) problems.push('token decimals could not be read');
+  else if (Number(td) !== cfg.token_decimals) problems.push(`token has ${td} decimals, policy assumes ${cfg.token_decimals}`);
+  if (!b) problems.push('budget could not be read');
+  else {
+    const limit = version === 2 ? b.limit : b.daily_limit_usd, spent = version === 2 ? b.spent : b.spent_usd;
+    out.budget = { dailyLimitUsd: Number(limit) / 1e7, spentUsd: Number(spent) / 1e7, rules: Number(b.rules) };
+    if (limit <= 0n) problems.push('daily limit is not positive');
     if (maxDailyLimitUsd != null && out.budget.dailyLimitUsd > maxDailyLimitUsd) problems.push(`daily limit ${out.budget.dailyLimitUsd} USD exceeds the accepted maximum ${maxDailyLimitUsd} USD`);
-  } catch { problems.push('budget could not be read'); }
-  try {
-    const [dec, p] = await Promise.all([client.view(cfg.oracle, 'decimals'), client.view(cfg.oracle, 'lastprice', [assetScVal(cfg.asset)])]);
-    const t = now ?? Math.floor(Date.now() / 1000);
-    if (!p) notes.push('the oracle has no price now: passkey-only payments are refused (fail closed)');
-    else {
-      out.price = { usd: Number(p.price) / 10 ** Number(dec), timestamp: Number(p.timestamp), ageSeconds: t - Number(p.timestamp) };
-      if (p.price <= 0n) notes.push('the oracle price is not positive: passkey-only payments are refused (fail closed)');
-      else if (out.price.ageSeconds > out.config.maxPriceAge) notes.push(`the oracle price is ${out.price.ageSeconds} s old: passkey-only payments are refused until it updates (fail closed)`);
+  }
+  if (version === 2) {
+    if (!ub) problems.push('token unit budget could not be read');
+    else { const d = 10 ** cfg.token_decimals; out.units = { symbol: sup?.symbol, limit: Number(ub.limit) / d, spent: Number(ub.spent) / d, rules: Number(ub.rules) }; }
+  }
+  const t = now ?? Math.floor(Date.now() / 1000);
+  if (dec === undefined || p === undefined) notes.push('the oracle price could not be read now');
+  else if (!p) notes.push('the oracle has no price now: classical-only payments are refused (fail closed)');
+  else {
+    out.price = { usd: Number(p.price) / 10 ** Number(dec), timestamp: Number(p.timestamp), ageSeconds: t - Number(p.timestamp) };
+    if (p.price <= 0n) notes.push('the oracle price is not positive: classical-only payments are refused (fail closed)');
+    else if (out.price.ageSeconds > out.config.maxPriceAge) notes.push(`the oracle price is ${out.price.ageSeconds} s old: classical-only payments are refused until it updates (fail closed)`);
+    if (version === 2) {
+      const [lo, hi] = out.config.priceBandUsd;
+      out.price.inBand = out.price.usd >= lo && out.price.usd <= hi;
+      if (!out.price.inBand) notes.push(`the oracle price ${out.price.usd} USD is outside the band ${lo}–${hi} USD: classical-only payments are refused (fail closed)`);
     }
-  } catch { notes.push('the oracle price could not be read now'); }
+  }
   out.ok = problems.length === 0;
   return out;
 }
@@ -160,8 +188,8 @@ export async function inspectAccount(client, account, { token, approvals = true,
   const used = [...new Set(rules.flatMap(ruleContracts))].filter((c) => KNOWN_WASM[c]);
   const contracts = Object.fromEntries(await Promise.all(used.map(async (c) => [c, await wasmHash(client, c)])));
   const policyConfigs = {};
-  if (rules.some((x) => x.policies.includes(USD_POLICY))) onProgress('validating USD policy configuration and oracle price…');
-  for (const r of rules.filter((x) => x.policies.includes(USD_POLICY)))
+  if (rules.some((x) => x.policies.some(isAllowancePolicy))) onProgress('validating allowance policy configuration and oracle price…');
+  for (const r of rules.filter((x) => x.policies.some(isAllowancePolicy)))
     policyConfigs[r.id] = await validatePolicyRule(client, account, r, { maxDailyLimitUsd, now: Number(closeTime) || undefined });
   const tokens = [...new Set([token, ...rules.filter((r) => r.context_type[0] === 'CallContract' && r.context_type[1] !== account).map((r) => r.context_type[1])].filter(Boolean))];
   if (approvals && tokens.length) onProgress('searching recent token approvals (RPC history, may take ~15 s)…');
@@ -189,12 +217,11 @@ export function usdPolicyParams({ oracle, token, asset = 'XLM', tokenDecimals = 
 
 /**
  * Versioned policy configurations. v1 = deployed USD tier policy (testnet). v2 = dual-limit policy
- * (contracts/dual-limit-policy): built and unit-tested, NOT deployed; `address` is null until a
- * separately versioned testnet deployment exists.
+ * (contracts/dual-limit-policy): separately versioned testnet deployment, 2026-12-18 (deployments/testnet-v2.json).
  */
 export const POLICY_VERSIONS = {
   1: { name: 'usd-tier-policy', address: 'CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU', limits: ['shared USD (24 h)'] },
-  2: { name: 'dual-limit-policy', address: null, wasm: '6a93bb993c1b47bcf8e65a72fc1808ad8677fbed50ae6abd757edb0d77458233', limits: ['shared USD (24 h)', 'per-token units (24 h)', 'price sanity band'] },
+  2: { name: 'dual-limit-policy', address: 'CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32', wasm: '6a93bb993c1b47bcf8e65a72fc1808ad8677fbed50ae6abd757edb0d77458233', limits: ['shared USD (24 h)', 'per-token units (24 h)', 'price sanity band'] },
 };
 
 /** Testnet assets the v2 policy is designed for. USDC = Circle's testnet issuer, priced by Reflector, never assumed 1 USD. */
@@ -235,8 +262,16 @@ export function allowanceRuleArgs({ token, everydaySigner, policy, params, name 
 export async function getAllowance(client, policy, account) {
   const b = await client.view(policy, 'get_budget', [addr(account)]);
   const usd = (x) => Number(x) / 1e7;
-  return { limitUsd: usd(b.daily_limit_usd), spentUsd: usd(b.spent_usd), remainingUsd: usd(b.daily_limit_usd - b.spent_usd),
-    spends: b.history.map((s) => ({ timestamp: Number(s.timestamp), usd: usd(s.usd) })) };
+  const v2 = 'limit' in b, limit = v2 ? b.limit : b.daily_limit_usd, spent = v2 ? b.spent : b.spent_usd;
+  return { version: v2 ? 2 : 1, limitUsd: usd(limit), spentUsd: usd(spent), remainingUsd: usd(limit - spent), rules: Number(b.rules),
+    spends: b.history.map((s) => ({ timestamp: Number(s.timestamp), usd: usd(v2 ? s.value : s.usd) })) };
+}
+
+/** v2 only: the per-token unit budget (rolling 24 h), in whole tokens. */
+export async function getUnitAllowance(client, policy, account, token, decimals = 7) {
+  const b = await client.view(policy, 'get_unit_budget', [addr(account), addr(token)]);
+  const u = (x) => Number(x) / 10 ** decimals;
+  return { limit: u(b.limit), spent: u(b.spent), remaining: u(b.limit - b.spent), rules: Number(b.rules), spends: b.history.map((s) => ({ timestamp: Number(s.timestamp), units: u(s.value) })) };
 }
 
 // ------------------------------------------------------------------ upgrade planning
@@ -286,6 +321,9 @@ export function planUpgrade(inspection, { passkey, mldsa, token, policy, params,
   const conflicting = results.filter((r) => !isAdminScope(r.rule, acct) && r.rule !== allowance && (r.level === 'unprotected' || r.level === 'review'));
   if (conflicting.length) throw new Error(`manual review needed: rule(s) ${conflicting.map((r) => `${r.rule.id} (${r.level})`).join(', ')} would remain an unprotected or unverified path`);
   if (allowance) { const a = results.find((r) => r.rule === allowance); if (a.level !== 'capped') throw new Error(`manual review needed: allowance rule ${allowance.id} is ${a.level}: ${a.reason}`); }
+  // A second allowance policy would keep its own budget, so the classical signer's limits would add up.
+  const otherAllowance = active.filter((r) => r !== allowance && r.policies.some(isAllowancePolicy));
+  if (otherAllowance.length) throw new Error(`manual review needed: rule(s) ${otherAllowance.map((r) => `${r.id} (policy v${ALLOWANCE_POLICIES[r.policies.find(isAllowancePolicy)]})`).join(', ')} already grant a classical-only allowance; adding another would add the limits up. Use planPolicyMigration to replace it.`);
   if (!hybrid && !oldAdmin.length) throw new Error('no passkey-only admin rule found to authorize the upgrade');
   const basedOn = inspection.fingerprint;
   const steps = [];
@@ -312,6 +350,31 @@ export function planUpgrade(inspection, { passkey, mldsa, token, policy, params,
       args: [u32(r.id)], note: `Removes passkey-only admin rule ${r.id}. Precondition checked: non-expiring Default rule ${hybrid.id} needs ML-DSA and the test evidence matches it.` });
   }
   return steps;
+}
+
+/**
+ * Plans the replacement of an existing classical-only allowance rule (e.g. USD tier v1) by a new one (e.g.
+ * dual-limit v2) on an account that is already upgraded. Order is fail-safe: the old rule is removed FIRST,
+ * so between the two steps the passkey alone can move nothing, and the two allowances never coexist.
+ * Both steps need passkey + ML-DSA. Spending history does not carry over: the new policy starts empty.
+ */
+export function planPolicyMigration(inspection, { passkey, mldsa, token, toPolicy, params }) {
+  if (!inspection.supported) throw new Error(`unsupported account: ${inspection.reason}`);
+  if (inspection.rules.length < inspection.count || inspection.trust?.consistent === false) throw new Error('manual review needed: the inspection is incomplete; inspect again');
+  if (inspection.scan.authorization === 'unprotected') throw new Error('the account is not upgraded yet: run planUpgrade first');
+  const acct = inspection.account;
+  const active = inspection.scan.results.filter((r) => r.level !== 'inactive').map((r) => r.rule);
+  const hybrid = active.find((r) => r.context_type[0] === 'Default' && !r.policies.length && r.valid_until == null && signersAre(r, [passkey, mldsa]));
+  if (!hybrid) throw new Error('no durable passkey + ML-DSA admin rule found');
+  const old = active.filter((r) => r.policies.some(isAllowancePolicy) && r.policies.every((p) => p !== toPolicy) && r.context_type[1] === token);
+  if (!old.length) throw new Error('no allowance rule to migrate for this token');
+  const basedOn = inspection.fingerprint;
+  return [
+    ...old.map((r) => ({ step: 'migrate-remove', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn, args: [u32(r.id)],
+      note: `Removes allowance rule ${r.id} (policy v${ALLOWANCE_POLICIES[r.policies.find(isAllowancePolicy)]}) first: until the new rule exists, the passkey alone can move nothing.` })),
+    { step: 'migrate-add', contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn: null,
+      args: allowanceRuleArgs({ token, everydaySigner: passkey, policy: toPolicy, params }), note: 'Adds the new allowance rule. Re-inspect before sending (basedOn is set after the removal).' },
+  ];
 }
 
 /**
