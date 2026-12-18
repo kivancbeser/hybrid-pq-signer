@@ -227,7 +227,7 @@ export const POLICY_VERSIONS = {
 /** Testnet assets the v2 policy is designed for. USDC = Circle's testnet issuer, priced by Reflector, never assumed 1 USD. */
 export const V2_ASSETS = {
   XLM: { token: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC', asset: ['Other', 'XLM'], decimals: 7, band: [0.01, 10] },
-  USDC: { token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', asset: ['Other', 'USDC'], decimals: 7, band: [0.95, 1.05] },
+  USDC: { token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', asset: ['Other', 'USDC'], decimals: 7, band: [0.95, 1.05], experimental: true },
 };
 
 const toUnits = (x, decimals) => { const [i, f = ''] = String(x).split('.'); if (f.length > decimals) throw new Error(`${x} has more than ${decimals} decimals`); return BigInt(i + f.padEnd(decimals, '0')); };

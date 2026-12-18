@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-18T13:16:24.405Z",
+  "network": "testnet",
+  "policyV2": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+  "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "signer": "software P-256 passkey (in-memory), not a device",
+  "steps": [
+    {
+      "label": "Reflector testnet prices USDC (not assumed 1 USD) inside the 0.95–1.05 band",
+      "pass": true,
+      "detail": "0.99972458983891"
+    },
+    {
+      "label": "Circle testnet USDC contract reports 7 decimals",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "M: install v2 XLM rule (shared 2 USD/24h, 20 XLM/24h, band 0.01–10)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "219a8219160c4892c48b573602d9e0eec322107763b081f91a5844cef50ff3a5",
+      "feeChargedStroops": 1092081,
+      "envelopeBytes": 7816,
+      "pass": true
+    },
+    {
+      "label": "M: install v2 USDC rule (shared 2 USD/24h, 5 USDC/24h, band 0.95–1.05)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "05dcf24fbf53a6153aea7fee027579785dd00fc65120117bd1653f4d298b2104",
+      "feeChargedStroops": 985156,
+      "envelopeBytes": 7824,
+      "pass": true
+    },
+    {
+      "label": "M: one shared USD budget for both rules, separate unit budgets",
+      "pass": true,
+      "detail": "usd rules 2, XLM 20, USDC 5"
+    },
+    {
+      "label": "M: 1 USDC is charged at the oracle price, rounded up (not a fixed 1 USD)",
+      "pass": true,
+      "detail": "0.9997246 USD"
+    },
+    {
+      "label": "M: scanner validates both rule configurations (USDC marked experimental)",
+      "pass": true,
+      "detail": "protected"
+    },
+    {
+      "label": "DEFERRED (no testnet USDC): M: USDC + XLM spends share one USD budget",
+      "pass": null,
+      "deferred": true
+    },
+    {
+      "label": "DEFERRED (no testnet USDC): M: cross-asset overspend refused (#5110)",
+      "pass": null,
+      "deferred": true
+    },
+    {
+      "label": "DEFERRED (no testnet USDC): M: hybrid USDC payment",
+      "pass": null,
+      "deferred": true
+    },
+    {
+      "label": "DEFERRED (no testnet USDC): S: stablecoin de-peg 0.90 refused (#5115)",
+      "pass": null,
+      "deferred": true
+    },
+    {
+      "label": "DEFERRED (no testnet USDC): S: XLM unaffected by USDC de-peg",
+      "pass": null,
+      "deferred": true
+    }
+  ],
+  "reflector": {
+    "XLM": 0.11533053434777,
+    "USDC": 0.99972458983891
+  },
+  "usdcHolder": "GBZNNFC4MDZWWCBGGAL4WM5H7UKLDBX5IZKQM5KLSUUEJA4Z64GPWBT2",
+  "usdcHolderBalance": 0,
+  "M": {
+    "account": "CCO4YAFD3FHWBYI7A2VC54UBGZ65TNKNR3R4N3C6FKSFG3WH5PEKY4VD",
+    "rules": {
+      "XLM": 2,
+      "USDC": 3
+    }
+  }
+}
