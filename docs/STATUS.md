@@ -104,3 +104,6 @@ All work is testnet-only and unaudited.
 - 11 hashes (account setup, upgrade and payments) were read back from Horizon as successful. The expected refusals (corrupted ML-DSA signature, #5110) never reached the chain.
 - One Add attempt was rejected with Error(Auth, InvalidInput): the Touch ID prompt was confirmed about 35 minutes after the auth entry was signed, past its ~100-ledger validity. The retry succeeded. This is documented as a usability limitation, not changed (feature freeze).
 - EVIDENCE §1.1 and screenshots in docs/img/touchid-vercel-*.jpg.
+
+## 2026-12-18 · v0.1.1
+- Demo video, teaser and thumbnail regenerated on the Vercel domain with the new positioning; the software passkey is disclosed on screen. Published in release v0.1.1 with the owner's approval. v0.1.0-hackathon is unchanged.
