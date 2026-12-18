@@ -17,8 +17,9 @@ Please open a private report through GitHub's "Report a vulnerability" (Security
 ## What is *not* protected
 
 - **Payments within the allowance are authorized by the passkey alone and are not post-quantum protected.** This is the design trade-off, chosen per account by its allowance.
-- **Oracle trust.** A wrong low price from Reflector raises the effective allowance. A second cap in native token units is planned, not implemented.
-- **Other rules.** The policy only covers the rule it is installed on. Any other rule that lets a classical key act alone is a way around the protection. The scanner (`sdk/src/scanner.js`) reports such rules, but it is a heuristic tool for OZ `stellar-accounts` 0.8 accounts: it does not audit verifier, policy or oracle contracts, and it reports unknown policies and verifiers for review instead of trusting them.
+- **Oracle trust.** A wrong low price from Reflector raises the effective allowance. A second cap in native token units and a price band exist in the v0.2.0 dual-limit policy, which is unit-tested but **not deployed**.
+- **Token approvals (confirmed on testnet, v0.1.2 review).** An allowance granted with `approve` before the upgrade survives it: the spender's `transfer_from` is authorized by the spender, so neither ML-DSA nor the USD allowance applies. The scanner now searches recent `approve` events (partial: RPC history only) and reports `review` while an allowance is active; revoking needs passkey + ML-DSA and is never done automatically. See [docs/SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md).
+- **Other rules.** The policy only covers the rule it is installed on. Any other rule that lets a classical key act alone is a way around the protection. The scanner (`sdk/src/scanner.js`) reports such rules, but it is a heuristic tool for OZ `stellar-accounts` 0.8 accounts: it checks that the account, verifier, policy and oracle code match reviewed Wasm hashes and validates the policy configuration, but it does not audit that code; unknown or changed contracts are reported for review instead of trusted.
 - **History cap.** At most 64 passkey-only spends per rolling 24 h are stored; when full, passkey-only payments are refused until entries expire (a liveness limit, not a bypass). Uninstalling the policy (needs both signatures) clears the history.
 
 ## Upgrading existing accounts
@@ -51,6 +52,9 @@ Signed authorization entries expire after about 100 ledgers (roughly 8 minutes).
 - The Node test scripts keep their test keys in the macOS Keychain (`security` CLI, account `hybrid-pq-signer`) and sign deployer transactions through the `stellar` CLI's secure store. No key is stored in this repository.
 
 ## Review so far
+
+**v0.1.2 review (2026-12-18, AI-assisted external source review, verified by the maintainer, not an audit):** nine findings on scanner trust, token approvals and upgrade safety; all addressed on branch `dev/v0.1.2-hardening`. Details and testnet evidence: [docs/SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md).
+
 
 An internal AI-assisted security review (not an independent audit) found no critical or high issues. Fixed: token-decimals check at install, invocation check before signing, Keychain writes via stdin, error-code handling. Open: oracle trust (above), dust spends filling the 64-entry history, history reset on uninstall, and missing tests (Rust integration with the real account, multicall, muxed recipients, `valid_until` expiry, archival). See `docs/STATUS.md`.
 

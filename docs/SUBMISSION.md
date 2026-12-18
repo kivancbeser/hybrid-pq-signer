@@ -94,7 +94,7 @@ node examples/scan-upgrade-protect.mjs   # testnet, no keys needed
 - **Account:** OpenZeppelin `stellar-accounts` 0.8.0 multisig account, unchanged.
   - Rule A (`Default`): passkey + ML-DSA, no policy, so both are required.
   - Rule B (`CallContract(XLM)`): passkey + USD tier policy.
-- **Verifiers:** OpenZeppelin WebAuthn verifier (P-256); ML-DSA verifier with Manatee Wallet's source, unchanged (MIT), CAP-87 host functions.
+- **Verifiers:** OpenZeppelin WebAuthn verifier (P-256); ML-DSA verifier with Manatee Wallet's source, unchanged (MIT), CAP-0087 host functions (Protocol 30).
 - **Policy:** `usd-tier-policy`, soroban-sdk 28, 18 unit tests.
   - Reflector SEP-40 prices; stale, future and non-positive prices are refused.
   - USD rounded up; at most 64 spends per window, failing closed beyond that.

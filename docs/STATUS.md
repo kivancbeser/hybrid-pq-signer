@@ -107,3 +107,19 @@ All work is testnet-only and unaudited.
 
 ## 2026-12-18 · v0.1.1
 - Demo video, teaser and thumbnail regenerated on the Vercel domain with the new positioning; the software passkey is disclosed on screen. Published in release v0.1.1 with the owner's approval. v0.1.0-hackathon is unchanged.
+
+## 2026-12-18 — v0.1.2 security hardening (branch `dev/v0.1.2-hardening`, not merged)
+- External AI-assisted source review of v0.1.1 checked finding by finding. Confirmed on testnet: a
+  token approval granted before the upgrade survives it and lets the spender pull funds without
+  ML-DSA or the USD cap (`sdk/test/approvals-testnet.mjs`, 12/12, `docs/approvals-testnet-2026-12-18.json`).
+- Scanner now requires trust evidence for `protected` (tested account Wasm, reviewed verifier, policy
+  and oracle Wasm, validated policy configuration, complete reads, no active approval). Planner
+  refuses conflicting or unverifiable configurations; Tighten needs on-chain-verified test evidence
+  bound to account, rule and keys; steps are re-checked against a configuration fingerprint.
+- Unit tests: scanner 35, planner 21. Testnet: SDK example 16/16.
+- `contracts/dual-limit-policy` v0.2.0 (shared USD allowance + per-token unit cap + price band,
+  XLM/USDC design): 24 unit tests, built (Wasm `6a93bb99…`), not deployed.
+- Reflector testnet feed checked on-chain: USDC and XLM priced (14 decimals). Circle testnet USDC SAC
+  `CBIELTK6…DAMA` identified. Live USDC test blocked on obtaining testnet USDC (faucet is manual).
+- Docs: SECURITY_REVIEW_v0.1.2, MULTI_ASSET, COMPATIBILITY, ROADMAP, release notes draft; CAP naming
+  corrected to Protocol 30 / CAP-0087.

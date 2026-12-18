@@ -106,6 +106,10 @@ export function validatePolicyRule(client: Client, account: string, rule: Contex
 /** Best effort: RPC event history only (about 7 days), so `assessed` is never 'complete'. */
 export function discoverApprovals(client: Client, account: string, tokens: string[], o?: { lookbackLedgers?: number; timeBudgetMs?: number }): Promise<ApprovalScan>;
 export function usdPolicyParams(o: { oracle: string; token: string; asset?: string | { stellar: string }; tokenDecimals?: number; dailyLimitUsd: number; maxPriceAge?: number }): xdr.ScVal;
+export const POLICY_VERSIONS: Record<1 | 2, { name: string; address: string | null; wasm?: string; limits: string[] }>;
+export const V2_ASSETS: Record<'XLM' | 'USDC', { token: string; issuer?: string; asset: [string, string]; decimals: number; band: [number, number] }>;
+/** Dual-limit (v2) policy params; exact decimal conversion. */
+export function dualLimitParams(o: { oracle: string; token: string; asset: string | [string, string]; tokenDecimals?: number; dailyLimitUsd: number | string; dailyLimitUnits: number | string; priceBandUsd: [number | string, number | string]; maxPriceAge?: number }): xdr.ScVal;
 export function allowanceRuleArgs(o: { token: string; everydaySigner: Signer; policy: string; params: xdr.ScVal; name?: string }): xdr.ScVal[];
 export function getAllowance(client: Client, policy: string, account: string): Promise<{ limitUsd: number; spentUsd: number; remainingUsd: number; spends: { timestamp: number; usd: number }[] }>;
 export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string }

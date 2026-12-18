@@ -38,7 +38,7 @@ It is not a new wallet. It is infrastructure that wallet teams can add to the OZ
 
 ## Why
 
-Protocol 30 (CAP-87) added native ML-DSA verification to Soroban. ML-DSA authorizations are large — our ML-DSA payment envelopes measure **5.6 kB versus 2.2 kB** for a passkey-only payment (testnet, [EVIDENCE §2](docs/EVIDENCE.md)) — so requiring them for every coffee makes wallets heavier, while never requiring them leaves balances exposed to a future quantum attacker. Stellar's *Choosing an ML-DSA Setup* suggests requiring ML-DSA only for sensitive actions such as transfers above a limit, and *Adding ML-DSA to an Existing Account* describes how to upgrade in place. This project turns that guidance into reusable pieces: a scanner that finds what still bypasses ML-DSA, an upgrade planner that follows the safe order, and an on-chain USD allowance.
+Protocol 30 ([CAP-0087](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)) added native ML-DSA verification to Soroban. ML-DSA authorizations are large — our ML-DSA payment envelopes measure **5.6 kB versus 2.2 kB** for a passkey-only payment (testnet, [EVIDENCE §2](docs/EVIDENCE.md)) — so requiring them for every coffee makes wallets heavier, while never requiring them leaves balances exposed to a future quantum attacker. Stellar's *Choosing an ML-DSA Setup* suggests requiring ML-DSA only for sensitive actions such as transfers above a limit, and *Adding ML-DSA to an Existing Account* describes how to upgrade in place. This project turns that guidance into reusable pieces: a scanner that finds what still bypasses ML-DSA, an upgrade planner that follows the safe order, and an on-chain USD allowance.
 
 We do not claim to be the first quantum-resistant wallet or the first in-place upgrade. See [prior art](docs/PRIOR_ART.md).
 
@@ -121,6 +121,7 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 | OpenZeppelin `stellar-accounts` 0.8.0 account (Wasm `223a4d56…`) | ✅ | ✅ tested | reported as `tested` |
 | Other accounts exposing `get_context_rules_count` / `get_context_rule` | ✅ | ⚠️ untested | reported as `interface-match`; Stellar's guide notes OZ < 0.8.0 signs a different digest |
 | Admin rules with threshold or other policies, delegated or unknown signers | ✅ flagged for review | ❌ refused by `planUpgrade` | needs manual review |
+| Any account with code, verifier, policy or oracle Wasm that differs from the reviewed hashes, an invalid policy configuration, an incomplete read or an active token approval | ✅ reported `review` | ❌ refused | since v0.1.2 (branch); see [COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 | Other contracts, classic `G…` accounts | ❌ unsupported | ❌ | classic accounts cannot run contract policies |
 | **Assets** | XLM tested. The policy is written for any SEP-41 token with a Reflector feed; others are untested. | | |
 | **Signers** | OZ WebAuthn verifier (P-256 passkeys); ML-DSA-44 via the Manatee verifier. | | |
@@ -181,8 +182,9 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 ## Limitations
 
 - Payments within the allowance are **not** post-quantum protected — the allowance is the user's risk choice.
-- The **oracle is trusted**: a wrong low price raises the effective allowance. Planned: a native-unit cap as well.
-- The scanner reads rules, not code: it does not audit verifier, policy or oracle contracts.
+- The **oracle is trusted**: a wrong low price raises the effective allowance. The v0.2.0 dual-limit policy (built and unit-tested, **not deployed**) adds a per-token unit cap and a price band; see [MULTI_ASSET.md](docs/MULTI_ASSET.md).
+- **Token approvals** granted before an upgrade stay valid and let the spender move tokens without ML-DSA (reproduced on testnet, [SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md)). The v0.1.2 scanner searches recent approvals only (RPC history, days) and reports the check as partial; revoke with passkey + ML-DSA.
+- The scanner checks that verifier, policy, oracle and account code match reviewed Wasm hashes, but it does not audit that code.
 - Demo key custody: the ML-DSA key lives in browser storage. **After tightening, losing it blocks admin changes** (see SECURITY.md).
 - At most 64 passkey-only spends per rolling 24 h; uninstalling the policy clears the history.
 - Tested with OZ `stellar-accounts` 0.8.0 and XLM only. Not yet tested: Rust integration tests against the real account, multiple operations per transaction, muxed recipients, state archival.
@@ -193,11 +195,11 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 ## Roadmap
 
 0. ~~Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.~~ Done on 2026-12-18 (EVIDENCE §1.1; video in release v0.1.0-hackathon).
-1. Native-unit cap next to the USD cap (removes single-oracle trust for large values); optional second oracle.
+1. ~~Native-unit cap next to the USD cap~~: implemented and unit-tested as the dual-limit policy v0.2.0 (not deployed yet). Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
 2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
 3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.
 4. Rust integration tests against the real account; independent audit; npm package once the API settles.
-5. Separate-device custody and recovery for the ML-DSA key.
+5. Separate-device custody and recovery for the ML-DSA key. Designs for these and later items: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Credits
 

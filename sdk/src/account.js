@@ -187,6 +187,42 @@ export function usdPolicyParams({ oracle, token, asset = 'XLM', tokenDecimals = 
   });
 }
 
+/**
+ * Versioned policy configurations. v1 = deployed USD tier policy (testnet). v2 = dual-limit policy
+ * (contracts/dual-limit-policy): built and unit-tested, NOT deployed; `address` is null until a
+ * separately versioned testnet deployment exists.
+ */
+export const POLICY_VERSIONS = {
+  1: { name: 'usd-tier-policy', address: 'CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU', limits: ['shared USD (24 h)'] },
+  2: { name: 'dual-limit-policy', address: null, wasm: '6a93bb993c1b47bcf8e65a72fc1808ad8677fbed50ae6abd757edb0d77458233', limits: ['shared USD (24 h)', 'per-token units (24 h)', 'price sanity band'] },
+};
+
+/** Testnet assets the v2 policy is designed for. USDC = Circle's testnet issuer, priced by Reflector, never assumed 1 USD. */
+export const V2_ASSETS = {
+  XLM: { token: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC', asset: ['Other', 'XLM'], decimals: 7, band: [0.01, 10] },
+  USDC: { token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', asset: ['Other', 'USDC'], decimals: 7, band: [0.95, 1.05] },
+};
+
+const toUnits = (x, decimals) => { const [i, f = ''] = String(x).split('.'); if (f.length > decimals) throw new Error(`${x} has more than ${decimals} decimals`); return BigInt(i + f.padEnd(decimals, '0')); };
+
+/**
+ * Dual-limit (v2) install params. Amounts as decimal strings or numbers; converted exactly (no float rounding).
+ * dailyLimitUsd: shared across every asset of the account; dailyLimitUnits: this token only; priceBandUsd: [min, max].
+ */
+export function dualLimitParams({ oracle, token, asset, tokenDecimals = 7, dailyLimitUsd, dailyLimitUnits, priceBandUsd, maxPriceAge = 900 }) {
+  const a = Array.isArray(asset) ? asset : ['Other', asset];
+  const [lo, hi] = priceBandUsd;
+  return struct({
+    asset: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(a[0]), a[0] === 'Other' ? xdr.ScVal.scvSymbol(a[1]) : addr(a[1])]),
+    daily_limit_units: nativeToScVal(toUnits(dailyLimitUnits, tokenDecimals), { type: 'i128' }),
+    daily_limit_usd: nativeToScVal(toUnits(dailyLimitUsd, 7), { type: 'i128' }),
+    max_price_age: nativeToScVal(maxPriceAge, { type: 'u64' }),
+    max_price_usd: nativeToScVal(toUnits(hi, 7), { type: 'i128' }),
+    min_price_usd: nativeToScVal(toUnits(lo, 7), { type: 'i128' }),
+    oracle: addr(oracle), token: addr(token), token_decimals: u32(tokenDecimals),
+  });
+}
+
 /** Args for account.add_context_rule(CallContract(token), name, None, [everydaySigner], { policy: params }). */
 export function allowanceRuleArgs({ token, everydaySigner, policy, params, name = 'everyday' }) {
   return [
