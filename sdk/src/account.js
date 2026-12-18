@@ -116,41 +116,55 @@ export async function validatePolicyRule(client, account, rule, { maxDailyLimitU
  * no older approval exists, so `assessed` is always 'partial'.
  * Returns { assessed, reason, fromLedger, toLedger, tokens, active: [{ token, spender, amount, liveUntilLedger }] }.
  */
-export async function discoverApprovals(client, account, tokens, { lookbackLedgers = 120_000, timeBudgetMs = 60_000 } = {}) {
+export async function discoverApprovals(client, account, tokens, { lookbackLedgers = 120_000, timeBudgetMs = 60_000, concurrency = 3, signal } = {}) {
   const latest = (await client.server.getLatestLedger()).sequence;
   const topic = (n) => [xdr.ScVal.scvSymbol('approve').toXDR('base64'), addr(account).toXDR('base64'), ...Array(n - 2).fill('*')];
   const filters = [{ type: 'contract', contractIds: tokens.slice(0, 5), topics: [topic(3), topic(4)] }];
   const seen = new Map();
   const cursorLedger = (c) => { try { return Number(BigInt(String(c).split('-')[0]) >> 32n); } catch { return 0; } };
-  const get = async (q) => { for (let t = 0; t < 3; t++) { try { return await client.server.getEvents(q); } catch (e) { if (/retention|range|oldest/i.test(String(e.message))) throw e; await new Promise((r) => setTimeout(r, 1000 * (t + 1))); } } return null; };
-  // Newest first, in windows: the RPC scans a bounded range per request. Coverage is contiguous from the
-  // latest ledger back to `fromLedger`; the search stops at the retention limit or the time budget.
   const deadline = Date.now() + timeBudgetMs, WINDOW = 10_000;
-  let fromLedger = latest + 1;
-  outer: for (let end = latest + 1; end > latest - lookbackLedgers && Date.now() < deadline; end -= WINDOW) {
-    let start = Math.max(end - WINDOW, latest - lookbackLedgers);
-    const windowStart = start;
+  const live = () => !signal?.aborted && Date.now() < deadline;
+  const get = async (q) => {
+    for (let t = 0; t < 4 && live(); t++) {
+      try { return await client.server.getEvents(q); }
+      catch (e) { if (/retention|range|oldest/i.test(String(e.message))) throw e; await new Promise((r) => setTimeout(r, 800 * 2 ** t)); }
+    }
+    return null;
+  };
+  // One window = [start, end). Returns true only if the whole window was searched.
+  async function searchWindow(start0, end) {
+    let start = start0;
     while (start < end) {
+      if (!live()) return false;
       let page;
-      try { page = await get({ startLedger: start, endLedger: end, filters, limit: 200 }); } catch { break outer; } // before retention
-      if (!page) break outer;
+      try { page = await get({ startLedger: start, endLedger: end, filters, limit: 200 }); } catch { return false; } // before retention
+      if (!page) return false;
       for (const ev of page.events) {
         const [, , spender] = ev.topic.map((t) => scValToNative(t));
         seen.set(`${ev.contractId}|${spender}`, { token: String(ev.contractId), spender });
       }
       const c = cursorLedger(page.cursor);
-      if (!c || c >= end - 1 || Date.now() >= deadline) { if (c && c < end - 1) break outer; break; }
+      if (!c || c >= end - 1) return true;
       start = c + 1;
     }
-    fromLedger = windowStart;
+    return true;
+  }
+  // Newest first. Windows run `concurrency` at a time (bounded: the public RPC sheds load); coverage is the
+  // CONTIGUOUS run of completed windows from the latest ledger back, so a gap never counts as searched.
+  const windows = [];
+  for (let end = latest + 1; end > latest - lookbackLedgers; end -= WINDOW) windows.push([Math.max(end - WINDOW, latest - lookbackLedgers), end]);
+  let fromLedger = latest + 1;
+  for (let i = 0; i < windows.length && live(); i += concurrency) {
+    const batch = windows.slice(i, i + concurrency);
+    const done = await Promise.all(batch.map(([st, en]) => searchWindow(st, en)));
+    const k = done.indexOf(false);
+    for (let j = 0; j < (k < 0 ? batch.length : k); j++) fromLedger = batch[j][0];
+    if (k >= 0) break;
   }
   const toLedger = latest;
-  if (fromLedger > latest) return { assessed: 'none', reason: 'RPC event history was unavailable; no approval was checked.', tokens, active: [] };
-  const active = [];
-  for (const { token, spender } of seen.values()) {
-    const amount = BigInt(await client.view(token, 'allowance', [addr(account), addr(spender)]));
-    if (amount > 0n) active.push({ token, spender, amount: amount.toString() });
-  }
+  if (fromLedger > latest) return { assessed: 'none', reason: signal?.aborted ? 'cancelled' : 'RPC event history was unavailable; no approval was checked.', tokens, active: [] };
+  const amounts = await Promise.all([...seen.values()].map(async ({ token, spender }) => ({ token, spender, amount: BigInt(await client.view(token, 'allowance', [addr(account), addr(spender)])) })));
+  const active = amounts.filter((x) => x.amount > 0n).map((x) => ({ ...x, amount: x.amount.toString() }));
   return { assessed: 'partial', fromLedger, toLedger, tokens, active, spendersSeen: seen.size,
     reason: `only approve events from ledger ${fromLedger} to ${toLedger} (about ${Math.round((toLedger - fromLedger) / 17280 * 10) / 10} days; RPC event retention is about 7 days) on token(s) ${tokens.join(', ')} were searched; older approvals or other tokens may still exist.` };
 }
@@ -166,41 +180,62 @@ export function revokeApprovalStep({ account, token, spender, hybridRuleId, ledg
  * Reads every authorization rule of a smart account, gathers trust evidence and scans it. Never throws for
  * unsupported accounts; returns { supported: false, reason } instead.
  * compatibility: 'tested' (known OZ 0.8.0 Wasm) | 'interface-match' (answers the OZ interface, untested) | 'unknown' (code unreadable)
- * opts.onProgress(message): loading-state callback. opts.token: also read the balance; opts.approvals: true (default, 20 s budget) | false | { timeBudgetMs, lookbackLedgers }; opts.maxDailyLimitUsd.
+ * Modes:
+ *   mode 'quick' (= approvals: false): code identity, rules, policy configuration. External approvals are NOT
+ *     searched: scan.approvals.coverage is 'none' and the overall status is at best 'partial'.
+ *   mode 'deep' (default; approvals: true | { timeBudgetMs, lookbackLedgers }): also searches recent approve events.
+ * opts.onQuick(result): called with the quick result before the approval search starts (incremental display).
+ * opts.signal: AbortSignal; opts.onProgress(message); opts.token: also read the balance; opts.maxDailyLimitUsd.
  */
-export async function inspectAccount(client, account, { token, approvals = true, maxDailyLimitUsd, onProgress = () => {} } = {}) {
+export async function inspectAccount(client, account, { token, mode, approvals = mode !== 'quick', maxDailyLimitUsd, onProgress = () => {}, onQuick, signal } = {}) {
   if (/^G[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Classic Stellar account (G…): cannot run contract policies. A wallet would first need to move funds to a smart account (C…).' };
   if (!/^C[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Not a Stellar contract address.' };
+  const v = (c, fn, args) => client.view(c, fn, args, undefined, { signal });
   let count;
-  try { count = Number(await client.view(account, 'get_context_rules_count')); }
-  catch { return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
+  try { count = Number(await v(account, 'get_context_rules_count')); }
+  catch (e) { if (signal?.aborted) throw e; return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
   onProgress(`reading ${count} authorization rule(s)…`);
+  // Rules: read ids in parallel batches (bounded by the client); ids are not reused, so gaps are skipped.
   const rules = [];
   let mismatch = false;
-  for (let id = 0, miss = 0; rules.length < count && miss < 32 && id < 512; id++) {
-    try { const r = await client.view(account, 'get_context_rule', [u32(id)]); if (r.id !== id) mismatch = true; rules.push(r); miss = 0; } catch { miss++; }
+  const B = 8;
+  const accountHash = wasmHash(client, account); // independent: start now
+  for (let id = 0, miss = 0; rules.length < count && miss < 32 && id < 512; id += B) {
+    const got = await Promise.all(Array.from({ length: B }, (_, k) => v(account, 'get_context_rule', [u32(id + k)]).catch((e) => { if (signal?.aborted) throw e; return null; })));
+    got.forEach((r, k) => { if (r) { if (r.id !== id + k) mismatch = true; rules.push(r); miss = 0; } else miss++; });
   }
-  const countAfter = Number(await client.view(account, 'get_context_rules_count').catch(() => -1));
-  const { sequence, closeTime } = await client.server.getLatestLedger();
-  onProgress('checking account, verifier and policy code (Wasm hashes)…');
-  const h = await wasmHash(client, account);
-  const compatibility = TESTED_ACCOUNT_WASM[h] ? 'tested' : h ? 'interface-match' : 'unknown';
+  rules.splice(count); // a rule added during the read is caught by the count re-read below
+  onProgress('checking account, verifier and policy code (Wasm hashes) and policy configuration…');
   const used = [...new Set(rules.flatMap(ruleContracts))].filter((c) => KNOWN_WASM[c]);
-  const contracts = Object.fromEntries(await Promise.all(used.map(async (c) => [c, await wasmHash(client, c)])));
-  const policyConfigs = {};
-  if (rules.some((x) => x.policies.some(isAllowancePolicy))) onProgress('validating allowance policy configuration and oracle price…');
-  for (const r of rules.filter((x) => x.policies.some(isAllowancePolicy)))
-    policyConfigs[r.id] = await validatePolicyRule(client, account, r, { maxDailyLimitUsd, now: Number(closeTime) || undefined });
+  const policyRules = rules.filter((x) => x.policies.some(isAllowancePolicy));
+  const [countAfter, { sequence, closeTime }, h, hashes, configs, balance] = await Promise.all([
+    v(account, 'get_context_rules_count').then(Number).catch(() => -1),
+    client.server.getLatestLedger(),
+    accountHash,
+    Promise.all(used.map(async (c) => [c, await wasmHash(client, c)])),
+    Promise.all(policyRules.map(async (r) => [r.id, await validatePolicyRule(client, account, r, { maxDailyLimitUsd })])),
+    token ? v(token, 'balance', [addr(account)]).then(BigInt) : undefined,
+  ]);
+  const compatibility = TESTED_ACCOUNT_WASM[h] ? 'tested' : h ? 'interface-match' : 'unknown';
+  const contracts = Object.fromEntries(hashes), policyConfigs = Object.fromEntries(configs);
+  // price ages relative to the ledger close time
+  for (const c of Object.values(policyConfigs)) if (c.price && closeTime) c.price.ageSeconds = Number(closeTime) - c.price.timestamp;
   const tokens = [...new Set([token, ...rules.filter((r) => r.context_type[0] === 'CallContract' && r.context_type[1] !== account).map((r) => r.context_type[1])].filter(Boolean))];
-  if (approvals && tokens.length) onProgress('searching recent token approvals (RPC history, may take ~15 s)…');
-  const ap = approvals && tokens.length ? await discoverApprovals(client, account, tokens, { timeBudgetMs: 20_000, ...(typeof approvals === 'object' ? approvals : {}) }).catch((e) => ({ assessed: 'none', reason: `approval discovery failed: ${e.message}`, tokens, active: [] })) : undefined;
-  const trust = { accountWasm: compatibility === 'tested' ? 'tested' : compatibility === 'unknown' ? 'unknown' : 'untested',
-    consistent: !mismatch && countAfter === count, contracts, policyConfigs, approvals: ap };
-  const scan = scanAccount(rules, count, sequence, account, trust);
-  const out = { account, supported: true, compatibility, wasmHash: h, ledger: sequence, count, rules, trust, scan,
-    fingerprint: configFingerprint(rules, count), passkeyAloneCan: passkeyAloneCan(scan, account), approvals: ap };
-  if (token) out.balance = BigInt(await client.view(token, 'balance', [addr(account)]));
-  return out;
+  const build = (ap, scanMode) => {
+    const trust = { accountWasm: compatibility === 'tested' ? 'tested' : compatibility === 'unknown' ? 'unknown' : 'untested',
+      consistent: !mismatch && countAfter === count, contracts, policyConfigs, approvals: ap };
+    const scan = scanAccount(rules, count, sequence, account, trust);
+    return { account, supported: true, mode: scanMode, compatibility, wasmHash: h, ledger: sequence, count, rules, trust, scan,
+      fingerprint: configFingerprint(rules, count), passkeyAloneCan: passkeyAloneCan(scan, account), approvals: ap, balance };
+  };
+  const quick = build(undefined, 'quick');
+  if (!approvals || !tokens.length) return quick;
+  onQuick?.(quick);
+  onProgress('searching recent token approvals (RPC event history)…');
+  const ap = await discoverApprovals(client, account, tokens, { timeBudgetMs: 20_000, signal, ...(typeof approvals === 'object' ? approvals : {}) })
+    .catch((e) => ({ assessed: 'none', reason: `approval discovery failed: ${e.message}`, tokens, active: [] }));
+  if (signal?.aborted) throw new Error('aborted');
+  return build(ap, 'deep');
 }
 
 // ------------------------------------------------------------------ policy

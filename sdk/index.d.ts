@@ -50,23 +50,25 @@ export interface Prepared { tx: Transaction; signedAuth: xdr.SorobanAuthorizatio
 export interface Submitted { hash: string; result?: xdr.ScVal; envelopeBytes: number; feeChargedStroops: number; ledger?: number }
 export interface Client {
   server: rpc.Server; passphrase: string;
-  view(contractId: string, fn: string, args?: xdr.ScVal[], source?: string): Promise<any>;
+  view(contractId: string, fn: string, args?: xdr.ScVal[], source?: string, o?: { signal?: AbortSignal }): Promise<any>;
   sendOp(feePayer: Keypair, op: xdr.Operation): Promise<Submitted>;
   submit(tx: Transaction, feePayer: Keypair): Promise<Submitted>;
   /** Hybrid authorization preparation: signs and re-simulates; nothing is submitted. Throws TxError('simulation'). */
   prepareAccountCall(o: AccountCall): Promise<Prepared>;
   invokeAsAccount(o: AccountCall): Promise<Submitted & { minResourceFee: number; cpuInsns: number }>;
 }
-export function createClient(o?: { rpcUrl?: string; passphrase?: string; readSource?: string; authValidityLedgers?: number }): Client;
+export function createClient(o?: { rpcUrl?: string; passphrase?: string; readSource?: string; authValidityLedgers?: number; maxConcurrentReads?: number }): Client;
 
 // ------------------------------------------------------------------ scanner
 export type RuleLevel = 'protected' | 'capped' | 'unprotected' | 'review' | 'inactive';
 export interface ContextRule { id: number; name: string; context_type: [string, string?]; signers: any[]; policies: string[]; valid_until: number | null }
 export interface PolicyCheck {
-  ok: boolean; problems: string[]; notes: string[];
-  config?: { oracle: string; token: string; asset: [string, string]; tokenDecimals: number; maxPriceAge: number };
-  price?: { usd: number; timestamp: number; ageSeconds: number };
+  ok: boolean; version?: 1 | 2; policy?: string; problems: string[]; notes: string[];
+  config?: { oracle: string; token: string; asset: [string, string]; tokenDecimals: number; maxPriceAge: number; priceBandUsd?: [number, number] };
+  price?: { usd: number; timestamp: number; ageSeconds: number; inBand?: boolean };
   budget?: { dailyLimitUsd: number; spentUsd: number; rules: number };
+  /** v2 only: this token's unit budget, in whole tokens */
+  units?: { symbol?: string; limit: number; spent: number; rules: number };
 }
 export interface Approval { token: string; spender: string; amount: string }
 export interface ApprovalScan { assessed: 'none' | 'partial' | 'complete'; reason: string; tokens: string[]; active: Approval[]; fromLedger?: number; toLedger?: number; spendersSeen?: number }
@@ -76,11 +78,20 @@ export interface Trust {
   contracts: Record<string, string | null>; policyConfigs: Record<number, PolicyCheck>; approvals?: ApprovalScan;
 }
 /** issues: why the account is not "protected". caveats: limits that hold even when it is. */
-export interface Scan { status: 'protected' | 'review' | 'unprotected'; results: { rule: ContextRule; level: RuleLevel; reason: string }[]; issues: string[]; caveats: string[] }
+/**
+ * authorization: the account's own rules. approvals: external SEP-41 allowances (searched separately).
+ * status (overall): 'protected' only when the rules are protected AND approval coverage is complete with none active;
+ * protected rules with partial or no approval coverage are 'partial'.
+ */
+export interface Scan { status: 'protected' | 'partial' | 'review' | 'unprotected'; authorization: 'protected' | 'review' | 'unprotected';
+  approvals: { coverage: 'none' | 'partial' | 'complete'; active: Approval[]; detail: string }; results: { rule: ContextRule; level: RuleLevel; reason: string }[]; issues: string[]; caveats: string[] }
 export interface PasskeyAloneCan { smallPayment: boolean; largePayment: boolean; adminChange: boolean; upgradeCode: boolean }
 export const PQ_VERIFIERS: Record<string, string>;
 export const CLASSICAL_VERIFIERS: Record<string, string>;
 export const USD_POLICY: string;
+export const DUAL_LIMIT_POLICY: string;
+export const ALLOWANCE_POLICIES: Record<string, 1 | 2>;
+export function isAllowancePolicy(address: string): boolean;
 /** Reviewed Wasm hash per trusted contract address. */
 export const KNOWN_WASM: Record<string, string>;
 export function isAdminScope(rule: ContextRule, account: string): boolean;
@@ -91,28 +102,35 @@ export function passkeyAloneCan(scan: Scan, account: string): PasskeyAloneCan;
 
 // ------------------------------------------------------------------ account
 export const TESTED_ACCOUNT_WASM: Record<string, string>;
-export const TESTNET_CONTRACTS: { mldsaVerifier: string; webauthnVerifier: string; usdTierPolicy: string; reflector: string; xlm: string };
+export const TESTNET_CONTRACTS: { mldsaVerifier: string; webauthnVerifier: string; usdTierPolicy: string; reflector: string; xlm: string; dualLimitPolicy: string; usdc: string };
 export const KNOWN_ORACLES: Record<string, string>;
-export const SUPPORTED_ASSETS: Record<string, { symbol: string; asset: [string, string]; decimals: number; note: string }>;
+export const SUPPORTED_ASSETS: Record<string, { symbol: string; asset: [string, string]; decimals: number; policyVersions: (1 | 2)[]; experimental?: boolean; issuer?: string; note: string }>;
 export const RECOMMENDED_MAX_PRICE_AGE: number;
 export type Inspection =
   | { account: string; supported: false; compatibility: 'unsupported'; reason: string }
-  | { account: string; supported: true; compatibility: 'tested' | 'interface-match' | 'unknown'; wasmHash: string | null; ledger: number; count: number;
+  | { account: string; supported: true; mode: 'quick' | 'deep'; compatibility: 'tested' | 'interface-match' | 'unknown'; wasmHash: string | null; ledger: number; count: number;
       rules: ContextRule[]; trust: Trust; scan: Scan; fingerprint: string; passkeyAloneCan: PasskeyAloneCan; approvals?: ApprovalScan; balance?: bigint };
 export function wasmHash(client: Client, contractId: string): Promise<string | null>;
 export function configFingerprint(rules: ContextRule[], count: number): string;
-export function inspectAccount(client: Client, account: string, o?: { token?: string; approvals?: boolean | { timeBudgetMs?: number; lookbackLedgers?: number }; maxDailyLimitUsd?: number; onProgress?: (message: string) => void }): Promise<Inspection>;
+/** mode 'quick': rules, code identity, policy configuration (approvals NOT searched). mode 'deep' (default): also recent approve events. */
+export function inspectAccount(client: Client, account: string, o?: { token?: string; mode?: 'quick' | 'deep'; approvals?: boolean | { timeBudgetMs?: number; lookbackLedgers?: number; concurrency?: number };
+  maxDailyLimitUsd?: number; onProgress?: (message: string) => void; onQuick?: (quick: Inspection) => void; signal?: AbortSignal }): Promise<Inspection>;
 export function validatePolicyRule(client: Client, account: string, rule: ContextRule, o?: { maxDailyLimitUsd?: number; now?: number }): Promise<PolicyCheck>;
 /** Best effort: RPC event history only (about 7 days), so `assessed` is never 'complete'. */
-export function discoverApprovals(client: Client, account: string, tokens: string[], o?: { lookbackLedgers?: number; timeBudgetMs?: number }): Promise<ApprovalScan>;
+export function discoverApprovals(client: Client, account: string, tokens: string[], o?: { lookbackLedgers?: number; timeBudgetMs?: number; concurrency?: number; signal?: AbortSignal }): Promise<ApprovalScan>;
 export function usdPolicyParams(o: { oracle: string; token: string; asset?: string | { stellar: string }; tokenDecimals?: number; dailyLimitUsd: number; maxPriceAge?: number }): xdr.ScVal;
-export const POLICY_VERSIONS: Record<1 | 2, { name: string; address: string | null; wasm?: string; limits: string[] }>;
-export const V2_ASSETS: Record<'XLM' | 'USDC', { token: string; issuer?: string; asset: [string, string]; decimals: number; band: [number, number] }>;
+export const POLICY_VERSIONS: Record<1 | 2, { name: string; address: string; wasm?: string; limits: string[] }>;
+export const V2_ASSETS: Record<'XLM' | 'USDC', { token: string; issuer?: string; asset: [string, string]; decimals: number; band: [number, number]; experimental?: boolean }>;
 /** Dual-limit (v2) policy params; exact decimal conversion. */
 export function dualLimitParams(o: { oracle: string; token: string; asset: string | [string, string]; tokenDecimals?: number; dailyLimitUsd: number | string; dailyLimitUnits: number | string; priceBandUsd: [number | string, number | string]; maxPriceAge?: number }): xdr.ScVal;
 export function allowanceRuleArgs(o: { token: string; everydaySigner: Signer; policy: string; params: xdr.ScVal; name?: string }): xdr.ScVal[];
-export function getAllowance(client: Client, policy: string, account: string): Promise<{ limitUsd: number; spentUsd: number; remainingUsd: number; spends: { timestamp: number; usd: number }[] }>;
-export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string }
+/** Works with v1 and v2 policies. */
+export function getAllowance(client: Client, policy: string, account: string): Promise<{ version: 1 | 2; limitUsd: number; spentUsd: number; remainingUsd: number; rules: number; spends: { timestamp: number; usd: number }[] }>;
+/** v2 only: the per-token unit budget. */
+export function getUnitAllowance(client: Client, policy: string, account: string, token: string, decimals?: number): Promise<{ limit: number; spent: number; remaining: number; rules: number; spends: { timestamp: number; units: number }[] }>;
+/** Replaces an allowance rule (e.g. v1) by one under `toPolicy` (e.g. v2): removes the old rule FIRST, then adds the new one. */
+export function planPolicyMigration(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; toPolicy: string; params: xdr.ScVal }): UpgradeStep[];
+export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke' | 'migrate-remove' | 'migrate-add'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string | null }
 export interface TestEvidence { account: string; ruleId: number; signerKeys: string[]; hash: string; ledger?: number }
 export function testEvidence(o: { account: string; ruleId: number; signers: Signer[]; hash: string; ledger?: number }): TestEvidence;
 /** Next steps (add → test → protect → tighten) derived from chain state. Throws for configurations needing manual review. */
