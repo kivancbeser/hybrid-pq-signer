@@ -404,6 +404,9 @@ export function planPolicyMigration(inspection, { passkey, mldsa, token, toPolic
   if (!hybrid) throw new Error('no durable passkey + ML-DSA admin rule found');
   const old = active.filter((r) => r.policies.some(isAllowancePolicy) && r.policies.every((p) => p !== toPolicy) && r.context_type[1] === token);
   if (!old.length) throw new Error('no allowance rule to migrate for this token');
+  // An allowance rule under another policy for ANOTHER token would stay, leaving v1 and v2 side by side (limits add up).
+  const stray = active.filter((r) => r.policies.some((p) => isAllowancePolicy(p) && p !== toPolicy) && r.context_type[1] !== token);
+  if (stray.length) throw new Error(`manual review needed: rule(s) ${stray.map((r) => r.id).join(', ')} use another allowance policy for other tokens; migrate them too (one token at a time leaves the policies mixed)`);
   const basedOn = inspection.fingerprint;
   return [
     ...old.map((r) => ({ step: 'migrate-remove', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn, args: [u32(r.id)],

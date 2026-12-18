@@ -77,4 +77,11 @@ t('migration v1 -> v2: remove the old rule FIRST, then add', () => {
 });
 t('migration refused on a non-upgraded account', () =>
   assert.throws(() => planPolicyMigration(insp([rule(0, [passkey]), everyday(2)]), { passkey, mldsa, token: XLM, toPolicy: DUAL_LIMIT_POLICY, params: {} }), /not upgraded|no durable/));
+t('migration refused while a v1 rule for ANOTHER token would remain (policies stay mixed)', () =>
+  assert.throws(() => planPolicyMigration(insp([rule(1, [passkey, mldsa]), everyday(2), rule(3, [passkey], [USD_POLICY], ['CallContract', USDC])]),
+    { passkey, mldsa, token: XLM, toPolicy: DUAL_LIMIT_POLICY, params: {} }), /other tokens/));
+t('an unknown copy of the policy (other address, same code) is not trusted as an allowance -> review', () => {
+  const i = insp([rule(1, [passkey, mldsa]), rule(2, [passkey], ['CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'], ['CallContract', XLM])]);
+  assert.equal(i.scan.authorization, 'review');
+});
 console.log(`\n${n} planner tests passed`);

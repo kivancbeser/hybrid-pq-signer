@@ -24,6 +24,15 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     }
   }
 
+  // Simulation is read-only, so repeating it is safe. RPC overload can come back as a simulation "error"
+  // (e.g. "preflight queue full; retry later"), not only as a thrown error: retry both. Contract rejections are
+  // returned as they are.
+  const simulate = (tx) => retry(async () => {
+    const r = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(r) && TRANSIENT.test(r.error) && !/HostError|Error\(/.test(r.error)) throw new Error(r.error);
+    return r;
+  });
+
   // Read-only simulations never submit, so the source's sequence number does not matter: load it once.
   const sources = new Map();
   // Bounded concurrency for read-only calls: public RPCs shed load when bursts are too large.
@@ -39,7 +48,7 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     const tx = builder(source, acct.sequenceNumber(), '100').addOperation(Operation.invokeContractFunction({ contract: contractId, function: fn, args })).setTimeout(60).build();
     await slot();
     let sim;
-    try { if (signal?.aborted) throw new Error('aborted'); sim = await retry(() => server.simulateTransaction(tx)); } finally { release(); }
+    try { if (signal?.aborted) throw new Error('aborted'); sim = await simulate(tx); } finally { release(); }
     if (rpc.Api.isSimulationError(sim)) throw new TxError(sim.error, contractErrors(sim.events));
     return scValToNative(sim.result.retval);
   }
@@ -61,9 +70,9 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
 
   /** A transaction from the fee payer with no smart-account authorization (deploys, funding). */
   async function sendOp(feePayer, op) {
-    const acct = await server.getAccount(feePayer.publicKey());
+    const acct = await retry(() => server.getAccount(feePayer.publicKey()));
     const tx = builder(feePayer.publicKey(), acct.sequenceNumber()).addOperation(op).setTimeout(120).build();
-    const sim = await server.simulateTransaction(tx);
+    const sim = await simulate(tx);
     if (rpc.Api.isSimulationError(sim)) throw new TxError(sim.error, contractErrors(sim.events));
     return submit(rpc.assembleTransaction(tx, sim).build(), feePayer);
   }
@@ -76,10 +85,10 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
    * @returns {Promise<{tx, signedAuth, unsignedEnvelopeBytes, minResourceFee, cpuInsns}>}
    */
   async function prepareAccountCall({ feePayer, account, contractId, fn, args, signers, ruleIds, onStep = () => {} }) {
-    const acct = await server.getAccount(feePayer.publicKey());
+    const acct = await retry(() => server.getAccount(feePayer.publicKey()));
     const seq = acct.sequenceNumber();
     const build = (op) => builder(feePayer.publicKey(), seq).addOperation(op).setTimeout(120).build();
-    const sim = await server.simulateTransaction(build(Operation.invokeContractFunction({ contract: contractId, function: fn, args })));
+    const sim = await simulate(build(Operation.invokeContractFunction({ contract: contractId, function: fn, args })));
     if (rpc.Api.isSimulationError(sim)) throw new TxError(sim.error, contractErrors(sim.events));
     const { sequence } = await server.getLatestLedger();
     const exp = sequence + authValidityLedgers;
@@ -102,7 +111,7 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     }
     onStep('simulating with signatures…');
     const tx = build(Operation.invokeContractFunction({ contract: contractId, function: fn, args, auth }));
-    const sim2 = await server.simulateTransaction(tx);
+    const sim2 = await simulate(tx);
     if (rpc.Api.isSimulationError(sim2)) throw new TxError(sim2.error, contractErrors(sim2.events));
     const assembled = rpc.assembleTransaction(tx, sim2).build();
     return { tx: assembled, signedAuth: auth, unsignedEnvelopeBytes: assembled.toEnvelope().toXDR().length,

@@ -120,7 +120,7 @@ check('B: the failed concurrent transaction consumed no allowance (units spent =
 // unsupported token / unpriced asset
 // Needs a real USDC balance: without one the token contract fails (#10/#13) BEFORE authorization, which proves nothing.
 if (await fundUsdc(B.account, 1)) await B.pay('B: the XLM allowance rule cannot move USDC with the passkey alone (rule scope)', xlm(0.5), rB, { token: C.usdc, expect: '#3002' });
-else report.steps.push({ label: 'B: XLM rule cannot move USDC — DEFERRED: no testnet USDC available (fund the holder from the Circle faucet)', pass: true, deferred: true });
+else report.steps.push({ label: 'B: XLM rule cannot move USDC — DEFERRED: no testnet USDC available (fund the holder from the Circle faucet)', pass: null, deferred: true });
 await setPrice('NOPE', null);
 await run('B: installing a rule for an asset the oracle does not price is refused', () => B.as({ contractId: B.account, fn: 'add_context_rule', signers: [B.passkey, B.mldsa], ruleIds: [1],
   args: allowanceRuleArgs({ token: C.xlm, everydaySigner: B.passkey, policy: V2, params: dualLimitParams({ oracle: TORACLE, token: C.xlm, asset: 'NOPE', dailyLimitUsd: 100, dailyLimitUnits: 5, priceBandUsd: [0.01, 10] }) }) }), '#5107');
@@ -144,7 +144,7 @@ check('C: scanner flags mixed v1 + v2 allowance rules (authorization review)', i
 const mig = planPolicyMigration(iC, { passkey: C1.passkey, mldsa: C1.mldsa, token: C.xlm, toPolicy: V2, params: pB });
 check('C: migration plan removes old allowance rules first', mig[0].step === 'migrate-remove', mig.map((s) => `${s.step}${s.args?.[0]?.switch?.().name === 'scvU32' ? ` ${s.args[0].u32()}` : ''}`).join(', '));
 
-const failed = report.steps.filter((x) => !x.pass).length;
-console.log(`\n${report.steps.length - failed}/${report.steps.length} as expected`);
+const failed = report.steps.filter((x) => x.pass === false).length, deferred = report.steps.filter((x) => x.deferred).length;
+console.log(`\n${report.steps.length - failed - deferred}/${report.steps.length} as expected · ${deferred} deferred · ${failed} failed`);
 if (process.env.REPORT) writeFileSync(process.env.REPORT, JSON.stringify(report, null, 2) + '\n');
 process.exit(failed ? 1 : 0);

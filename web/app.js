@@ -328,7 +328,7 @@ function policyHtml(id, c) {
   const v = c.version ? `v${c.version}` : '';
   const sym = SYM[c.config?.token] ?? (c.config ? short(c.config.token) : '');
   const parts = [c.ok ? '<span class="pill good">configuration valid</span>' : `<span class="pill bad">invalid</span> ${esc(c.problems.join('; '))}`];
-  if (c.budget) parts.push(`shared USD limit ${c.budget.dailyLimitUsd} / 24 h · <b>${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left</b>${c.budget.rules > 1 ? ` (shared by ${c.budget.rules} rules)` : ''}`);
+  if (c.budget) parts.push(`${c.version === 2 ? 'shared ' : ''}USD limit ${c.budget.dailyLimitUsd} / 24 h · <b>${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left</b>${c.budget.rules > 1 ? ` (shared by ${c.budget.rules} rules)` : ''}`);
   if (c.units) parts.push(`${esc(sym)} cap ${c.units.limit} / 24 h · <b>${(c.units.limit - c.units.spent).toLocaleString()} ${esc(sym)} left</b>`);
   if (c.price) {
     const fresh = c.price.ageSeconds <= c.config.maxPriceAge;
@@ -363,7 +363,7 @@ function scanHtml(i) {
   const prev = tokens.length ? `<form class="inline preview" data-preview><label>Authorization preview<input type="number" min="0" step="any" value="5" name="amt" aria-label="amount"></label><select name="tok" aria-label="token">${tokens.map((t) => `<option value="${t}">${SYM[t]}</option>`).join('')}</select><button class="secondary sm" type="submit">Check</button><span class="pv fine"></span></form>` : '';
   const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${x.id} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${x.valid_until}</span>` : ''}</h3>
     <ul><li>Signers: ${x.signers.map((g) => g[0] === 'External' ? name(g[1]) : `account ${short(g[1])} (delegated)`).map(esc).join(' + ') || 'none'}</li><li>Policies: ${x.policies.map((p) => esc(name(p))).join(', ') || 'none'}</li></ul>
-    <div class="verdict ${LEVEL[level][0]}">${esc(reason)}</div></div>`).join('');
+    <div class="verdict ${LEVEL[level][0]}">${esc(reason).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(name(x)))}</div></div>`).join('');
   const c = COMPAT[i.compatibility];
   const a = AUTH[scan.authorization];
   return `<div class="verdict ${head[0]}"><b>${head[1]}.</b> ${head[2]}<br><span class="fine">${i.mode === 'quick' ? 'Quick scan' : 'Deep scan'} · ${scan.results.length} of ${i.count} rule(s) read · ${i.balanceXlm.toLocaleString()} XLM · <a href="${explC(i.account)}" target="_blank" rel="noopener">explorer ↗</a></span></div>

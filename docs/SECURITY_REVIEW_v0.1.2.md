@@ -23,6 +23,9 @@ Status values:
 | F7 | `tested` was a free boolean, not bound to an account, rule or key | **Confirmed** (code) | `testEvidence` bound to account + hybrid rule id + both signer keys; `verifyTestEvidence` checks the chain |
 | F8 | Nothing re-inspected the account right before Tighten | Hardened | Every step carries the configuration fingerprint; `assertPlanCurrent` refuses if the rules changed |
 | F9 | Tighten could be offered when the remaining rules would not be safe | Hardened | Tighten is planned only if the rules left after removal scan as safe and keep a durable ML-DSA admin rule |
+| F10 | (v0.2.0) `protected` was shown while approvals were only partly searched, or not at all | **Confirmed** (code) | `scan.authorization` and `scan.approvals` reported separately; overall `protected` needs complete coverage, else `partial` |
+| F11 | (v0.2.0) v1 and v2 allowance rules on one account keep separate budgets, so the classical signer's limits add up; the planner allowed it, and `planPolicyMigration` could leave a v1 rule for another token | **Confirmed on testnet** | Planner refuses mixing, migration removes old rules first and refuses partial migrations, scanner reports `review`. **Not enforced on-chain** (see below) |
+| F12 | (v0.2.0, test quality) two testnet checks passed for the wrong reason: a token balance error (#10) instead of an authorization or limit refusal | **Confirmed** | Checks now require the specific code (#5114, #3002); the USDC scope check is recorded as deferred until real USDC exists |
 
 ## F1: token approvals (SEP-41 allowances)
 
@@ -118,15 +121,35 @@ Regression tests: `scripts/test-planner.mjs`, 21 tests (new), covering:
 - an expiring hybrid rule;
 - resume after interruption.
 
+## F11: mixed allowance policies — what is enforced where
+
+| Layer | Protection | Enforced by |
+|---|---|---|
+| One policy contract, several rules (v1 or v2) | One USD budget per account; v2 adds one unit budget per token; every rule must repeat the same limits (#5104) | **on-chain** (policy contract) |
+| Creating any rule after the upgrade | Needs the hybrid admin rule: passkey **and** ML-DSA. A stolen passkey cannot create a second allowance | **on-chain** (OZ account + ML-DSA verifier) |
+| v1 + v2 (or another deployment of the same code) on one account | Not prevented: the two contracts do not know each other. On testnet (account C, EVIDENCE §7) the passkey alone spent ≈0.8 USD through each 1 USD policy, ≈1.6 USD in total | **nothing on-chain** |
+| Planner (`planUpgrade`, `planPolicyMigration`) | Refuses to add a second allowance policy; migration removes old rules first and refuses to leave one for another token | SDK (off-chain) |
+| Scanner | Reports `review` with "limits add up"; an unknown policy address (e.g. a copy of v2) is `review` | SDK and web app (off-chain) |
+
+So the spending limits cannot be multiplied **silently or by a passkey thief**: only the owner, signing with
+ML-DSA, can create the mix, and every scan reports it. But a wallet that signs a raw `add_context_rule`
+without this SDK can still create it, and nothing on-chain stops the classical signer from using both
+budgets. A policy cannot check the account's other rules during `install` or `enforce`, because that would mean
+calling back into the account that is calling it (Soroban does not allow contract re-entry; inferred from the
+platform rules, not tested here). A real on-chain guard would have to live in the account contract, or in one
+policy contract that owns all allowance budgets (planned direction for v0.3.0).
+
 ## Validation (2026-12-18)
 
 | Check | Result |
 |---|---|
 | `cargo test --locked`: ml-dsa-verifier / usd-tier-policy / dual-limit-policy | 6 / 18 / 24 pass |
-| `node scripts/test-scanner.mjs` / `test-planner.mjs` | 35 / 21 pass |
+| `node scripts/test-scanner.mjs` / `test-planner.mjs` / `test-discovery.mjs` | 37 / 29 / 6 pass (after v0.2.0 changes) |
 | SDK typecheck | 0 errors in this package |
 | `sdk/examples/scan-upgrade-protect.mjs` (testnet; re-plans each step, verifies evidence on-chain) | 16/16 |
-| `sdk/test/approvals-testnet.mjs` (testnet) | 12/12 |
+| `sdk/test/approvals-testnet.mjs` (testnet) | 13/13 (adds: revoke through the allowance rule refused, #5105) |
+| `sdk/test/stages-testnet.mjs` (testnet; F7, F8) | 12/12 |
+| `sdk/test/v2-testnet.mjs` account C (testnet; F11) | limits add up on-chain; planner refuses; scanner `review` |
 | Web app, local build, full flow with Chrome's virtual authenticator (software, not a device): create → add → test → protect → tighten → use → 3 guided payments | 24/24 steps; account `CAJYJEAQ…P6KBV` scans `protected`, one 0.60 USD passkey-only spend recorded |
 | Web app, local build: scan of the account above | `protected`; policy configuration valid; oracle price 0.1164 USD, 125 s old; approvals: none active (partial check) |
 

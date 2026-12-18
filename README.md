@@ -106,7 +106,7 @@ Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EV
 | Config change between upgrade stages, test-evidence misuse | 12/12 · [docs/stages-testnet-2026-12-18.json](docs/stages-testnet-2026-12-18.json) |
 | Interop: hybrid rule using **Manatee's deployed ML-DSA verifier**, full upgrade, scan protected | [docs/interop-manatee-testnet-2026-12-18.json](docs/interop-manatee-testnet-2026-12-18.json) |
 | Dual-limit policy v2 unit tests | 24/24 `cargo test` |
-| Scanner / planner / approval-discovery unit tests | 37 / 27 / 6 · `node scripts/test-*.mjs` |
+| Scanner / planner / approval-discovery unit tests | 37 / 29 / 6 · `node scripts/test-*.mjs` |
 | SDK type declarations (`index.d.ts`) + TypeScript consumer example | `npm run typecheck` (TypeScript 5.9.3) · `npm run consumer` |
 
 Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 kB**; passkey + ML-DSA payment **5.6 kB / 0.0022 XLM**. The first payment under the policy costs more (~0.22 XLM), most likely because it creates the account's spending-history entry (storage rent).

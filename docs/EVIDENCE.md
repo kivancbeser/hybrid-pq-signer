@@ -245,7 +245,7 @@ Reflector during the run: XLM 0.1153 USD, USDC 0.99972 USD. USDC holder `GBZNNFC
 ## 6. Local tests
 
 - `cargo test` in `contracts/ml-dsa-verifier` (6), `contracts/usd-tier-policy` (18) and `contracts/dual-limit-policy` (24)
-- `node scripts/test-planner.mjs` (27), `node scripts/test-discovery.mjs` (6, fake RPC: contiguous approval coverage, retries, cancellation)
+- `node scripts/test-planner.mjs` (29), `node scripts/test-discovery.mjs` (6, fake RPC: contiguous approval coverage, retries, cancellation)
 - `node scripts/test-scanner.mjs` (37 scanner cases, including trust evidence and the authorization/approvals split; wrong upgrade order, add-test-tighten midway, leftover and self-scoped admin rules, threshold and other unknown policies, unknown verifiers, delegated signers, unreadable and expiring rules)
 - `cd sdk && npm run typecheck`: `index.d.ts` and a TypeScript consumer compile with TypeScript 5.9.3 (`npm run consumer` runs it read-only against testnet)
 - Policy unit tests cover allowance boundaries (exactly at the limit passes, one stroop more fails), rounding up, overflow, rolling-window expiry, splitting, missing/zero/negative/future/stale prices, non-transfer calls and the history cap.
