@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+  <!-- Same policy as the vercel.json header, for hosts that cannot send headers (GitHub Pages). frame-ancestors is ignored in a meta tag. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gjHP0ckueC0r+HrSkbsouTQw6fuiarkiKvrI++ouaBs='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hybrid PQ Signer — Upgrade security. Keep your account.</title>
 <meta name="description" content="Adaptive post-quantum security infrastructure for Stellar smart accounts. Scan, upgrade in place, protect high-value transactions. Testnet beta, unaudited.">
@@ -84,29 +86,38 @@
 
     <article class="card" id="card-policy">
       <header><h2>Security policy</h2><span class="pill" id="pol-state">inactive</span></header>
-      <div class="meter" id="meter" role="progressbar" aria-label="Passkey-only allowance used (rolling 24 h)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
+      <div class="seg" role="radiogroup" aria-label="Policy version">
+        <label><input type="radio" name="pv" value="2" checked><span><b>v2 · Dual limit</b><small>shared USD + per-token caps</small></span></label>
+        <label><input type="radio" name="pv" value="1"><span><b>v1 · USD only</b><small>legacy, still supported</small></span></label>
+      </div>
+      <div class="sub">Shared USD allowance <small id="pol-ver" class="fine"></small></div>
+      <div class="meter" id="meter" role="progressbar" aria-label="Passkey-only USD allowance used (rolling 24 h)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
       <div class="kpis">
         <div><span>Used (24h)</span><b id="pol-used">—</b></div>
         <div><span>Remaining</span><b id="pol-left">—</b></div>
         <div><span>Allowance</span><b id="pol-limit">—</b></div>
       </div>
+      <div id="tok-limits" class="toklimits" aria-label="Per-token limits"></div>
+      <div id="oracle-health" class="oracle" aria-label="Oracle health"></div>
       <p class="fine" id="pol-window">The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours after it was made, so there is no midnight reset.</p>
-      <div class="rules">
+      <div class="rules" id="pol-rules">
         <div><span class="tag pq">Rule <i id="hybrid-rule-id">0</i> · Default</span> Passkey <b>+</b> ML-DSA · anything, incl. admin &amp; upgrades</div>
-        <div><span class="tag pk">Rule <i id="rule-id">–</i> · XLM transfers</span> Passkey only · while within the USD allowance</div>
       </div>
-      <form id="form-limit" class="inline">
-        <label>Allowance (USD / 24h)<input id="limit" type="number" value="2" min="0.1" step="0.1" inputmode="decimal"></label>
+      <form id="form-limit" class="limits">
+        <label>Shared USD / 24h<input id="limit" type="number" value="2" min="0.1" step="0.1" inputmode="decimal"></label>
+        <label class="v2only">XLM cap / 24h<input id="cap-xlm" type="number" value="10" min="0.1" step="0.1" inputmode="decimal"></label>
+        <label class="v2only chk"><span><input type="checkbox" id="en-usdc" aria-label="Enable USDC (experimental)"> USDC cap / 24h <span class="pill warn" title="USDC transfers not yet verified on testnet">exp.</span></span><input id="cap-usdc" type="number" value="1" min="0.1" step="0.1" inputmode="decimal" disabled></label>
         <button id="btn-limit" class="secondary" type="submit" disabled>Enable · hybrid sign</button>
       </form>
-      <p class="fine">Policy changes are admin actions: they always need passkey + ML-DSA. Changing the allowance replaces the rule (2 transactions) and starts a new spending history.</p>
+      <div id="mig" class="mig" hidden></div>
+      <p class="fine">Policy changes are admin actions: they always need passkey + ML-DSA. A policy forgets its spending history when its last rule is removed, so <b>changing limits or migrating v1 → v2 is only offered once the 24-hour window is empty</b> (checked by this app and the SDK, not by the chain). Existing accounts are never migrated automatically.</p>
     </article>
 
     <article class="card span2" id="card-pay">
-      <header><h2>Send payment</h2><span class="pill">XLM · testnet</span></header>
-      <form id="form-pay" class="pay" onsubmit="return false">
+      <header><h2>Send payment</h2><span class="pill">testnet</span></header>
+      <form id="form-pay" class="pay">
         <label>Recipient<input id="to" placeholder="G… or C… (default: demo fee payer)" autocomplete="off" spellcheck="false"></label>
-        <label>Amount (XLM)<input id="amount" type="number" value="5" min="0.0000001" step="any" inputmode="decimal"></label>
+        <label>Amount<span class="amt"><input id="amount" type="number" value="5" min="0.0000001" step="any" inputmode="decimal"><select id="asset" aria-label="Asset"><option value="XLM">XLM</option><option value="USDC">USDC · experimental</option></select></span></label>
       </form>
       <div class="preview" id="preview">
         <div class="pv-head"><span>Security preview</span><b id="pv-usd">—</b></div>
@@ -163,7 +174,7 @@
         <li data-k="create"><span class="st">Existing wallet: create a passkey-only account and pay 20 XLM with the passkey alone <small>1 Touch ID</small></span><button class="secondary" data-legacy="create">Create</button></li>
         <li data-k="add"><span class="st"><b>Add</b> a hybrid admin rule (passkey + ML-DSA). Nothing is removed yet <small>1 Touch ID · authorized by the existing passkey</small></span><button class="secondary" data-legacy="add">Add</button></li>
         <li data-k="test"><span class="st"><b>Test</b> the ML-DSA key: a corrupted signature must fail, the real one moves 1 stroop <small>2 Touch ID</small></span><button class="secondary" data-legacy="test">Test</button></li>
-        <li data-k="protect"><span class="st"><b>Protect</b>: add the passkey-only USD allowance rule <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="protect">Protect</button></li>
+        <li data-k="protect"><span class="st"><b>Protect</b>: add the passkey-only allowance rule — <select id="legacy-pv" aria-label="Policy version for the upgrade"><option value="2">v2 dual limit (2 USD shared · 10 XLM cap)</option><option value="1">v1 USD only (2 USD)</option></select> <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="protect">Protect</button></li>
         <li data-k="tighten"><span class="st"><b>Tighten</b>: remove the old passkey-only admin rule, only after the test passed <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="tighten">Tighten</button></li>
         <li data-k="use"><span class="st">Use the upgraded account on the Dashboard and in the Guided demo</span><button class="secondary" data-legacy="use">Switch</button></li>
       </ol>
@@ -235,6 +246,22 @@ signAuthEntry(entry, {
   ruleIds: [hybrid ? 0 : rule],
   signers: hybrid ? [passkey, mldsa] : [passkey] });</code></pre>
       <p class="fine">Reference client: <code>scripts/lib/hybrid.mjs</code> and <code>web/lib.js</code> (auth digest, AuthPayload, WebAuthn data, invocation check before signing).</p>
+    </article>
+    <article class="card span2">
+      <h2>3 · Dual limit (v2), limit changes and migration</h2>
+<pre><code>import { inspectAccount, planAllowanceChange, planPolicyMigration, assertPlanCurrent, dualLimitParams, V2_ASSETS, POLICY_VERSIONS } from 'hybrid-pq-signer-sdk';
+const v2 = POLICY_VERSIONS[2].address, xlm = V2_ASSETS.XLM;
+const params = dualLimitParams({ oracle: REFLECTOR, token: xlm.token, asset: 'XLM', dailyLimitUsd: '2', dailyLimitUnits: '10', priceBandUsd: xlm.band });
+for (;;) {                                                   // install or change limits, one step at a time
+  const acct = await inspectAccount(client, account, { mode: 'quick' });
+  const [step] = planAllowanceChange(acct, { passkey, mldsa, policy: v2, dailyLimitUsd: 2, tokens: [{ token: xlm.token, dailyLimitUnits: 10, params }] });
+  if (!step) break;
+  await assertPlanCurrent(client, account, step);           // also re-checks the budget-reset guard
+  await client.invokeAsAccount({ feePayer, account, ...step, signers: [passkey, mldsa] });
+}
+// v1 -&gt; v2: user-initiated only. Throws err.code === 'BUDGET_RESET' (err.retryAfter) while the v1 window holds spends.
+planPolicyMigration(acct, { passkey, mldsa, token: xlm.token, toPolicy: v2, params, resume: true });</code></pre>
+      <p class="fine"><b>On-chain</b> (policy contract): shared USD budget, per-token unit cap, price band and freshness, refused attempts consume nothing, different limits under one policy refused (#5104), every rule change needs passkey + ML-DSA. <b>Off-chain only</b> (SDK, scanner, this app): refusing a second allowance policy (v1 + v2 limits would add up), the budget-reset guard for limit changes and migration, the authorization preview.</p>
     </article>
     <article class="card span2">
       <h2>Testnet contracts</h2>

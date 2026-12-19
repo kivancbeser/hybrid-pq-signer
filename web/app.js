@@ -1,5 +1,5 @@
 import { createPasskey, passkeySigner, mldsaSigner, signerScVal, struct, sendOp, invokeAsAccount, view, hex, unhex, NET, TxError, server } from './lib.js';
-import { createClient, inspectAccount, planUpgrade, usdPolicyParams, corruptSigner, testEvidence, verifyTestEvidence, assertPlanCurrent, revokeApprovalStep } from '../sdk/src/index.js';
+import { createClient, inspectAccount, planUpgrade, usdPolicyParams, dualLimitParams, planAllowanceChange, planPolicyMigration, budgetResetRisks, V2_ASSETS, corruptSigner, testEvidence, verifyTestEvidence, assertPlanCurrent, revokeApprovalStep, authorizationProfile } from '../sdk/src/index.js';
 
 const S = window.StellarSdk;
 const { xdr, Address, Keypair, Operation, nativeToScVal } = S;
@@ -19,7 +19,9 @@ const C = {
 const CONTRACT_ROWS = [
   ['ML-DSA verifier (Manatee source, unchanged)', C.mldsaVerifier, 'contract'],
   ['WebAuthn verifier (OpenZeppelin)', C.p256Verifier, 'contract'],
-  ['USD tier policy', C.policy, 'contract'],
+  ['Dual-limit policy v2 (shared USD + per-token caps)', C.dualLimitPolicy, 'contract'],
+  ['USD tier policy v1', C.policy, 'contract'],
+  ['USDC (Circle testnet SAC · experimental)', C.usdc, 'contract'],
   ['Reflector oracle (CEX/DEX, USD)', C.reflector, 'contract'],
   ['XLM (Stellar Asset Contract)', C.xlm, 'contract'],
   ['Smart account Wasm (OZ multisig example v0.8.0)', C.accountWasm, null],
@@ -34,13 +36,21 @@ const ERR = {
   5107: 'Reflector returned no price.',
   5109: 'The Reflector price is too old.',
   5110: 'This payment would exceed the passkey-only USD allowance for the rolling 24 hours. It needs passkey + ML-DSA.',
+  5104: 'All rules under one policy must use the same limits.',
+  5114: 'This payment would exceed the token\'s own 24-hour cap (dual-limit v2). It needs passkey + ML-DSA.',
+  5115: 'The oracle price is outside the policy\'s sanity band: passkey-only payments are refused.',
+  10: 'Insufficient token balance.',
 };
-const expl = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
-const explC = (c) => `https://stellar.expert/explorer/testnet/contract/${c}`;
+const TOK = { XLM: C.xlm, USDC: C.usdc };
+const SYMOF = { [C.xlm]: 'XLM', [C.usdc]: 'USDC' };
+const POLICY_OF = { 1: C.policy, 2: C.dualLimitPolicy };
+// Explorer links only for well-formed ids (hash: 64 hex; contract/account: strkey); anything else links nowhere.
+const expl = (h) => /^[0-9a-f]{64}$/i.test(String(h)) ? `https://stellar.expert/explorer/testnet/tx/${h}` : '#';
+const explC = (c) => /^[CG][A-Z2-7]{55}$/.test(String(c)) ? `https://stellar.expert/explorer/testnet/contract/${c}` : '#';
 
 // ------------------------------------------------------------------ state (testnet demo, this browser only)
 const st = JSON.parse(localStorage.getItem('pq-demo-v2') ?? '{}');
-const live = { price: null, priceTs: null, budget: null, balance: null };
+const live = { price: null, priceTs: null, budget: null, balance: null, usdc: null, insp: null };
 const save = () => localStorage.setItem('pq-demo-v2', JSON.stringify(st));
 const feePayer = () => Keypair.fromSecret(st.feePayerSecret);
 // Read-only simulations only need an existing account as source: before setup, use the project's public testnet deployer.
@@ -52,6 +62,17 @@ const ready = () => !!(st.account && st.ruleId);
 // ------------------------------------------------------------------ ui helpers
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SHARED_ORIGIN = /\.github\.io$/i.test(location.hostname);
+if (SHARED_ORIGIN) document.addEventListener('DOMContentLoaded', () => { const b = document.querySelector('.banner'); if (b) b.textContent += ' · Fallback host (shared github.io origin): scan works; new keys are only created on the primary app'; });
+// CSP (no inline styles): elements rendered with data-w get their width set through the CSSOM.
+if (!window.__pqWidthObserver) {
+  const applyW = (root) => { if (root?.querySelectorAll) for (const e of [root, ...root.querySelectorAll('[data-w]')]) if (e.dataset?.w != null) e.style.width = `${Math.max(0, Math.min(100, Number(e.dataset.w) || 0))}%`; };
+  window.__pqWidthObserver = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) applyW(n); });
+  window.__pqWidthObserver.observe(document.documentElement, { childList: true, subtree: true });
+  applyW(document.body);
+}
+// The pay form never submits (was an inline onsubmit handler, removed for CSP).
+document.getElementById('form-pay')?.addEventListener('submit', (e) => e.preventDefault());
 const usd = (n) => n == null ? '—' : `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-6)}`;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
@@ -62,15 +83,17 @@ function log(kind, html) {
   li.innerHTML = `<time>${new Date().toLocaleTimeString([], { hour12: false })}</time><span>${html}</span>`;
   ol.prepend(li);
 }
-const txLink = (h) => `<a href="${expl(h)}" target="_blank" rel="noopener">${h.slice(0, 12)}… ↗</a>`;
+const txLink = (h) => `<a href="${expl(h)}" target="_blank" rel="noopener">${esc(String(h).slice(0, 12))}… ↗</a>`;
 /** Measured on the submitted transaction: signed envelope size and the fee actually charged. */
+// Stored measurement HTML is re-checked against the exact shape meas() produces before it is rendered (review B2-M1).
+const MEAS_RE = /^ · <span class="meas">\d+\.\d kB · fee \d+\.\d{4} XLM<\/span>$/;
 const meas = (r) => r?.envelopeBytes ? ` · <span class="meas">${(r.envelopeBytes / 1024).toFixed(1)} kB · fee ${(r.feeChargedStroops / 1e7).toFixed(4)} XLM</span>` : '';
 
 /** Turns any failure into {kind, title, detail} for display. */
 function describe(e) {
   if (e?.name === 'NotAllowedError') return { kind: 'err', title: 'Passkey prompt cancelled or timed out', detail: 'Nothing was signed or sent.' };
   if (e instanceof TxError) {
-    const codes = e.codes.filter((c) => c >= 3000);
+    const codes = e.codes.filter((c) => c >= 3000 || c === 10);
     const why = codes.map((c) => `#${c} — ${ERR[c] ?? 'contract error'}`).join(' ') || esc(e.message.slice(0, 200));
     if (e.stage === 'simulation') return { kind: 'rej', title: 'Rejected by the contracts in simulation — not submitted, no fee', detail: why, codes };
     return { kind: 'err', title: 'Submitted transaction failed', detail: `${why}${e.hash ? ' · ' + txLink(e.hash) : ''}`, codes };
@@ -89,13 +112,28 @@ async function refresh() {
   try {
     const p = await view(reader(), C.reflector, 'lastprice', [xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol('XLM')])]);
     live.price = Number(p.price) / 1e14; live.priceTs = Number(p.timestamp);
-    if (st.account) live.balance = Number(await view(reader(), C.xlm, 'balance', [new Address(st.account).toScVal()])) / XLM;
-    if (ready()) {
-      const b = await view(reader(), C.policy, 'get_budget', [new Address(st.account).toScVal()]);
-      live.budget = { limit: Number(b.daily_limit_usd) / 1e7, spent: Number(b.spent_usd) / 1e7, history: b.history.map((h) => ({ ts: Number(h.timestamp), usd: Number(h.usd) / 1e7 })) };
+    if (st.account) {
+      const acct = new Address(st.account).toScVal();
+      const [x, u, i] = await Promise.all([view(reader(), C.xlm, 'balance', [acct]), view(reader(), C.usdc, 'balance', [acct]).catch(() => 0n),
+        inspectAccount(sdk(), st.account, { token: C.xlm, approvals: false })]);
+      live.balance = Number(x) / XLM; live.usdc = Number(u) / 1e7;
+      applyInspection(i);
     }
   } catch (e) { console.warn('refresh', e); }
   render();
+}
+
+/** Derives the dashboard's policy state from the chain (the inspection), never from local storage alone. */
+function applyInspection(i) {
+  if (!i?.supported) return;
+  live.insp = i;
+  const allowance = i.scan.results.filter((r) => r.level !== 'inactive' && r.rule.context_type[0] === 'CallContract' && r.rule.policies.some((p) => p === C.policy || p === C.dualLimitPolicy));
+  const rules = {}; let version = null;
+  for (const { rule } of allowance) { rules[rule.context_type[1]] = rule.id; version = rule.policies.includes(C.dualLimitPolicy) ? (version === 1 ? 'mixed' : 2) : (version === 2 ? 'mixed' : 1); }
+  const hy = i.rules.find((r) => r.context_type[0] === 'Default' && r.signers.length === 2 && !r.policies.length && r.valid_until == null);
+  st.rules = rules; st.ruleId = rules[C.xlm] ?? null; st.policyVersion = version; if (hy) st.hybridRuleId = hy.id; save();
+  const cx = st.ruleId != null ? i.trust.policyConfigs[st.ruleId] : null;
+  live.budget = cx?.budget ? { limit: cx.budget.dailyLimitUsd, spent: cx.budget.spentUsd, clearsAt: cx.budget.clearsAt } : null;
 }
 
 // ------------------------------------------------------------------ render
@@ -116,50 +154,119 @@ function render() {
   $('sig-pq-t').textContent = st.mldsaSeed ? `post-quantum · key hash ${hex(pq().keyData).slice(0, 8)}… · demo: browser storage` : 'post-quantum · not created';
 
   const b = live.budget;
-  $('pol-state').textContent = ready() ? 'active' : has ? 'not enabled' : 'inactive';
-  $('pol-state').className = `pill ${ready() ? 'on' : has ? 'warn' : ''}`;
-  $('rule-id').textContent = st.ruleId ?? '–'; $('hybrid-rule-id').textContent = hybridRule();
+  const ver = st.policyVersion;
+  $('pol-state').textContent = ver === 'mixed' ? 'v1 + v2 mixed · review' : ready() ? `v${ver} active` : has ? 'not enabled' : 'inactive';
+  $('pol-state').className = `pill ${ver === 'mixed' ? 'warn' : ready() ? 'on' : has ? 'warn' : ''}`;
+  $('hybrid-rule-id').textContent = hybridRule();
+  renderPolicyDetails();
   $('pol-used').textContent = b ? usd(b.spent) : '—';
   $('pol-left').textContent = b ? usd(Math.max(0, b.limit - b.spent)) : '—';
   $('pol-limit').textContent = b ? usd(b.limit) : '—';
   const pct = b ? Math.min(100, (b.spent / b.limit) * 100) : 0;
   $('meter-fill').style.width = `${pct}%`; $('meter').setAttribute('aria-valuenow', String(Math.round(pct))); $('meter-fill').classList.toggle('hi', pct > 80);
-  if (b?.history.length) {
-    const next = new Date((Math.min(...b.history.map((h) => h.ts)) + 86400) * 1000);
-    $('pol-window').innerHTML = `The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours. The oldest one in the window frees up at <b>${next.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</b>.`;
-  }
-  $('btn-limit').disabled = !has;
-  $('btn-limit').textContent = ready() ? 'Change · hybrid sign' : 'Enable · hybrid sign';
-  if (b && document.activeElement !== $('limit')) $('limit').value = b.limit;
+  if (b?.clearsAt) $('pol-window').innerHTML = `The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours. Every current spend has left the window at <b>${fmtT(b.clearsAt)}</b>.`;
+  syncPolicyForm();
 
   renderPreview();
   renderScenarios();
 }
 
+const fmtT = (t) => new Date(t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const selVersion = () => Number(document.querySelector('input[name=pv]:checked')?.value ?? 2);
+const cfgOf = (token) => st.rules?.[token] != null ? live.insp?.trust.policyConfigs[st.rules[token]] : null;
+
+function renderPolicyDetails() {
+  const ver = st.policyVersion, sel = selVersion();
+  $('card-policy').classList.toggle('v1', sel === 1);
+  $('pol-ver').textContent = ver ? `· policy v${ver === 'mixed' ? '1 + v2 (limits add up)' : ver}${ver === 2 ? ' · shared by every token' : ''}` : '';
+  // per-token caps
+  const rows = [C.xlm, C.usdc].map((t) => {
+    const c = cfgOf(t), sym = SYMOF[t];
+    if (!c) return `<div class="tl"><span>${sym}${t === C.usdc ? ' <span class="pill warn">exp.</span>' : ''}</span><span class="fine">${st.rules?.[t] == null ? 'no passkey-only rule: every payment needs ML-DSA' : 'reading…'}</span><b></b></div>`;
+    if (!c.units) return `<div class="tl"><span>${sym}</span><span class="fine">v1: no token cap, USD allowance only</span><b></b></div>`;
+    const pct = Math.min(100, (c.units.spent / c.units.limit) * 100);
+    return `<div class="tl"><span>${sym} cap${t === C.usdc ? ' <span class="pill warn">exp.</span>' : ''}</span><div class="meter" role="progressbar" aria-label="${sym} cap used" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><div class="${pct > 80 ? 'hi' : ''}" data-w="${pct}"></div></div><b>${(c.units.limit - c.units.spent).toLocaleString()} / ${c.units.limit} ${sym} left</b></div>`;
+  }).join('');
+  $('tok-limits').innerHTML = st.account ? rows : '';
+  // oracle health, from the policy's own configuration (age limit, band) when installed
+  const oh = [C.xlm, C.usdc].map((t) => {
+    const c = cfgOf(t), sym = SYMOF[t];
+    if (!c?.price) return t === C.xlm && live.price ? `<span class="o">XLM ${live.price.toFixed(4)} USD · Reflector · ${Math.max(0, Math.round(Date.now() / 1000 - live.priceTs))} s old</span>` : '';
+    const fresh = c.price.ageSeconds <= c.config.maxPriceAge, band = c.config.priceBandUsd;
+    return `<span class="o">${sym} ${c.price.usd.toFixed(4)} USD · <span class="pill ${fresh ? 'on' : 'bad'}">${c.price.ageSeconds} s old · max ${c.config.maxPriceAge} s</span>${band ? ` · band ${band.join('–')} <span class="pill ${c.price.inBand ? 'on' : 'bad'}">${c.price.inBand ? 'in band' : 'OUT: refused'}</span>` : ''}</span>`;
+  }).join('');
+  $('oracle-health').innerHTML = oh;
+  // rules
+  const ruleRows = Object.entries(st.rules ?? {}).map(([t, id]) => `<div><span class="tag pk">Rule <i>${esc(id)}</i> · ${SYMOF[t] ?? esc(short(t))} transfers</span> Passkey only · ${cfgOf(t)?.units ? 'within the shared USD allowance <b>and</b> the token cap' : 'within the USD allowance'}</div>`).join('');
+  $('pol-rules').innerHTML = `<div><span class="tag pq">Rule <i id="hybrid-rule-id">${esc(hybridRule())}</i> · Default</span> Passkey <b>+</b> ML-DSA · anything, incl. admin &amp; upgrades</div>${ruleRows}`;
+  // action button + migration / limit-change status
+  const has = !!st.account;
+  $('btn-limit').disabled = !has || ver === 'mixed';
+  $('btn-limit').textContent = !ready() ? `Enable v${sel} · hybrid sign` : ver === 1 && sel === 2 ? 'Migrate to v2 · hybrid sign' : ver === 2 && sel === 1 ? 'v1 not offered for v2 accounts' : 'Change limits · hybrid sign';
+  if (ver === 2 && sel === 1) $('btn-limit').disabled = true;
+  const mig = $('mig'); mig.hidden = !ready() || !live.insp;
+  if (!mig.hidden) {
+    const ids = Object.values(st.rules ?? {});
+    const risks = budgetResetRisks(live.insp, ids);
+    const when = Math.max(0, ...risks.map((r) => r.clearsAt ?? 0));
+    const action = ver === 1 ? 'Migration to v2' : 'Changing limits';
+    mig.className = `mig ${risks.length ? 'warn' : 'ok'}`;
+    mig.innerHTML = ver === 'mixed' ? '<b>v1 and v2 rules are both active:</b> their limits add up. Remove the v1 rule (Scan &amp; upgrade shows it).'
+      : risks.length ? `<b>${action}: waiting.</b> The current policy holds spends from the last 24 h; replacing its rules would erase that history and grant a fresh full allowance. Available after <b>${when ? fmtT(when) : 'the budget can be read'}</b>.`
+      : `<b>${action}: available.</b> No spends in the last 24 h, so nothing is reset.${ver === 1 ? ' v1 keeps working until you choose to migrate; nothing is migrated automatically.' : ''}`;
+  }
+  $('cap-usdc').disabled = !$('en-usdc').checked;
+}
+
+/** Shows the account's ON-CHAIN limits in the form (until the user edits it). */
+let formEdited = false;
+function syncPolicyForm() {
+  if (formEdited || !live.insp || !st.policyVersion || st.policyVersion === 'mixed') return;
+  const cx = cfgOf(C.xlm), cu = cfgOf(C.usdc);
+  if (live.budget) $('limit').value = live.budget.limit;
+  if (cx?.units) $('cap-xlm').value = cx.units.limit;
+  $('en-usdc').checked = !!cu; if (cu?.units) $('cap-usdc').value = cu.units.limit;
+  const r = document.querySelector(`input[name=pv][value="${st.policyVersion}"]`); if (r && !r.dataset.touched) r.checked = true;
+  $('cap-usdc').disabled = !$('en-usdc').checked;
+}
+
 function quote() {
-  const amt = Number($('amount').value);
-  if (!(amt > 0) || !live.price) return null;
-  const val = amt * live.price;
+  const amt = Number($('amount').value), sym = $('asset').value, token = TOK[sym];
+  const c = cfgOf(token), px = c?.price?.usd ?? (sym === 'XLM' ? live.price : null);
+  if (!(amt > 0) || !px) return null;
+  const val = amt * px;
   const left = live.budget ? Math.max(0, live.budget.limit - live.budget.spent) : null;
-  return { amt, val, left, hybrid: left == null || val > left };
+  const unitsLeft = c?.units ? c.units.limit - c.units.spent : Infinity;
+  const stale = c?.price && (c.price.ageSeconds > c.config.maxPriceAge || c.price.inBand === false);
+  const capped = amt > unitsLeft;
+  return { amt, sym, token, val, left, unitsLeft, capped, stale, rule: st.rules?.[token], hybrid: st.rules?.[token] == null || left == null || val > left || capped || !!stale };
 }
 
 function renderPreview() {
   const q = quote();
-  $('pv-usd').textContent = q ? `${q.amt} XLM ≈ ${usd(q.val)}` : '—';
-  const enabled = ready() && !!q;
+  $('pv-usd').textContent = q ? `${q.amt} ${q.sym} ≈ ${usd(q.val)}` : '—';
+  const noUsdc = $('asset').value === 'USDC' && !(live.usdc > 0);
+  const enabled = ready() && !!q && !noUsdc;
   $('btn-send').disabled = !enabled; $('btn-force-pk').disabled = !enabled;
   if (!ready()) { $('pv-body').textContent = st.account ? 'Enable the security policy to see how this payment would be authorized.' : 'Create an account and enable the policy to see how this payment would be authorized.'; return; }
+  if (noUsdc) { $('pv-body').innerHTML = '<span class="mode hy">USDC · experimental</span><br>This account holds no testnet USDC. USDC transfers have not been verified on testnet yet.'; return; }
   if (!q) { $('pv-body').textContent = 'Enter an amount.'; return; }
+  const why = q.rule == null ? `there is no passkey-only rule for ${q.sym}`
+    : q.stale ? 'the oracle price is stale or outside the policy band (the policy fails closed)'
+    : q.capped ? `${q.amt} ${q.sym} is more than the ${q.unitsLeft.toLocaleString()} ${q.sym} left under the token's own cap`
+    : `${usd(q.val)} is more than the ${usd(q.left)} left in the shared USD allowance`;
   $('pv-body').innerHTML = q.hybrid
-    ? `<span class="mode hy">⬢ Passkey + ML-DSA required</span><br>${usd(q.val)} is more than the ${usd(q.left)} left in the passkey-only allowance, so this payment uses <b>rule ${hybridRule()}</b> (passkey + ML-DSA): Touch ID, then the ML-DSA-44 key signs the same authorization.`
-    : `<span class="mode pk">● Passkey only</span><br>${usd(q.val)} fits in the ${usd(q.left)} left of the allowance, so <b>rule ${st.ruleId}</b> applies: one Touch ID. The policy re-prices it on-chain with Reflector and records it for 24 hours.`;
+    ? `<span class="mode hy">⬢ Passkey + ML-DSA required</span><br>${why}, so this payment uses <b>rule ${esc(hybridRule())}</b> (passkey + ML-DSA): Touch ID, then the ML-DSA-44 key signs the same authorization.`
+    : `<span class="mode pk">● Passkey only</span><br>${usd(q.val)} fits in the ${usd(q.left)} shared USD allowance${Number.isFinite(q.unitsLeft) ? ` and the ${q.unitsLeft.toLocaleString()} ${q.sym} cap` : ''}, so <b>rule ${esc(q.rule)}</b> applies: one Touch ID. The policy re-prices it on-chain with Reflector and records it for 24 hours. Not post-quantum protected.`;
   $('btn-send').textContent = q.hybrid ? 'Authorize with passkey + ML-DSA' : 'Authorize with passkey';
 }
 
 // ------------------------------------------------------------------ actions
 async function setup() {
   if (!window.PublicKeyCredential) throw new Error('This browser does not support passkeys (WebAuthn).');
+  // Shared origin (review B-F5): every github.io project page of the same owner shares this origin's storage and
+  // passkey RP ID. No NEW keys are created there; an account already created there keeps working (nothing is deleted).
+  if (SHARED_ORIGIN && !st.account) throw new Error('New demo keys are not created on the shared github.io origin. Use the primary app at https://hybrid-pq-signer.vercel.app/ (existing accounts here keep working).');
   if (!st.feePayerSecret) {
     const kp = Keypair.random();
     log('', 'Funding a throwaway testnet fee payer with Friendbot…');
@@ -189,43 +296,69 @@ async function setup() {
   await refresh();
 }
 
-const ruleArgs = (limitUnits) => [
-  xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('CallContract'), new Address(C.xlm).toScVal()]),
-  xdr.ScVal.scvString('everyday'), xdr.ScVal.scvVoid(), xdr.ScVal.scvVec([signerScVal(passkey())]),
-  xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: new Address(C.policy).toScVal(), val: struct({
-    asset: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol('XLM')]),
-    daily_limit_usd: nativeToScVal(limitUnits, { type: 'i128' }), max_price_age: nativeToScVal(900, { type: 'u64' }),
-    oracle: new Address(C.reflector).toScVal(), token: new Address(C.xlm).toScVal(), token_decimals: xdr.ScVal.scvU32(7),
-  }) })]),
-];
 const asAccount = (o) => invokeAsAccount({ feePayer: feePayer(), account: st.account, onStep: (s) => log('', s), ...o });
 
-async function setLimit() {
-  const v = Number($('limit').value);
-  if (!(v > 0)) throw new Error('Enter a positive USD allowance.');
-  if (st.ruleId) {
-    log('', `Admin change: removing rule ${st.ruleId} — Touch ID, then ML-DSA.`);
-    const r = await asAccount({ contractId: st.account, fn: 'remove_context_rule', args: [xdr.ScVal.scvU32(st.ruleId)], signers: [passkey(), pq()], ruleIds: [hybridRule()] });
-    log('ok', `Rule ${st.ruleId} removed with passkey + ML-DSA · ${txLink(r.hash)}`);
-    st.ruleId = null; live.budget = null; save();
+/** Target limits from the form, as SDK params. v2: shared USD + per-token caps; v1: USD only, XLM only. */
+/** Conservative default passkey-only allowance for the testnet demo (USD per rolling 24 h); changing it is an explicit user action. */
+const DEFAULT_LIMIT_USD = 2;
+function targetPolicy(version) {
+  const usdLimit = Number($('limit').value);
+  if (!(usdLimit > 0)) throw new Error('Enter a positive USD allowance.');
+  if (usdLimit > DEFAULT_LIMIT_USD && !confirm(`Set the passkey-only allowance to ${usdLimit} USD per 24 h? The demo default is ${DEFAULT_LIMIT_USD} USD. Within this amount a stolen passkey alone can spend every 24 hours, without ML-DSA.`)) throw new Error('Allowance change cancelled.');
+  if (version === 1) return { policy: C.policy, dailyLimitUsd: usdLimit, tokens: [{ token: C.xlm, params: usdPolicyParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', dailyLimitUsd: usdLimit }) }] };
+  const t = [['XLM', Number($('cap-xlm').value)]];
+  if ($('en-usdc').checked) t.push(['USDC', Number($('cap-usdc').value)]);
+  return { policy: C.dualLimitPolicy, dailyLimitUsd: usdLimit, tokens: t.map(([sym, cap]) => {
+    if (!(cap > 0)) throw new Error(`Enter a positive ${sym} cap.`);
+    const a = V2_ASSETS[sym];
+    return { token: a.token, dailyLimitUnits: cap, params: dualLimitParams({ oracle: C.reflector, token: a.token, asset: sym, dailyLimitUsd: String(usdLimit), dailyLimitUnits: String(cap), priceBandUsd: a.band }) };
+  }) };
+}
+const inspectNow = async () => { const i = await inspectAccount(sdk(), st.account, { token: C.xlm, approvals: false }); applyInspection(i); return i; };
+
+/** Enable, change limits, or migrate v1 -> v2 (only on the user's click). Every step is planned from the chain,
+ *  re-checked right before signing (rules unchanged, budget-reset guard), and needs passkey + ML-DSA. */
+async function applyPolicy() {
+  const sel = selVersion();
+  let i = await inspectNow();
+  if (st.policyVersion === 2 && sel === 1) throw new Error('Moving a v2 account back to v1 is not offered.');
+  const target = targetPolicy(sel);
+  const migrate = st.policyVersion === 1 && sel === 2;
+  if (migrate && !confirm('Migrate this account from policy v1 to v2?\n\n1. The v1 allowance rule is removed first (passkey alone can then move nothing).\n2. The v2 rule is added with the limits shown.\n\nEach step needs Touch ID + ML-DSA. The v1 spending history is not carried over, so this is only allowed while the v1 window is empty.')) return;
+  for (let n = 0; n < 8; n++) {
+    let step;
+    const xlmOnV2 = i.rules.some((r) => r.policies.includes(C.dualLimitPolicy) && r.context_type[1] === C.xlm);
+    if (migrate && !xlmOnV2) {
+      // resume: after the v1 removal landed, the add re-reads v1's spend events (no reset through a late spend).
+      [step] = planPolicyMigration(i, { passkey: passkey(), mldsa: pq(), token: C.xlm, toPolicy: C.dualLimitPolicy, params: target.tokens[0].params, resume: true, fromPolicy: C.policy });
+    } else {
+      [step] = planAllowanceChange(i, { passkey: passkey(), mldsa: pq(), ...target });
+    }
+    if (!step) break;
+    await assertPlanCurrent(sdk(), st.account, step, { token: C.xlm });
+    log('', `${step.note} — confirm with Touch ID; the ML-DSA key then signs.`);
+    const r = await asAccount({ contractId: step.contractId, fn: step.fn, args: step.args, signers: [passkey(), pq()], ruleIds: step.ruleIds });
+    log('ok', `${step.step}: done with passkey + ML-DSA · ${txLink(r.hash)}${meas(r)}`);
+    i = await inspectNow();
   }
-  log('', 'Admin change: adding the passkey-only rule with the USD policy — Touch ID, then ML-DSA.');
-  const r = await asAccount({ contractId: st.account, fn: 'add_context_rule', args: ruleArgs(BigInt(Math.round(v * 1e7))), signers: [passkey(), pq()], ruleIds: [hybridRule()] });
-  st.ruleId = Number(S.scValToNative(r.result).id); save();
-  log('ok', `Policy active: up to ${usd(v)} per rolling 24h with the passkey alone (rule ${st.ruleId}) · ${txLink(r.hash)}`);
+  const sym = target.tokens.map((t) => `${SYMOF[t.token]}${t.dailyLimitUnits ? ` cap ${t.dailyLimitUnits}` : ''}`).join(', ');
+  formEdited = false;
+  log('ok', `Policy v${sel} active: ${usd(target.dailyLimitUsd)} shared per rolling 24 h with the passkey alone${sel === 2 ? ` · ${sym}` : ''}.`);
   await refresh();
 }
 
 /** Sends `amountXlm`; returns {ok, hash} or {ok:false, ...describe()} without throwing. */
-async function pay(amountXlm, hybrid, to) {
+async function pay(amountXlm, hybrid, to, sym = 'XLM') {
+  const token = TOK[sym];
   const dest = (to || $('to').value.trim() || feePayer().publicKey());
   try { new Address(dest); } catch { return { ok: false, kind: 'err', title: 'Invalid recipient', detail: 'Use a G… or C… address.' }; }
   const mode = hybrid ? 'passkey + ML-DSA' : 'passkey only';
-  log('', `Paying ${amountXlm} XLM with ${mode} — confirm with Touch ID${hybrid ? '; the ML-DSA key then signs' : ''}.`);
+  log('', `Paying ${amountXlm} ${sym} with ${mode} — confirm with Touch ID${hybrid ? '; the ML-DSA key then signs' : ''}.`);
   try {
-    const r = await asAccount({ contractId: C.xlm, fn: 'transfer', signers: hybrid ? [passkey(), pq()] : [passkey()], ruleIds: [hybrid ? hybridRule() : st.ruleId],
+    const rule = hybrid ? hybridRule() : (st.rules?.[token] ?? st.ruleId);
+    const r = await asAccount({ contractId: token, fn: 'transfer', signers: hybrid ? [passkey(), pq()] : [passkey()], ruleIds: [rule],
       args: [new Address(st.account).toScVal(), new Address(dest).toScVal(), nativeToScVal(BigInt(Math.round(amountXlm * XLM)), { type: 'i128' })] });
-    log('ok', `Sent ${amountXlm} XLM with ${mode} · ${txLink(r.hash)}${meas(r)}`);
+    log('ok', `Sent ${amountXlm} ${sym} with ${mode} · ${txLink(r.hash)}${meas(r)}`);
     return { ok: true, hash: r.hash, r };
   } catch (e) {
     const d = describe(e); log(d.kind, `${d.title}: ${d.detail}`);
@@ -237,29 +370,33 @@ async function sendFromForm(forcePasskey) {
   const q = quote(); if (!q) return;
   const hybrid = forcePasskey ? false : q.hybrid;
   showStatus('', 'Waiting for authorization…', hybrid ? 'Confirm with Touch ID. The ML-DSA key signs right after.' : 'Confirm with Touch ID.');
-  const r = await pay(q.amt, hybrid);
-  if (r.ok) showStatus('ok', `Submitted and confirmed with ${hybrid ? 'passkey + ML-DSA' : 'the passkey alone'}`, `${q.amt} XLM ≈ ${usd(q.val)} · ${txLink(r.hash)}${meas(r.r)}`);
+  const r = await pay(q.amt, hybrid, undefined, q.sym);
+  if (r.ok) showStatus('ok', `Submitted and confirmed with ${hybrid ? 'passkey + ML-DSA' : 'the passkey alone'}`, `${q.amt} ${q.sym} ≈ ${usd(q.val)} · ${txLink(r.hash)}${meas(r.r)}`);
   else showStatus(r.kind, r.title, r.detail);
 }
 
 // ------------------------------------------------------------------ guided demo
 const SC = [
   { id: 'low', title: 'Low-value payment with the passkey alone', expect: 'Submitted · one Touch ID · counted against the allowance',
-    amount: () => Math.max(1, round1((leftUsd() * 0.3) / live.price)),
+    amount: () => Math.max(1, round1(leftXlm() * 0.3)),
     run: async (a) => { const r = await pay(a, false); return [r.ok, r.ok ? `Submitted · ${txLink(r.hash)}` : `${r.title}: ${r.detail}`]; } },
-  { id: 'high-pk', title: 'High-value payment with the passkey alone', expect: 'Rejected in simulation with #5110 · not submitted',
-    amount: () => round1((live.budget.limit * 1.5) / live.price),
-    run: async (a) => { const r = await pay(a, false); const ok = !r.ok && r.codes?.includes(5110); return [ok, r.ok ? `Unexpectedly submitted ${txLink(r.hash)}` : `${r.title}: ${r.detail}`]; } },
+  { id: 'high-pk', title: 'High-value payment with the passkey alone', expect: () => `Rejected in simulation with ${v2() ? '#5110 or #5114' : '#5110'} · not submitted`,
+    amount: () => round1(Math.min((live.budget.limit * 1.5) / live.price, live.balance * 0.4)),
+    run: async (a) => { const r = await pay(a, false); const ok = !r.ok && (r.codes?.includes(5110) || r.codes?.includes(5114)); return [ok, r.ok ? `Unexpectedly submitted ${txLink(r.hash)}` : `${r.title}: ${r.detail}`]; } },
+  { id: 'unit-cap', v2: true, title: 'v2 · Within the USD allowance but above the XLM cap', expect: 'Rejected in simulation with #5114 · the token cap holds even when the USD value fits',
+    amount: () => { const c = cfgOf(C.xlm); return c?.units ? round1(c.units.limit - c.units.spent + 1) : null; },
+    available: () => { const c = cfgOf(C.xlm); return !!c?.units && (c.units.limit - c.units.spent + 1) * live.price < leftUsd(); },
+    run: async (a) => { const r = await pay(a, false); const ok = !r.ok && r.codes?.includes(5114); return [ok, r.ok ? `Unexpectedly submitted ${txLink(r.hash)}` : `${r.title}: ${r.detail}`]; } },
   { id: 'high-hy', title: 'Same high-value payment with passkey + ML-DSA', expect: 'Submitted · Touch ID + ML-DSA · does not use the allowance',
-    amount: () => round1((live.budget.limit * 1.5) / live.price),
+    amount: () => round1(Math.min((live.budget.limit * 1.5) / live.price, live.balance * 0.4)),
     run: async (a) => { const r = await pay(a, true); return [r.ok, r.ok ? `Submitted · ${txLink(r.hash)}` : `${r.title}: ${r.detail}`]; } },
-  { id: 'split', title: 'Splitting a payment into smaller passkey-only ones', expect: 'First part submitted, second rejected with #5110: the limit is cumulative',
-    amount: () => Math.max(0.5, round1((leftUsd() * 0.6) / live.price)),
+  { id: 'split', title: 'Splitting a payment into smaller passkey-only ones', expect: 'First part submitted, second rejected (#5110 / #5114): the limits are cumulative',
+    amount: () => Math.max(0.5, round1(leftXlm() * 0.6)),
     run: async (a) => {
       const r1 = await pay(a, false);
       if (!r1.ok) return [false, `First part failed: ${r1.title}: ${r1.detail}`];
       const r2 = await pay(a, false);
-      const ok = !r2.ok && r2.codes?.includes(5110);
+      const ok = !r2.ok && (r2.codes?.includes(5110) || r2.codes?.includes(5114));
       return [ok, `Part 1 submitted ${txLink(r1.hash)} · Part 2: ${r2.ok ? `unexpectedly submitted ${txLink(r2.hash)}` : `${r2.title} ${r2.detail}`}`];
     } },
   { id: 'admin', title: 'Removing the security rule with the passkey alone', expect: 'Rejected in simulation with #3002 · admin changes need ML-DSA too',
@@ -274,18 +411,24 @@ const SC = [
 ];
 const round1 = (x) => Math.round(x * 10) / 10;
 const leftUsd = () => Math.max(0, live.budget.limit - live.budget.spent);
-const scState = JSON.parse(sessionStorage.getItem('pq-sc') ?? '{}');
+const v2 = () => st.policyVersion === 2;
+/** XLM the passkey alone can still move: the tighter of the USD allowance and (v2) the XLM cap. */
+const leftXlm = () => { const c = cfgOf(C.xlm); return Math.min(leftUsd() / live.price, c?.units ? c.units.limit - c.units.spent : Infinity); };
+// Only pass/fail flags are persisted (review B2-M1); the result HTML lives in memory for this page load.
+const scState = Object.fromEntries(Object.entries((() => { try { return JSON.parse(sessionStorage.getItem('pq-sc') ?? '{}'); } catch { return {}; } })())
+  .filter(([, v]) => v && typeof v.pass === 'boolean').map(([k, v]) => [k, { pass: v.pass, html: v.pass ? '<b class="ok-text">As expected</b> (earlier in this tab).' : '<b class="bad-text">Not as expected</b> (earlier in this tab).' }]));
 
 function renderScenarios() {
   const ok = ready() && live.budget && live.price;
   $('demo-gate').hidden = !!ok;
-  $('scenarios').innerHTML = SC.map((s, i) => {
+  $('scenarios').innerHTML = SC.filter((s) => !s.v2 || v2()).map((s, i) => {
     const a = ok ? s.amount() : null; const res = scState[s.id];
+    const avail = !s.available || (ok && s.available());
     const amt = a == null ? '' : ` · ${a} XLM ≈ ${usd(a * live.price)}`;
     return `<li class="card scenario ${res ? (res.pass ? 'pass' : 'fail') : ''}" data-id="${s.id}">
       <div class="n">${res ? (res.pass ? '✓' : '✗') : i + 1}</div>
-      <div><h3>${s.title}</h3><p class="expect">Expected: ${s.expect}${amt}</p></div>
-      <button class="secondary" data-run="${s.id}" ${ok ? '' : 'disabled'}>${res ? 'Run again' : 'Run'}</button>
+      <div><h3>${s.title}</h3><p class="expect">Expected: ${typeof s.expect === 'function' ? s.expect() : s.expect}${amt}${avail ? '' : ' · not applicable with the current limits'}</p></div>
+      <button class="secondary" data-run="${s.id}" ${ok && avail ? '' : 'disabled'}>${res ? 'Run again' : 'Run'}</button>
       <div class="res">${res ? res.html : ''}</div></li>`;
   }).join('');
 }
@@ -297,8 +440,8 @@ document.addEventListener('click', async (e) => {
   const a = s.amount();
   await busy(e.target, async () => {
     const [pass, html] = await s.run(a);
-    scState[id] = { pass, html: `${pass ? '<b style="color:var(--em2)">As expected.</b>' : '<b style="color:var(--red)">Not as expected.</b>'} ${html}` };
-    sessionStorage.setItem('pq-sc', JSON.stringify(scState));
+    scState[id] = { pass, html: `${pass ? '<b class="ok-text">As expected.</b>' : '<b class="bad-text">Not as expected.</b>'} ${html}` };
+    sessionStorage.setItem('pq-sc', JSON.stringify(Object.fromEntries(Object.entries(scState).map(([k, v]) => [k, { pass: v.pass }]))));
   });
   await refresh();
 });
@@ -329,14 +472,14 @@ function policyHtml(id, c) {
   const sym = SYM[c.config?.token] ?? (c.config ? short(c.config.token) : '');
   const parts = [c.ok ? '<span class="pill good">configuration valid</span>' : `<span class="pill bad">invalid</span> ${esc(c.problems.join('; '))}`];
   if (c.budget) parts.push(`${c.version === 2 ? 'shared ' : ''}USD limit ${c.budget.dailyLimitUsd} / 24 h · <b>${(c.budget.dailyLimitUsd - c.budget.spentUsd).toFixed(2)} USD left</b>${c.budget.rules > 1 ? ` (shared by ${c.budget.rules} rules)` : ''}`);
-  if (c.units) parts.push(`${esc(sym)} cap ${c.units.limit} / 24 h · <b>${(c.units.limit - c.units.spent).toLocaleString()} ${esc(sym)} left</b>`);
+  if (c.units) parts.push(`${esc(sym)} cap ${esc(c.units.limit)} / 24 h · <b>${(c.units.limit - c.units.spent).toLocaleString()} ${esc(sym)} left</b>`);
   if (c.price) {
     const fresh = c.price.ageSeconds <= c.config.maxPriceAge;
     parts.push(`oracle ${c.price.usd.toFixed(4)} USD <span class="pill ${fresh ? 'good' : 'bad'}">${c.price.ageSeconds} s old · max ${c.config.maxPriceAge} s</span>`);
     if (c.config.priceBandUsd) parts.push(`band ${c.config.priceBandUsd.join('–')} USD <span class="pill ${c.price.inBand ? 'good' : 'bad'}">${c.price.inBand ? 'in band' : 'OUT of band: payments refused'}</span>`);
   }
   const exp = c.notes.some((n) => /experimental/.test(n)) ? ' <span class="pill warn">experimental</span>' : '';
-  return `<li>Rule ${id} · ${esc(sym)} allowance (policy ${v})${exp}: ${parts.join(' · ')}</li>`;
+  return `<li>Rule ${esc(id)} · ${esc(sym)} allowance (policy ${v})${exp}: ${parts.join(' · ')}</li>`;
 }
 /** Which rule would authorize `amount` of `token` now: an estimate from the scan; the chain decides. */
 function previewAuth(i, token, amount) {
@@ -344,15 +487,23 @@ function previewAuth(i, token, amount) {
   if (!capped.length) return ['warn', `No allowance rule for ${SYM[token] ?? 'this token'}: every payment needs passkey + ML-DSA.`];
   for (const r of capped) {
     const c = i.trust.policyConfigs[r.rule.id];
-    if (!c?.ok || !c.price) return ['warn', `Rule ${r.rule.id}: configuration or price unavailable — the policy fails closed, so passkey + ML-DSA is needed.`];
-    if (c.price.ageSeconds > c.config.maxPriceAge || c.price.inBand === false) return ['warn', `Rule ${r.rule.id}: oracle price is stale or out of band — passkey-only payments are refused now; passkey + ML-DSA is needed.`];
+    if (!c?.ok || !c.price) return ['warn', `Rule ${esc(r.rule.id)}: configuration or price unavailable — the policy fails closed, so passkey + ML-DSA is needed.`];
+    if (c.price.ageSeconds > c.config.maxPriceAge || c.price.inBand === false) return ['warn', `Rule ${esc(r.rule.id)}: oracle price is stale or out of band — passkey-only payments are refused now; passkey + ML-DSA is needed.`];
     const usd = amount * c.price.usd, left = c.budget.dailyLimitUsd - c.budget.spentUsd;
     const unitsLeft = c.units ? c.units.limit - c.units.spent : Infinity;
-    if (amount <= unitsLeft && usd <= left) return ['good', `≈${usd.toFixed(2)} USD fits (${left.toFixed(2)} USD${c.units ? ` and ${unitsLeft} ${SYM[token]}` : ''} left): <b>passkey alone</b> via rule ${r.rule.id}. Not post-quantum protected.`];
+    if (amount <= unitsLeft && usd <= left) return ['good', `≈${usd.toFixed(2)} USD fits (${left.toFixed(2)} USD${c.units ? ` and ${unitsLeft} ${SYM[token]}` : ''} left): <b>passkey alone</b> via rule ${esc(r.rule.id)}. Not post-quantum protected.`];
     return ['', `≈${usd.toFixed(2)} USD${amount > unitsLeft ? ` exceeds the ${SYM[token]} unit cap (${unitsLeft} left)` : ` exceeds the ${left.toFixed(2)} USD left`}: needs <b>passkey + ML-DSA</b>.`];
   }
 }
 
+/** What can act on this account, by category, with the configured limits (descriptive, never a safety verdict). */
+const PROFILE_CLS = { hybrid: 'good', 'passkey-limited': 'warn', agent: 'warn', approvals: 'warn', unverified: 'warn', 'unlimited-classical': 'bad', unsupported: 'bad' };
+function profileHtml(i) {
+  const p = authorizationProfile(i, { agentPolicies: [] });
+  return `<div class="profile"><h3>Who can act on this account</h3><ul>${p.map((c) => `<li><span class="pill ${PROFILE_CLS[c.key] ?? ''}">${esc(c.title)}</span>
+    <ul class="fine">${c.details.map((d) => `<li>${esc(d).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(name(x)))}</li>`).join('')}<li><b>Risk:</b> ${esc(c.risk)}</li></ul></li>`).join('')}</ul>
+    <p class="fine">Limits are shown as configured on-chain. No amount makes an account safe in general: decide whether these limits fit your use.</p></div>`;
+}
 function scanHtml(i) {
   const { scan } = i;
   const head = OVERALL[scan.status];
@@ -361,7 +512,7 @@ function scanHtml(i) {
   const apHtml = `<li>External token approvals: <span class="pill ${cov[0]}">${cov[1]}</span> ${!ap ? '— run a <b>deep scan</b> to search them.' : ap.active.length ? `<b>${ap.active.length} active</b>: ${ap.active.map((a) => `${esc(short(a.spender))} may move ${(Number(a.amount) / XLM).toLocaleString()} ${esc(name(a.token))} with no signature from this account${i.account === st.legacy?.account && st.legacy?.hybridRuleId != null ? ` <button class="secondary sm" data-revoke="${esc(a.token)}|${esc(a.spender)}">Revoke (Touch ID + ML-DSA)</button>` : ''}`).join(', ')}` : `none active in ledgers ${ap.fromLedger ?? '–'}–${ap.toLedger ?? '–'}`}</li>`;
   const tokens = [...new Set(scan.results.filter((r) => r.level === 'capped').map((r) => r.rule.context_type[1]))].filter((t) => SYM[t]);
   const prev = tokens.length ? `<form class="inline preview" data-preview><label>Authorization preview<input type="number" min="0" step="any" value="5" name="amt" aria-label="amount"></label><select name="tok" aria-label="token">${tokens.map((t) => `<option value="${t}">${SYM[t]}</option>`).join('')}</select><button class="secondary sm" type="submit">Check</button><span class="pv fine"></span></form>` : '';
-  const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${x.id} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${x.valid_until}</span>` : ''}</h3>
+  const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${esc(x.id)} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${esc(x.valid_until)}</span>` : ''}</h3>
     <ul><li>Signers: ${x.signers.map((g) => g[0] === 'External' ? name(g[1]) : `account ${short(g[1])} (delegated)`).map(esc).join(' + ') || 'none'}</li><li>Policies: ${x.policies.map((p) => esc(name(p))).join(', ') || 'none'}</li></ul>
     <div class="verdict ${LEVEL[level][0]}">${esc(reason).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(name(x)))}</div></div>`).join('');
   const c = COMPAT[i.compatibility];
@@ -371,6 +522,7 @@ function scanHtml(i) {
       <li>1 · Authorization rules (this account): <span class="pill ${a[0]}">${a[1]}</span> · code <span class="pill ${c[0]}">${c[1]}</span></li>
       ${apHtml.replace('<li>External', '<li>2 · External')}
     </ul>
+    ${profileHtml(i)}
     ${scan.issues.length ? `<ul class="issues">${scan.issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${pc ? `<ul class="checks">${pc}</ul>` : ''}${prev}
     ${scan.caveats?.length ? `<details class="caveats"><summary>${scan.caveats.length} limitation(s) and warning(s)</summary><ul>${scan.caveats.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}${rules}`;
@@ -381,15 +533,19 @@ function scanHtml(i) {
 // is bound to the account, the hybrid rule id and both signer keys (checked again on-chain).
 const lg = () => (st.legacy ??= {});
 const pick = (names) => names.map((n) => (n === 'passkey' ? passkey() : pq()));
-const upgradeOpts = () => ({ passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.policy, testEvidence: st.legacy?.testEvidence, testRecipient: feePayer().publicKey(),
-  params: usdPolicyParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', tokenDecimals: 7, dailyLimitUsd: Number($('limit').value) > 0 ? Number($('limit').value) : 2 }) });
+const legacyVersion = () => Number(st.legacy?.policyVersion ?? $('legacy-pv').value);
+const upgradeOpts = () => legacyVersion() === 2
+  ? { passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.dualLimitPolicy, testEvidence: st.legacy?.testEvidence, testRecipient: feePayer().publicKey(),
+      params: dualLimitParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', dailyLimitUsd: '2', dailyLimitUnits: '10', priceBandUsd: V2_ASSETS.XLM.band }) }
+  : { passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.policy, testEvidence: st.legacy?.testEvidence, testRecipient: feePayer().publicKey(),
+      params: usdPolicyParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', tokenDecimals: 7, dailyLimitUsd: 2 }) };
 function compareHtml(before, after, addr) {
   const rows = [['Small payment (within allowance)', 'smallPayment'], ['Large payment', 'largePayment'], ['Add / remove signers and rules', 'adminChange'], ['Upgrade the account code', 'upgradeCode']];
   const col = (title, s) => `<div><h3>${title}</h3><table>${rows.map(([l, k]) => {
     const can = s.can[k]; const cap = k === 'smallPayment' && can && !s.can.largePayment;
     return `<tr><td>${l}</td><td class="${cap ? 'cap' : can ? 'can' : 'cannot'}">${cap ? 'yes, capped' : can ? 'yes' : 'no'}</td></tr>`; }).join('')}</table>
-    <p class="fine">Authorization rules: <b>${s.status}</b> · ${s.balance} XLM</p></div>`;
-  return `<p class="fine" style="grid-column:1/-1">What the <b>passkey alone</b> can do · same account <code>${short(addr)}</code> before and now</p>${col('Before upgrade', before)}${col('Now', after)}`;
+    <p class="fine">Authorization rules: <b>${esc(s.status)}</b> · ${esc(s.balance)} XLM</p></div>`;
+  return `<p class="fine span-all">What the <b>passkey alone</b> can do · same account <code>${esc(short(addr))}</code> before and now</p>${col('Before upgrade', before)}${col('Now', after)}`;
 }
 async function renderLegacy() {
   const L = st.legacy ?? {};
@@ -418,10 +574,11 @@ async function renderLegacy() {
     const enabled = k === 'create' ? !L.account : k === 'use' ? doneUpTo >= 4 : k === next;
     b.disabled = !st.passkey || !enabled;
     if (k === 'use') b.textContent = done.use ? 'Switch back' : 'Switch';
+    if (k === 'protect') $('legacy-pv').disabled = done.protect || st.legacy?.policyVersion != null;
     let res = li.querySelector('.res'); if (!res) { res = document.createElement('div'); res.className = 'res'; li.append(res); }
     const tx = { create: L.createTx, add: L.addTx, test: L.testTx, protect: L.protectTx, tighten: L.tightenTx }[k];
-    res.innerHTML = k === 'create' && L.account ? `<a href="${explC(L.account)}" target="_blank" rel="noopener">${short(L.account)} ↗</a>${L.beforeTx ? ` · passkey alone paid 20 XLM before the upgrade: ${txLink(L.beforeTx)}` : ''}`
-      : tx ? `${txLink(tx)}${L.meas?.[k] ?? ''}${k === 'test' && L.negative ? ` · ${L.negative}` : ''}${k === 'test' && L.testEvidence ? ` · <span class="pill good">evidence bound to rule ${L.testEvidence.ruleId} + both keys, verified on-chain</span>` : ''}` : done[k] && k !== 'use' ? 'found on-chain' : '';
+    res.innerHTML = k === 'create' && L.account ? `<a href="${explC(L.account)}" target="_blank" rel="noopener">${esc(short(L.account))} ↗</a>${L.beforeTx ? ` · passkey alone paid 20 XLM before the upgrade: ${txLink(L.beforeTx)}` : ''}`
+      : tx ? `${txLink(tx)}${MEAS_RE.test(L.meas?.[k] ?? '') ? L.meas[k] : ''}${k === 'test' && L.negative ? ` · ${esc(L.negative)}` : ''}${k === 'test' && L.testEvidence ? ` · <span class="pill good">evidence bound to rule ${esc(L.testEvidence.ruleId)} + both keys, verified on-chain</span>` : ''}` : done[k] && k !== 'use' ? 'found on-chain' : '';
   }
   $('legacy-state').textContent = !st.passkey ? 'create a passkey on the Dashboard first' : !L.account ? 'not started'
     : doneUpTo >= 4 ? 'upgraded' : `step ${doneUpTo + 2} of 5 pending${doneUpTo >= 1 ? ' · resumable' : ''}`;
@@ -474,7 +631,7 @@ const LEGACY = {
     await verifyTestEvidence(sdk(), lg().testEvidence);
     log('ok', `ML-DSA key proven on-chain before anything is removed · ${txLink(r.hash)}${meas(r)}`);
   },
-  protect: () => runPlanned('protect', 'Protect (3/4) USD allowance rule'),
+  async protect() { lg().policyVersion = legacyVersion(); save(); await runPlanned('protect', `Protect (3/4) allowance rule, policy v${legacyVersion()}`); },
   async tighten() {
     await runPlanned('tighten', 'Tighten (4/4) old passkey-only admin rule removed');
     const i = await scanOnChain(st.legacy.account, { approvals: false }); // fast: the rule ids are needed before Use
@@ -487,8 +644,8 @@ const LEGACY = {
       Object.assign(L, { hybridRuleId: i.rules.find((r) => r.name === 'hybrid-admin')?.id, ruleId: i.rules.find((r) => r.name === 'everyday')?.id }); save();
     }
     if (st.account === L.account) { Object.assign(st, st.primary ?? {}); delete st.primary; log('', 'Switched back to the account created on the Dashboard.'); }
-    else { st.primary = { account: st.account, ruleId: st.ruleId, hybridRuleId: st.hybridRuleId }; Object.assign(st, { account: L.account, ruleId: L.ruleId, hybridRuleId: L.hybridRuleId }); log('ok', 'Dashboard and Guided demo now use the upgraded account.'); }
-    save(); live.budget = null; Object.keys(scState).forEach((k) => delete scState[k]); sessionStorage.removeItem('pq-sc');
+    else { st.primary = { account: st.account, ruleId: st.ruleId, hybridRuleId: st.hybridRuleId, rules: st.rules, policyVersion: st.policyVersion }; Object.assign(st, { account: L.account, ruleId: L.ruleId, hybridRuleId: L.hybridRuleId, rules: null, policyVersion: null }); log('ok', 'Dashboard and Guided demo now use the upgraded account.'); }
+    save(); live.budget = null; live.insp = null; Object.keys(scState).forEach((k) => delete scState[k]); sessionStorage.removeItem('pq-sc');
     await refresh(); toast('Account switched');
   },
 };
@@ -549,7 +706,11 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
 };
 const guard = (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { const d = describe(e); log(d.kind, `${d.title}: ${d.detail}`); toast(d.title); } });
 $('btn-setup').onclick = (e) => guard(e.currentTarget, async () => { try { await setup(); } finally { renderLegacy().catch(() => {}); render(); } });
-$('form-limit').onsubmit = (e) => { e.preventDefault(); guard($('btn-limit'), setLimit); };
+$('form-limit').onsubmit = (e) => { e.preventDefault(); guard($('btn-limit'), applyPolicy); };
+for (const r of document.querySelectorAll('input[name=pv]')) r.onchange = () => { for (const x of document.querySelectorAll('input[name=pv]')) x.dataset.touched = '1'; render(); };
+$('en-usdc').onchange = () => { formEdited = true; render(); };
+$('form-limit').addEventListener('input', () => { formEdited = true; });
+$('asset').onchange = renderPreview;
 $('btn-send').onclick = (e) => busy(e.currentTarget, () => sendFromForm(false));
 $('btn-force-pk').onclick = (e) => busy(e.currentTarget, () => sendFromForm(true));
 $('btn-copy').onclick = async () => { await navigator.clipboard.writeText(st.account); toast('Address copied'); };
