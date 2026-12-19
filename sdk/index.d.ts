@@ -86,3 +86,4 @@ export function getAllowance(client: Client, policy: string, account: string): P
 export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string }
 /** Next steps (add → test → protect → tighten) derived from chain state. Throws for configurations needing manual review. */
 export function planUpgrade(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; policy: string; params: xdr.ScVal; tested?: boolean; testAmount?: bigint; testRecipient: string }): UpgradeStep[];
+export function validRuleShape(r: unknown): boolean;
