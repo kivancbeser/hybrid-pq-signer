@@ -4,6 +4,13 @@
 This is Fystack's **hosted API**. It is independent of [fystack-mpc](../fystack-mpc/README.md), where we host Fystack's open-source engine ourselves
 to protect an agent's key.
 
+| Part | Status on 2026-12-19 |
+|---|---|
+| Fystack Cloud API (sandbox) | Verified: signed requests, wallet address, deposit list, withdrawal request |
+| Merchant settlement | Verified on testnet |
+| Withdrawal request | Created |
+| **Withdrawal completion** | **Pending. Not verified**: no approval and no transaction yet |
+
 On-chain limits control what an agent may pay **in**. Fystack's approval rules control what leaves the shop's wallet (**out**).
 
 ## The flow
@@ -12,7 +19,7 @@ On-chain limits control what an agent may pay **in**. Fystack's approval rules c
 | 1. Agent buys data | x402, inside its `agent-policy` limits, paid to the shop's own Stellar account | [ec13cf9e…](https://stellar.expert/explorer/testnet/tx/ec13cf9e6bbf1c84d7290c6f6c78cb2b0dc35f477933a0929c77c048aae23162) |
 | 2. Shop settles | Classic payment to the Fystack MPC wallet; **memo = hash of the sale** | [b70fe6bf…](https://stellar.expert/explorer/testnet/tx/b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f) |
 | 3. Fystack confirms | Transaction list, matched by hash, wallet, asset, direction and amount | `confirmed` |
-| 4. Payout | `POST /wallets/:id/request-withdrawal`, then a person approves in the dashboard | Requested; **approval not recorded yet** |
+| 4. Payout | `POST /wallets/:id/request-withdrawal`, then a person approves in the dashboard | Request created; **completion pending** |
 
 ## What we found: no direct deposits from a smart account
 First the agent paid the Fystack wallet **directly**. The ledger shows the payment

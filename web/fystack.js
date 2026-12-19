@@ -12,7 +12,8 @@ async function show() {
     ['Agent buys data over x402', 'on', 'Confirmed', `${e.agentPurchase.amount} to the shop's own account, inside the agent's on-chain limits`, e.agentPurchase.hash],
     ['Shop forwards the sale to its Fystack MPC wallet', 'on', 'Confirmed', 'A normal Stellar payment. Its memo is the hash of the sale', e.forwarded.hash],
     ['Fystack Cloud lists the deposit', e.fystackDeposit?.status === 'confirmed' ? 'on' : 'warn', e.fystackDeposit?.status === 'confirmed' ? 'Confirmed' : 'Not confirmed', 'Read back through the Cloud API and matched by transaction hash', null],
-    ['Payout requested by API, approved by a person', done ? 'on' : 'warn', done ? 'Confirmed' : 'Waiting for approval', `${esc(p.amount)}. The API key has the Proposer role: it requests payouts, a person approves them`, done ? p.hash : null]];
+    ['Withdrawal requested through the Cloud API', 'on', 'Created', `${esc(p.amount)}. The API key has the Proposer role: it requests payouts, a person approves them`, null],
+    ['Withdrawal completed', done ? 'on' : 'warn', done ? 'Confirmed' : 'Pending', done ? 'Approved by a person and confirmed on Stellar' : 'Not approved or sent when this was recorded, so no completed withdrawal is claimed', done ? p.hash : null]];
   hashes = rows.map((x) => x[4]).filter(isHash);
   $('fy-steps').innerHTML = rows.map(([t, c, l, d, h]) => `<li><b>${t}</b> <span class="pill ${c}">${l}</span><div class="fine">${d}${h ? ` · ${link(h)}` : ''}</div></li>`).join('');
   $('fy-when').textContent = `Recorded ${e.date.slice(0, 10)}`;
