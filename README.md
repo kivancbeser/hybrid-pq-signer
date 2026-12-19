@@ -13,9 +13,9 @@
 
 The risk of a payment decides which signatures it needs: one key inside a USD budget, passkey + post-quantum ML-DSA above it, and restricted keys for AI agents. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
 
-**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video, 93 s:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video, 1:49:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
-[![Watch the 93-second demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
+[![Watch the demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
 
 > **v0.3.0-alpha.3 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold agent keys with Fystack's open-source MPC engine](integrations/fystack-mpc/README.md) and [a shop treasury on the Fystack Cloud sandbox](integrations/fystack-cloud/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
 
@@ -93,7 +93,7 @@ flowchart LR
   RF["Reflector price"] -.-> AR
   AR -- "1 · x402 purchase<br/>(contract call)" --> SH["Shop's own<br/>Stellar account"]
   SH -- "2 · normal payment,<br/>memo = sale hash" --> FY["Fystack Cloud sandbox<br/>hosted MPC wallet"]
-  FY -- "3 · payout after a<br/>person approves" --> OUT["Payout address"]
+  FY -. "3 · withdrawal requested,<br/>completion pending" .-> OUT["Payout address"]
 ```
 The two Fystack parts are separate. `mpcium` protects an **agent's key** and runs on our own machine. Fystack **Cloud** holds the **shop's revenue**
 and was run against the real sandbox. Step 2 exists because the sandbox did not list a deposit made directly by a contract call in our test
