@@ -1,0 +1,13 @@
+agent rule 1: suspended=false revoked=false expired=false · agent left $0.0957 · pool left $0.0365
+allowed recipients: 1 · tokens: 1
+
+• small API credit top-up: 0.1 XLM → GBOZUR…  =>  PAY with own agent key
+  unsigned call: {"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","function":"transfer","args":{"from":"CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326","to":"GBOZURZHADDH3XW74LYNPDOGNZSOQBYEUUEK72PUPX4XOCVIGJIFZXQ7","amount":"0.1"}} · signed=false submitted=false
+
+• unknown vendor asks to be paid: 0.5 XLM → GDC7HI…  =>  ASK HUMAN: RecipientNotAllowed (#5212)
+  human sees: Approve exactly: transfer 0.5 of CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC from CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326 to GDC7HIKHUT5U5X4UTEWM6HFKIMREXU77M2FHPMB5JLRXVADKLOERVYK3. This signature authorizes only this call, once (nonce + expiry), not future payments.
+  unsigned call: {"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","function":"transfer","args":{"from":"CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326","to":"GDC7HIKHUT5U5X4UTEWM6HFKIMREXU77M2FHPMB5JLRXVADKLOERVYK3","amount":"0.5"}} · signed=false submitted=false
+
+• large purchase above the agent limits: 500 XLM → GBOZUR…  =>  ASK HUMAN: PerTxUnitLimitExceeded (#5224)
+  human sees: Approve exactly: transfer 500 of CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC from CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326 to GBOZURZHADDH3XW74LYNPDOGNZSOQBYEUUEK72PUPX4XOCVIGJIFZXQ7. This signature authorizes only this call, once (nonce + expiry), not future payments.
+  unsigned call: {"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","function":"transfer","args":{"from":"CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326","to":"GBOZURZHADDH3XW74LYNPDOGNZSOQBYEUUEK72PUPX4XOCVIGJIFZXQ7","amount":"500"}} · signed=false submitted=false

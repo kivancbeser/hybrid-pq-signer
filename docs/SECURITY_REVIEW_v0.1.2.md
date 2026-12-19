@@ -25,6 +25,10 @@ Status values:
 | F9 | Tighten could be offered when the remaining rules would not be safe | Hardened | Tighten is planned only if the rules left after removal scan as safe and keep a durable ML-DSA admin rule |
 | F10 | (v0.2.0) `protected` was shown while approvals were only partly searched, or not at all | **Confirmed** (code) | `scan.authorization` and `scan.approvals` reported separately; overall `protected` needs complete coverage, else `partial` |
 | F11 | (v0.2.0) v1 and v2 allowance rules on one account keep separate budgets, so the classical signer's limits add up; the planner allowed it, and `planPolicyMigration` could leave a v1 rule for another token | **Confirmed on testnet** | Planner refuses mixing, migration removes old rules first and refuses partial migrations, scanner reports `review`. **Not enforced on-chain** (see below) |
+| F13 | (v0.2.0, independent review H1) `planPolicyMigration(..., { resume: true })` skipped the mixed-policy check, so it could add v2 while a v1 rule for another token remained | **Confirmed** (code) | Resume refuses while any other allowance policy is active; unit test |
+| F14 | (v0.2.0) Migration or limit change deletes the old budget, granting the classical signer a fresh full allowance within 24 h; a spend landing between the check and the removal escaped the check (review M1) | **Confirmed** (code: `leave()` / `uninstall`) | Off-chain: refuse while the window holds spends; steps carry a guard re-checked by `assertPlanCurrent`; fresh-budget adds re-read the old policy's spend events (fail closed); unit tests + web lifecycle on testnet. **Not enforced on-chain** |
+| F15 | (v0.2.0, review L1) `discoverApprovals` searched only the first 5 tokens but reported all as searched | **Confirmed** (code) | Chunked filters (up to 25 tokens); unit test |
+| F16 | (v0.2.0, review L4) a rule carrying both v1 and v2 was reported as "limits add up" (both are enforced: stricter) | **Confirmed** (code, false positive) | Only reported when no policy bounds every capped rule; unit test |
 | F12 | (v0.2.0, test quality) two testnet checks passed for the wrong reason: a token balance error (#10) instead of an authorization or limit refusal | **Confirmed** | Checks now require the specific code (#5114, #3002); the USDC scope check is recorded as deferred until real USDC exists |
 
 ## F1: token approvals (SEP-41 allowances)
@@ -139,12 +143,33 @@ calling back into the account that is calling it (Soroban does not allow contrac
 platform rules, not tested here). A real on-chain guard would have to live in the account contract, or in one
 policy contract that owns all allowance budgets (planned direction for v0.3.0).
 
+## Independent review of the v0.2.0 RC (2026-12-18)
+
+A separate reviewer agent (Codex was not available on this machine) read the contracts, SDK, scanner and docs
+(read-only). Results and what was done:
+
+| Id | Severity | Where | Status |
+|---|---|---|---|
+| H1 resume skipped mixed-policy check | High | off-chain planner | fixed → F13, test |
+| M1 budget-reset race (spend between check and removal) | Medium | off-chain planner | fixed → F14, tests |
+| M2 docs stated planner properties without "off-chain" | Medium | docs | fixed (MIGRATION, SECURITY, `planPolicyMigration` doc) |
+| L1 approval search limited to 5 tokens | Low | off-chain | fixed → F15 |
+| L2 no test that only the account can install/enforce/uninstall | Low | on-chain (test gap) | tests added (`only_the_account_itself_can_install_enforce_or_uninstall`, `enforce_records_the_account_auth`) |
+| L3 archival test could not tell archival from eviction | Low | on-chain (test gap) | test added (`archival_inside_the_window_keeps_the_spend`) |
+| L4 false "limits add up" for both policies on one rule | Low | off-chain scanner | fixed → F16 |
+| I1 OZ `remove_policy` leaves a passkey-only rule unlimited | Info | OZ, admin only | the app never offers it; scanner reports `unprotected` |
+| I2 64-entry history cap blocks the everyday path for 24 h | Info | on-chain liveness | documented, not a bypass |
+| I3 XLM band 0.01–10 USD is wide | Info | config | unit cap is the bound; documented |
+
+Possible on-chain hardening (not done; needs a new policy deployment and review): an admin-signed install
+parameter that seeds the shared history with recent spends, so a migration cannot reset it even outside the SDK.
+
 ## Validation (2026-12-18)
 
 | Check | Result |
 |---|---|
 | `cargo test --locked`: ml-dsa-verifier / usd-tier-policy / dual-limit-policy | 6 / 18 / 24 pass |
-| `node scripts/test-scanner.mjs` / `test-planner.mjs` / `test-discovery.mjs` | 37 / 29 / 6 pass (after v0.2.0 changes) |
+| `node scripts/test-scanner.mjs` / `test-planner.mjs` / `test-discovery.mjs` | 38 / 40 / 10 pass (after the v0.2.0 review fixes) |
 | SDK typecheck | 0 errors in this package |
 | `sdk/examples/scan-upgrade-protect.mjs` (testnet; re-plans each step, verifies evidence on-chain) | 16/16 |
 | `sdk/test/approvals-testnet.mjs` (testnet) | 13/13 (adds: revoke through the allowance rule refused, #5105) |

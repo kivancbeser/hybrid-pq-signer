@@ -1,0 +1,107 @@
+{
+  "network": "testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "note": "EXPERIMENTAL v0.3.0 contracts on NEW addresses. Existing v0.1/v0.2 deployments unchanged.",
+  "fnGuardPolicy": {
+    "address": "CBKGOHKHP73RYSM454KJH4QEYSK7CX6WOFZA22KSYHVDP22W32KALM2O",
+    "wasmHash": "137d2c538e4ecbba56670bb1594ec90d915ae1c78d73fcb44986a2298ca4c73a",
+    "wasmSha256": "137d2c538e4ecbba56670bb1594ec90d915ae1c78d73fcb44986a2298ca4c73a",
+    "wasmBytes": 11527,
+    "uploadTx": "9e439516d2c267cfd028eaea9b1ba0ad1d258836e68ba8342b613efc135b98cd",
+    "deployTx": "9c34ce2efcc7b44ca3b216a5b833f9a59e488a8985ad27f20fb15f1a5079e8f3",
+    "source": "contracts/fn-guard-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+    "date": "2026-12-18T16:46:30.757Z",
+    "note": "Kept deployed and intact. Not used by the v5 emergency configuration (agent-brake); the fn-guard emergency form is unsupported since review N3."
+  },
+  "networkInfo": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "protocolVersion": 30,
+    "rpcVersion": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d"
+  },
+  "superseded": {
+    "agentPolicy_v3": {
+      "address": "CD7CY6U5PTDMGKE7OUKA4LWDEFKXHNNIHTB2MVXH2N5EDJKUFFGVE4VX",
+      "wasmHash": "b651e1c7cd2376e6f736b55ff8079e06c4e60187ab1f53053577ac9bae3dc576",
+      "wasmSha256": "b651e1c7cd2376e6f736b55ff8079e06c4e60187ab1f53053577ac9bae3dc576",
+      "wasmBytes": 30111,
+      "uploadTx": "7f771f4d2cc62065e8ce801201297263fb0074b4b92cc4866c15f1cee084f471",
+      "deployTx": "e2850d6c7d575e8e794ff0dd4d5af5131be834dffaa254ba521b04bd3ca5680d",
+      "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+      "date": "2026-12-18T16:46:15.836Z",
+      "supersededBecause": "review N1: the separate verifier did not bind the key to the rule it is installed in; agent-policy v4 is its own verifier and checks the binding in install and enforce"
+    },
+    "agentVerifier_v3": {
+      "address": "CAMWX6LDG7YAAVJWGMLX3KSJ7LEV6NTS2V3KGXY362QUT424SEUNYBKA",
+      "wasmHash": "70cf8315f3622063a821275972477af1fb43bf1bb348d672e77776504b628e9b",
+      "wasmSha256": "70cf8315f3622063a821275972477af1fb43bf1bb348d672e77776504b628e9b",
+      "wasmBytes": 2428,
+      "uploadTx": "6df22854ced311b88ebe9780814b5a00fe92092a24465bfed0f01d960f31a1bc",
+      "deployTx": "fe5eb8f77e3f77059d4153a427810f56e903bc3c4f678d0149daf6f6cc332b71",
+      "source": "contracts/agent-verifier (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+      "date": "2026-12-18T16:46:49.635Z",
+      "supersededBecause": "review N1: the separate verifier did not bind the key to the rule it is installed in; agent-policy v4 is its own verifier and checks the binding in install and enforce"
+    },
+    "lastE2E_v3": {
+      "report": "docs/v030/e2e-agent-testnet-2026-12-18T165358.json",
+      "date": "2026-12-18T16:53:58.640Z",
+      "account": "CBRV3J4XQ2U3THRDPZTZCIOJAKO25RJSEFRHJ4Z755T657Y66R4NRYNR"
+    },
+    "agentPolicy_v4": {
+      "address": "CAC3EH72MKQI3ITLCUHUOKK47XAREFVL4FPD3SP33D7LTAJLXZGNGT2U",
+      "wasmHash": "6d118bc943853c0aeee1b1c436a3df1995365c6db604964e9a759747cbd3f7b4",
+      "wasmSha256": "6d118bc943853c0aeee1b1c436a3df1995365c6db604964e9a759747cbd3f7b4",
+      "wasmBytes": 31909,
+      "uploadTx": "0c9080dc68f457b5881e062af4ae3737f4b8812ba0bb95a7db3e9fc732accab1",
+      "deployTx": "c3a2eaaa27e36aa33b146e6a3d88adeab0a1ff8b1b911704f34542ef8a8ab668",
+      "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+      "date": "2026-12-18T16:57:15.813Z",
+      "supersededBecause": "review N3/N4: v5 obeys the tighten-only agent-brake (the passkey emergency rule no longer targets agent-policy) and caps agents at 4 per account"
+    },
+    "lastE2E_v4": {
+      "report": "docs/v030/e2e-agent-testnet-2026-12-18T170754.json",
+      "date": "2026-12-18T17:07:54.038Z",
+      "account": "CAA6MJDSAYN75KP7U573Q5NJG34O4SLV4OXIBD6RGJP57FWVLILDUGYY"
+    },
+    "agentPolicy_v5": {
+      "address": "CAQFHQ3CLPQ5L652EMSVIVNEUFAUDP35ALD4FSRCYFCSHVTY36KVRZNB",
+      "wasmHash": "14d21276f9e2c3896835d2942e8a0b013005a28641ad0cb6526b7957c700e95d",
+      "wasmSha256": "14d21276f9e2c3896835d2942e8a0b013005a28641ad0cb6526b7957c700e95d",
+      "wasmBytes": 33140,
+      "uploadTx": "4bcb4af562d9851975e5d0e284724b50c52cc04f662e7f3f0445a823e5fc3edd",
+      "deployTx": "e74dd21720e2d1764e93f9dc8bfad4d32473b51977f087ee4451025380d33b8a",
+      "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+      "date": "2026-12-19T00:09:26.304Z",
+      "note": "v5: verify() did not see the rule in use (review v0.3 #1). Superseded by v6 on 2026-12-19; left deployed."
+    }
+  },
+  "agentBrake": {
+    "address": "CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y",
+    "wasmHash": "1c720bbd89b94ca31bb7da469aeb4b8b9d46609203d355ac3670dde036df82fb",
+    "wasmSha256": "1c720bbd89b94ca31bb7da469aeb4b8b9d46609203d355ac3670dde036df82fb",
+    "wasmBytes": 2740,
+    "uploadTx": "d0eadaf10099e20491209a95e25ad0481d412b618d38cc4764744df4ec2ce097",
+    "deployTx": "18d8f6ae6d3088a8c5ee28438044a6b9137ff5e0446255a3b39f042fe2fb7d3c",
+    "source": "contracts/agent-brake (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+    "date": "2026-12-19T00:08:33.059Z"
+  },
+  "lastE2E_v5": {
+    "report": "docs/v030/e2e-agent-testnet-2026-12-19T001434.json",
+    "date": "2026-12-19T00:14:34.127Z",
+    "account": "CBONX4AF7Z5YCG4RZORQ3X4TGYCZM36LWWLA65RU7RKLCFGJOYJN6D3H"
+  },
+  "agentPolicy": {
+    "address": "CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF",
+    "wasmHash": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
+    "wasmSha256": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
+    "wasmBytes": 34111,
+    "uploadTx": "898e75744a8dd87e1dd5ff463aef0431acca839aa456ec67fe05490d7ca650ae",
+    "deployTx": "4bd25da595dcde7c3bd02874a6097f1e6922deb56bd3421cdaab4276289b8d3a",
+    "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+    "date": "2026-12-19T00:44:16.538Z"
+  },
+  "lastE2E": {
+    "report": "docs/v030/e2e-agent-testnet-2026-12-19T004928.json",
+    "date": "2026-12-19T00:49:28.228Z",
+    "account": "CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326"
+  }
+}

@@ -1,0 +1,490 @@
+{
+  "date": "2026-12-19T10:37:13.947Z",
+  "network": "testnet",
+  "protocolVersion": 30,
+  "durationSeconds": 304,
+  "stand_ins": "passkey = software P-256 WebAuthn assertions (not Touch ID); ML-DSA-44 real; agent keys ephemeral ed25519 bound to (account, rule), verified by agent-policy v6 (signature bound to the key's own rule)",
+  "contracts": {
+    "agentPolicy": "CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF",
+    "agentKeyVerifier": "CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF",
+    "agentBrake": "CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y",
+    "reflector": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "xlm": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "p256Verifier": "CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6",
+    "mldsaVerifier": "CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF"
+  },
+  "testAsset": {
+    "code": "AGT20034",
+    "sac": "CAFTEFSKFV3SWTP4WI5IZTT2GQYS6SE7II2X5MV2A2CD73IDPFKERXAO",
+    "mintTx": "c941c2746c333bfde536a089124f732be7a6f0e935d6b1f8162985045105d10a"
+  },
+  "account": "CAWRTLNT7G5IBQMDJ4KQVY55FTCDPUVWJ7BOO5VDJ7GPNXHFKWFBILX7",
+  "accountDeployTx": "1b6c9c17df28965a3f4df26856220ce1f5ddebb0daa83b712840d0ca0fb4db7b",
+  "fundingTx": "b67f0be8c7619eb9b6269f15612dd1446037bd5efb369d4c2633bf437faee1f4",
+  "merchant": "GDDE5JD2DOZB3U3EJULC5IOCPV43XVKSMVNG2M22TYC2WKMKUCHQILNZ",
+  "stranger": "GAVQSR3FS4TKIJHOPYNLCQQLZ3E5ABVN7RRDAMHHRCS75ZHYHUMZ3MVG",
+  "rules": {
+    "admin": 0,
+    "agentA": 1,
+    "agentB": 2,
+    "agentC": 3,
+    "emergency": 4
+  },
+  "oraclePriceXlmUsd": 0.11993356500548,
+  "limits": {
+    "maxPerTxUnits": 3,
+    "dailyUnits": 100,
+    "maxPerTxUsd": "0.4197675",
+    "dailyLimitUsd": "0.5996679",
+    "poolLimitUsd": "0.8995018"
+  },
+  "agentAStatusAtEnd": {
+    "expired": false,
+    "expires_at": "1797762761",
+    "pool_remaining_usd": "359799",
+    "pool_spent_usd_24h": "8635219",
+    "remaining_usd": "959467",
+    "revoked": false,
+    "spent_usd_24h": "5037212",
+    "suspended": false
+  },
+  "merchantBalanceStroops": "100092000001",
+  "results": [
+    {
+      "name": "owner adds an agent whose key is bound to another rule id -> UnboundSigner",
+      "expected": "5225",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5225 UnboundSigner"
+      ],
+      "raw": "simulate: HostError: Error(Contract, #5225)",
+      "pass": true
+    },
+    {
+      "name": "owner adds agent A with passkey only -> refused (admin needs ML-DSA too)",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3002",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3002) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "owner adds agent A (Default rule, agent-policy, bound verifier) with passkey + ML-DSA",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "79e3a82bf3bb54bbb542cf445a24ce4ab527cc4474afddd2e30f89807cce83d9",
+      "cpuInsns": 12862736,
+      "minResourceFee": "4799867",
+      "pass": true
+    },
+    {
+      "name": "owner adds agent B (same shared pool)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "db22664f7b02eab8138daf02a250524977890e8d5e3ade86b9a5ffc3b3d40c97",
+      "cpuInsns": 12894938,
+      "minResourceFee": "1982909",
+      "pass": true
+    },
+    {
+      "name": "owner adds agent C with a 4-minute delegation lifetime",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "3a8710fd22125b0e1a38e4d684e948e5cea89c5df84753f3960acd479a5fb15b",
+      "cpuInsns": 12891993,
+      "minResourceFee": "1649004",
+      "pass": true
+    },
+    {
+      "name": "owner adds the passkey-only emergency rule (CallContract(agent-brake), no policy)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "8ae130fb7ad30f8922a88b6e136ac9cd68a3a3ba2b8ba8605e64f129305cadbc",
+      "cpuInsns": 9150882,
+      "minResourceFee": "613516",
+      "pass": true
+    },
+    {
+      "name": "A pays 1 XLM to the allowed merchant",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "2188ddd8556c333a0fda6f371036600e5dbf0c43f0a1687ddf73182eadd7e99d",
+      "cpuInsns": 6636928,
+      "minResourceFee": "6157816",
+      "pass": true
+    },
+    {
+      "name": "A pays 4 XLM (per-payment unit cap 3)",
+      "expected": "5224",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5224 PerTxUnitLimitExceeded",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5224) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A pays 1 XLM to an unlisted recipient",
+      "expected": "5212",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5212 RecipientNotAllowed",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5212) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A pays 1 unit of a non-allowed token (disposable test asset)",
+      "expected": "5211",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5211 TokenNotAllowed",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5211) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A approves a spender (only plain transfers allowed)",
+      "expected": "5205",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5205 NotAllowed",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5205) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A tries an admin change (add its key to the admin rule)",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5205 NotAllowed",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5205) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A tries to use the admin rule id",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3002",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3002) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "admin mistake: A's key copied onto a new policy-less rule (passkey + ML-DSA)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "7aa3177c3b4aaa02d40d71d4a3f632cbb4576c8f806c098ff8864c964b763558",
+      "cpuInsns": 9397741,
+      "minResourceFee": "586952",
+      "pass": true
+    },
+    {
+      "name": "A uses the copied rule to pay an unlisted recipient -> WrongRule (v6)",
+      "expected": "5228",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5228 WrongRule",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5228) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "A uses the copied rule for an admin change -> WrongRule (v6)",
+      "expected": "5228",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5228 WrongRule",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5228) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "owner removes the copied rule (passkey + ML-DSA)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "c633d2bce3d313e4cdb4fe79e4cbdeb3d1eebfce740ed6f39e8ae332f41f69dc",
+      "cpuInsns": 8545832,
+      "minResourceFee": "27739",
+      "pass": true
+    },
+    {
+      "name": "A pays 3 XLM (A total 4 of 5 XLM-worth)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "400d78e1b938ed663b5d199c4b375b364d7f485baa544330a211e4909e4a6edd",
+      "cpuInsns": 6691590,
+      "minResourceFee": "790935",
+      "pass": true
+    },
+    {
+      "name": "A pays 2 XLM (A daily USD limit: 6 > 5)",
+      "expected": "5214",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5214 AgentDailyLimitExceeded",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5214) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "human escalation: owner pays 2 XLM with passkey + ML-DSA (exact call signed)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "0276ab4705b5f08933abcb4a7bf21f5b23e42dbb4c61f27fc5a24bd7c3cc54e3",
+      "cpuInsns": 7786532,
+      "minResourceFee": "27709",
+      "pass": true
+    },
+    {
+      "name": "A pays 1 stroop (to replay)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "056d567ec7cc9b212869f7352ec8e67735e227e22e5d8bb1e9d015680eeea4cb",
+      "pass": true
+    },
+    {
+      "name": "replay of A's signed authorization",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Auth#ExistingValue"
+      ],
+      "raw": "simulate(signed):  HostError: Error(Auth, ExistingValue)",
+      "pass": true
+    },
+    {
+      "name": "concurrent: C pays 3 XLM",
+      "expected": "any",
+      "outcome": "rejected",
+      "evidence": "failed-on-chain",
+      "hash": "2bee96c858760dfebd4e655c29bc51ccb583f1ea6d98dcd52400a96d44e5ca26",
+      "errors": [],
+      "raw": "tx failed 2bee96c858760dfebd4e655c29bc51ccb583f1ea6d98dcd52400a96d44e5ca26",
+      "pass": true
+    },
+    {
+      "name": "concurrent: B pays 3 XLM",
+      "expected": "any",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "0f639996b5413a7a2e36c120cbb84c0b4a478f441d0a4c9c37a9e7e03ad296e9",
+      "cpuInsns": 6704109,
+      "minResourceFee": "5696991",
+      "pass": true
+    },
+    {
+      "name": "shared pool holds under concurrency: at most one of the two succeeds",
+      "expected": "1 success + 1 pool refusal",
+      "outcome": "1 success",
+      "evidence": "derived",
+      "pass": true
+    },
+    {
+      "name": "emergency: passkey ALONE suspends all agents",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "6b87e6b1c17c1ed1da18ae125ca3d71316ad7c152b96d9ad22a0ef955eda2e7e",
+      "cpuInsns": 5538039,
+      "minResourceFee": "927887",
+      "pass": true
+    },
+    {
+      "name": "A pays 0.1 XLM while suspended",
+      "expected": "5222",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5222 Suspended",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5222) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "emergency rule: passkey alone tries agent-policy.resume (rule only covers agent-brake)",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3002",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3002) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "emergency rule: passkey alone tries agent-policy.set_pool_limit",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3002",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3002) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "emergency rule: passkey alone tries a token transfer",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3002",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3002) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "emergency rule: passkey alone tries add_signer",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3007"
+      ],
+      "raw": "simulate: HostError: Error(Contract, #3007)",
+      "pass": true
+    },
+    {
+      "name": "emergency rule with passkey + ML-DSA (extra signer) is refused by OZ",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3016",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3016) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "owner resumes agents with passkey + ML-DSA",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "59c4f123f9fea940863da06fed288714e97e4b86f1358c4d94b4f9c81636441d",
+      "cpuInsns": 8664861,
+      "minResourceFee": "436963",
+      "pass": true
+    },
+    {
+      "name": "A pays 0.2 XLM after resume (pool nearly used by the concurrent payment)",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "df6aa3384a8151bbb6fb11fedc4dd90ec71ee64d8f178240321974536068e020",
+      "cpuInsns": 6880851,
+      "minResourceFee": "791221",
+      "pass": true
+    },
+    {
+      "name": "emergency: passkey alone revokes agent B",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "0570018a7f26810e8d84c72872bde77707c31055ef45e3e05cfda62b157fa1ff",
+      "cpuInsns": 5534682,
+      "minResourceFee": "120888",
+      "pass": true
+    },
+    {
+      "name": "revoked B pays 0.1 XLM (its key no longer verifies)",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3003",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3003) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "expired C pays 0.1 XLM",
+      "expected": "5220",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#5220 Expired",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #5220) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "owner DETACHES agent-policy from C's rule (the F2 mistake), passkey + ML-DSA",
+      "expected": "success",
+      "outcome": "success",
+      "evidence": "confirmed",
+      "hash": "7a00b1f9b879f49f084a6432ed157a3cdc36d85a9e8e86a726e91159cfc28735",
+      "cpuInsns": 9723386,
+      "minResourceFee": "1474880",
+      "pass": true
+    },
+    {
+      "name": "F2: C (now a policy-less Default rule) tries add_signer -> key no longer verifies",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3003",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3003) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    },
+    {
+      "name": "F2: C tries to move 10 XLM -> key no longer verifies",
+      "expected": "rejected",
+      "outcome": "rejected",
+      "evidence": "rejected-simulation",
+      "errors": [
+        "Contract#3003",
+        "Auth#InvalidAction"
+      ],
+      "raw": "simulate(signed): Error(Contract, #3003) HostError: Error(Auth, InvalidAction)",
+      "pass": true
+    }
+  ]
+}

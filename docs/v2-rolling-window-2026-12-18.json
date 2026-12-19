@@ -1,0 +1,21 @@
+{
+ "prepare": {
+  "date": "2026-12-18T14:32:42.616Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (Keychain test key), not a device",
+  "account": "CA2MND42MFFWXUHORTINAWN7E4O32NNFR5STJGNEKDV5M5IL2UY4YZVJ",
+  "ruleId": 1,
+  "policy": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+  "limits": {
+   "usd": 5,
+   "xlmUnits": 5
+  },
+  "deployHash": "6bf2a557ad884ca71943136971fd29aef3725f5ea76f0fd4a1aa96f428367569",
+  "addRuleHash": "c1a48231a155393c3d9753b8822f98ed96d822071bb908a5d4f375a324d2beaa",
+  "spendHash": "c084da1754a94488c5004d7c2fd7f7d275a6b928dcb9988d88c34c0bb6209ff7",
+  "spentUnits": 4.5,
+  "spendTimestamp": 1797604360,
+  "withinWindowRefusal": 5114,
+  "checkAfter": "2026-12-19T14:33:40.000Z"
+ }
+}

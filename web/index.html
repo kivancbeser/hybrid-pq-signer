@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+  <!-- Same policy as the vercel.json header, for hosts that cannot send headers (GitHub Pages). frame-ancestors is ignored in a meta tag. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gjHP0ckueC0r+HrSkbsouTQw6fuiarkiKvrI++ouaBs='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hybrid PQ Signer — Upgrade security. Keep your account.</title>
 <meta name="description" content="Adaptive post-quantum security infrastructure for Stellar smart accounts. Scan, upgrade in place, protect high-value transactions. Testnet beta, unaudited.">
@@ -26,7 +28,7 @@
 </script>
 </head>
 <body>
-<div class="banner" role="note">Testnet Beta · Developer Preview · Unaudited · Do not use real funds</div>
+<div class="banner" role="note">Experimental v0.3.0-alpha.1 · Testnet only · Unaudited · Do not use real funds</div>
 
 <header class="top">
   <div class="brand">
@@ -37,6 +39,7 @@
     <button role="tab" id="tabbtn-dashboard" aria-controls="tab-dashboard" data-tab="dashboard" aria-selected="true">Dashboard</button>
     <button role="tab" id="tabbtn-demo" aria-controls="tab-demo" data-tab="demo">Guided demo</button>
     <button role="tab" id="tabbtn-upgrade" aria-controls="tab-upgrade" data-tab="upgrade">Scan &amp; upgrade</button>
+    <button role="tab" id="tabbtn-console" aria-controls="tab-console" data-tab="console">Security Console <small class="exp">exp</small></button>
     <button role="tab" id="tabbtn-developers" aria-controls="tab-developers" data-tab="developers">Developers</button>
     <button role="tab" id="tabbtn-about" aria-controls="tab-about" data-tab="about">About</button>
   </nav>
@@ -84,29 +87,38 @@
 
     <article class="card" id="card-policy">
       <header><h2>Security policy</h2><span class="pill" id="pol-state">inactive</span></header>
-      <div class="meter" id="meter" role="progressbar" aria-label="Passkey-only allowance used (rolling 24 h)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
+      <div class="seg" role="radiogroup" aria-label="Policy version">
+        <label><input type="radio" name="pv" value="2" checked><span><b>v2 · Dual limit</b><small>shared USD + per-token caps</small></span></label>
+        <label><input type="radio" name="pv" value="1"><span><b>v1 · USD only</b><small>legacy, still supported</small></span></label>
+      </div>
+      <div class="sub">Shared USD allowance <small id="pol-ver" class="fine"></small></div>
+      <div class="meter" id="meter" role="progressbar" aria-label="Passkey-only USD allowance used (rolling 24 h)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
       <div class="kpis">
         <div><span>Used (24h)</span><b id="pol-used">—</b></div>
         <div><span>Remaining</span><b id="pol-left">—</b></div>
         <div><span>Allowance</span><b id="pol-limit">—</b></div>
       </div>
+      <div id="tok-limits" class="toklimits" aria-label="Per-token limits"></div>
+      <div id="oracle-health" class="oracle" aria-label="Oracle health"></div>
       <p class="fine" id="pol-window">The contract enforces a <b>rolling 24-hour window</b>: each payment counts for exactly 24 hours after it was made, so there is no midnight reset.</p>
-      <div class="rules">
+      <div class="rules" id="pol-rules">
         <div><span class="tag pq">Rule <i id="hybrid-rule-id">0</i> · Default</span> Passkey <b>+</b> ML-DSA · anything, incl. admin &amp; upgrades</div>
-        <div><span class="tag pk">Rule <i id="rule-id">–</i> · XLM transfers</span> Passkey only · while within the USD allowance</div>
       </div>
-      <form id="form-limit" class="inline">
-        <label>Allowance (USD / 24h)<input id="limit" type="number" value="2" min="0.1" step="0.1" inputmode="decimal"></label>
+      <form id="form-limit" class="limits">
+        <label>Shared USD / 24h<input id="limit" type="number" value="2" min="0.1" step="0.1" inputmode="decimal"></label>
+        <label class="v2only">XLM cap / 24h<input id="cap-xlm" type="number" value="10" min="0.1" step="0.1" inputmode="decimal"></label>
+        <label class="v2only chk"><span><input type="checkbox" id="en-usdc" aria-label="Enable USDC (experimental)"> USDC cap / 24h <span class="pill warn" title="USDC transfers not yet verified on testnet">exp.</span></span><input id="cap-usdc" type="number" value="1" min="0.1" step="0.1" inputmode="decimal" disabled></label>
         <button id="btn-limit" class="secondary" type="submit" disabled>Enable · hybrid sign</button>
       </form>
-      <p class="fine">Policy changes are admin actions: they always need passkey + ML-DSA. Changing the allowance replaces the rule (2 transactions) and starts a new spending history.</p>
+      <div id="mig" class="mig" hidden></div>
+      <p class="fine">Policy changes are admin actions: they always need passkey + ML-DSA. A policy forgets its spending history when its last rule is removed, so <b>changing limits or migrating v1 → v2 is only offered once the 24-hour window is empty</b> (checked by this app and the SDK, not by the chain). Existing accounts are never migrated automatically.</p>
     </article>
 
     <article class="card span2" id="card-pay">
-      <header><h2>Send payment</h2><span class="pill">XLM · testnet</span></header>
-      <form id="form-pay" class="pay" onsubmit="return false">
+      <header><h2>Send payment</h2><span class="pill">testnet</span></header>
+      <form id="form-pay" class="pay">
         <label>Recipient<input id="to" placeholder="G… or C… (default: demo fee payer)" autocomplete="off" spellcheck="false"></label>
-        <label>Amount (XLM)<input id="amount" type="number" value="5" min="0.0000001" step="any" inputmode="decimal"></label>
+        <label>Amount<span class="amt"><input id="amount" type="number" value="5" min="0.0000001" step="any" inputmode="decimal"><select id="asset" aria-label="Asset"><option value="XLM">XLM</option><option value="USDC">USDC · experimental</option></select></span></label>
       </form>
       <div class="preview" id="preview">
         <div class="pv-head"><span>Security preview</span><b id="pv-usd">—</b></div>
@@ -163,7 +175,7 @@
         <li data-k="create"><span class="st">Existing wallet: create a passkey-only account and pay 20 XLM with the passkey alone <small>1 Touch ID</small></span><button class="secondary" data-legacy="create">Create</button></li>
         <li data-k="add"><span class="st"><b>Add</b> a hybrid admin rule (passkey + ML-DSA). Nothing is removed yet <small>1 Touch ID · authorized by the existing passkey</small></span><button class="secondary" data-legacy="add">Add</button></li>
         <li data-k="test"><span class="st"><b>Test</b> the ML-DSA key: a corrupted signature must fail, the real one moves 1 stroop <small>2 Touch ID</small></span><button class="secondary" data-legacy="test">Test</button></li>
-        <li data-k="protect"><span class="st"><b>Protect</b>: add the passkey-only USD allowance rule <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="protect">Protect</button></li>
+        <li data-k="protect"><span class="st"><b>Protect</b>: add the passkey-only allowance rule — <select id="legacy-pv" aria-label="Policy version for the upgrade"><option value="2">v2 dual limit (2 USD shared · 10 XLM cap)</option><option value="1">v1 USD only (2 USD)</option></select> <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="protect">Protect</button></li>
         <li data-k="tighten"><span class="st"><b>Tighten</b>: remove the old passkey-only admin rule, only after the test passed <small>1 Touch ID + ML-DSA</small></span><button class="secondary" data-legacy="tighten">Tighten</button></li>
         <li data-k="use"><span class="st">Use the upgraded account on the Dashboard and in the Guided demo</span><button class="secondary" data-legacy="use">Switch</button></li>
       </ol>
@@ -190,6 +202,120 @@ await getAllowance(client, policy, account);                              // rem
 </section>
 
 <!-- ============================================================ DEVELOPERS -->
+<section id="tab-console" role="tabpanel" aria-labelledby="tabbtn-console" class="tab">
+  <div class="hero">
+    <h1>Security Console <em>· v0.3.0 research build</em></h1>
+    <p>Read-only view of a smart account's security, plus a simulator for delegated AI-agent spending. This page never signs or sends anything. Every panel says where its data comes from:
+      <span class="src chain">On-chain</span> read from Stellar testnet just now ·
+      <span class="src sim">Simulated</span> computed in this browser ·
+      <span class="src exp">Experimental</span> contracts deployed to separate testnet addresses; unaudited.</p>
+  </div>
+  <nav class="connav" aria-label="Console sections">
+    <button type="button" data-scroll="con-sec-overview">Overview</button>
+    <button type="button" data-scroll="con-sec-spending">Spending protection</button>
+    <button type="button" data-scroll="con-sec-agents-live">AI agents</button>
+    <button type="button" data-scroll="con-sec-demo">Agent demo</button>
+    <button type="button" data-scroll="con-sec-sim">Policy simulator</button>
+    <button type="button" data-scroll="con-sec-history">Activity</button>
+    <button type="button" data-scroll="con-sec-dev">Developers</button>
+    <button type="button" data-scroll="con-sec-limits">Security &amp; limitations</button>
+  </nav>
+  <div class="card conbar">
+    <label>Smart account (C…)<input id="con-input" spellcheck="false" autocomplete="off" placeholder="C…"></label>
+    <label class="chk"><input type="checkbox" id="con-deep"> Deep scan (search recent token approvals; slower)</label>
+    <button id="con-load" class="primary">Scan</button>
+    <button id="con-example" type="button" class="ghost" title="Read-only: the smart account from the latest recorded testnet run. No keys, no funds needed.">Try the example account</button>
+  </div>
+    <p class="fine">The example is the account from the recorded test run. It shows <b>unprotected</b> on purpose: the run left an agent rule without its policy, and its emergency rule needs only the passkey.</p>
+  <div class="grid">
+    <article class="card" id="con-sec-overview">
+      <header><h2>Account security overview</h2><span class="src chain">On-chain</span></header>
+      <div class="addr"><code id="con-acct">—</code><a class="icon" id="con-acct-link" target="_blank" rel="noopener" aria-disabled="true" title="Open in Stellar Expert" aria-label="Open in Stellar Expert">↗</a></div>
+      <div id="con-overview"><p class="fine">Open this tab to scan.</p></div>
+    </article>
+    <article class="card" id="con-sec-spending">
+      <header><h2>Human-managed spending policies</h2><span class="src chain">On-chain</span></header>
+      <div id="con-budgets"></div>
+      <h3>Oracle health</h3>
+      <div id="con-oracle"><p class="fine">Reading Reflector…</p></div>
+    </article>
+    <article class="card span2">
+      <header><h2>Authorization rules · expiration</h2><span class="src chain">On-chain</span></header>
+      <div id="con-rules" class="scrollx"></div>
+    </article>
+    <article class="card span2" id="con-sec-agents-live">
+      <header><h2>AI agents on this account</h2><span><span class="src chain">On-chain</span> <span class="src exp">Experimental</span></span></header>
+      <p class="fine">Agent rules found on the scanned account that use agent-policy v6 (experimental testnet deployment, unaudited). Limits, recipients, expiry and budgets are read from the contract.</p>
+      <div id="con-agents-live"><p class="fine">Scan an account to see its agents.</p></div>
+    </article>
+    <article class="card span2" id="con-sec-demo">
+      <header><h2>Agent demo · recorded testnet run</h2><span><span class="src chain">Recorded on-chain</span> <span class="src exp">Experimental</span></span></header>
+      <p class="fine">A replay of the last end-to-end run on Stellar testnet: a human gives an AI agent a budget, a per-payment cap, allowed recipients and assets and an expiry, then the agent pays, is refused, is escalated to the human, is suspended and is revoked. Every <b>confirmed</b> step links to its transaction. <b>Rejected</b> steps were refused when the signed transaction was simulated, so they were never submitted and have no hash. The passkey in this run is a <b>software P-256 WebAuthn key, not Touch ID</b>.</p>
+      <div id="con-demo"><p class="fine">Loading the recorded run…</p></div>
+    </article>
+    <article class="card span2" id="con-sec-history">
+      <header><h2>Transaction history</h2><span class="src chain">On-chain</span></header>
+      <div id="con-history" class="scrollx"></div>
+    </article>
+    <article class="card">
+      <header><h2>Agent permissions (sandbox)</h2><span><span class="src sim">Simulated</span> <span class="src exp">Experimental</span></span></header>
+      <p class="fine">Sandbox: try delegation settings here without touching the chain: per-payment caps, rolling 24 h caps, a pool shared by all agents, allowed tokens, a recipient allow-list, expiry, revocation and an emergency stop. (Nothing here is on-chain; the real agents of a scanned account are shown under "AI agents on this account".) These sandbox agents are a model kept in this browser.</p>
+      <div id="con-agents"></div>
+    </article>
+    <article class="card" id="con-sec-sim">
+      <header><h2>Spending policy simulator</h2><span class="src sim">Simulated</span></header>
+      <p class="fine">Read-only. Explains, check by check in the contract's order, whether the agent rule would allow a payment, refuse it, or leave it to the owner (passkey + ML-DSA). Uses the live Reflector price.</p>
+      <form id="sim-form" class="simform">
+        <label>Agent<select id="sim-agent"></select></label>
+        <label>Token<select id="sim-token"></select></label>
+        <label class="wide">Recipient<input id="sim-to" list="sim-recipients" spellcheck="false" placeholder="G… or C…"><datalist id="sim-recipients"></datalist></label>
+        <label>Amount<input id="sim-amount" inputmode="decimal" value="10"></label>
+        <label>Call<select id="sim-fn"><option>transfer</option><option>approve</option><option>transfer_from</option></select></label>
+        <div class="row wide"><button class="primary">Simulate</button><button type="button" class="ghost" id="sim-apply" disabled title="Adds an allowed payment to the simulated budgets">Record in simulation</button></div>
+      </form>
+      <div id="sim-config"></div>
+      <div id="sim-out" aria-live="polite"></div>
+    </article>
+    <article class="card span2">
+      <header><h2>Who can authorize what</h2><span class="src exp">Experimental design</span></header>
+      <div id="con-matrix" class="scrollx"></div>
+      <p class="fine">Tighten-only actions (suspend, revoke) can be allowed to the passkey alone through an emergency rule that can reach only agent-brake, a contract whose only functions are suspend and revoke; everything that loosens a limit needs passkey + ML-DSA. The agent never receives either key. Token approvals that already exist bypass every policy: the scanner lists the ones it can find.</p>
+    </article>
+    <article class="card span2" id="con-sec-dev">
+      <header><h2>Developer integration</h2><span class="src exp">SDK · not published to npm</span></header>
+      <div class="devgrid">
+        <div><h3>Scan an account</h3><pre><code>import { createClient, inspectAccount, authorizationProfile } from 'hybrid-pq-signer';
+const client = createClient({ readSource: 'G…' });
+const i = await inspectAccount(client, 'C…', { mode: 'deep' });
+console.log(i.scan.status, authorizationProfile(i));</code></pre></div>
+        <div><h3>Delegate to an AI agent</h3><pre><code>const ruleId = await nextContextRuleId(client, account);
+const keyData = boundAgentKeyData({ publicKey, ruleId, account });
+const plan = planAgentDelegation({ agentPolicy, account, ruleId,
+  agentSigner: { verifier: agentPolicy, keyData }, config, validUntilLedger });
+// sign plan.steps with passkey + ML-DSA (admin rule)</code></pre></div>
+        <div><h3>Simulate before paying</h3><pre><code>const st = await readAgentState(client, agentPolicy, account, ruleId);
+const r = simulateAgentPayment(st, { token, to, amount: '1.5' });
+// r.decision: 'allow' | 'needs-human' | 'reject', r.checks[]</code></pre></div>
+        <div><h3>Emergency stop (passkey alone)</h3><pre><code>const call = planEmergencyCall({ agentBrake, account,
+  emergencyRuleId, action: 'suspend' });
+// resume needs passkey + ML-DSA: planResumeAgents(...)</code></pre></div>
+      </div>
+      <p class="fine">Local MCP server (read-only, no keys): <code>node sdk/mcp/server.mjs</code> · deterministic agent example: <code>node sdk/examples/agent-mcp-deterministic.mjs</code>. See the repository docs for setup.</p>
+    </article>
+    <article class="card span2" id="con-sec-limits">
+      <header><h2>Security &amp; limitations</h2></header>
+      <ul class="small">
+        <li><b>Testnet only, not audited.</b> The reviews so far were done by AI agents, not by an independent security firm.</li>
+        <li>Payments within a passkey-only allowance or an agent's limits are <b>not post-quantum protected</b>; only rules that require ML-DSA are.</li>
+        <li>The agent module (agent-policy v6, agent-brake) is an <b>experimental testnet deployment</b>. USD limits trust the Reflector oracle within a price band and a maximum price age.</li>
+        <li>Token approvals (SEP-41 <code>approve</code>) let a spender move funds outside every policy; the scanner searches them, but the public RPC keeps only about 7 days of events.</li>
+        <li>In the demo the ML-DSA key and a fee-payer secret are kept in this browser (testnet convenience). Real use needs separate custody for the ML-DSA key.</li>
+        <li>Automated runs use a software passkey; results from a physical Touch ID run are recorded separately.</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
 <section id="tab-developers" role="tabpanel" aria-labelledby="tabbtn-developers" class="tab">
   <div class="hero sm"><h1>Integrate the policy</h1><p>Any OpenZeppelin <code>stellar-accounts</code> 0.8 smart account can use it. No changes to the account contract.</p></div>
   <div class="grid">
@@ -237,6 +363,22 @@ signAuthEntry(entry, {
       <p class="fine">Reference client: <code>scripts/lib/hybrid.mjs</code> and <code>web/lib.js</code> (auth digest, AuthPayload, WebAuthn data, invocation check before signing).</p>
     </article>
     <article class="card span2">
+      <h2>3 · Dual limit (v2), limit changes and migration</h2>
+<pre><code>import { inspectAccount, planAllowanceChange, planPolicyMigration, assertPlanCurrent, dualLimitParams, V2_ASSETS, POLICY_VERSIONS } from 'hybrid-pq-signer-sdk';
+const v2 = POLICY_VERSIONS[2].address, xlm = V2_ASSETS.XLM;
+const params = dualLimitParams({ oracle: REFLECTOR, token: xlm.token, asset: 'XLM', dailyLimitUsd: '2', dailyLimitUnits: '10', priceBandUsd: xlm.band });
+for (;;) {                                                   // install or change limits, one step at a time
+  const acct = await inspectAccount(client, account, { mode: 'quick' });
+  const [step] = planAllowanceChange(acct, { passkey, mldsa, policy: v2, dailyLimitUsd: 2, tokens: [{ token: xlm.token, dailyLimitUnits: 10, params }] });
+  if (!step) break;
+  await assertPlanCurrent(client, account, step);           // also re-checks the budget-reset guard
+  await client.invokeAsAccount({ feePayer, account, ...step, signers: [passkey, mldsa] });
+}
+// v1 -&gt; v2: user-initiated only. Throws err.code === 'BUDGET_RESET' (err.retryAfter) while the v1 window holds spends.
+planPolicyMigration(acct, { passkey, mldsa, token: xlm.token, toPolicy: v2, params, resume: true });</code></pre>
+      <p class="fine"><b>On-chain</b> (policy contract): shared USD budget, per-token unit cap, price band and freshness, refused attempts consume nothing, different limits under one policy refused (#5104), every rule change needs passkey + ML-DSA. <b>Off-chain only</b> (SDK, scanner, this app): refusing a second allowance policy (v1 + v2 limits would add up), the budget-reset guard for limit changes and migration, the authorization preview.</p>
+    </article>
+    <article class="card span2">
       <h2>Testnet contracts</h2>
       <table class="contracts" id="contracts"></table>
     </article>
@@ -277,7 +419,7 @@ signAuthEntry(entry, {
         <li>The oracle is trusted: a wrong low price raises the effective allowance.</li>
         <li>At most 64 passkey-only payments per 24h.</li>
         <li>The demo keeps the ML-DSA key in browser storage. Real wallets need separate custody and recovery.</li>
-        <li>Testnet only, unaudited. An independent review found no critical issues; that is not an audit.</li>
+        <li>Testnet only, unaudited. AI-assisted reviews (not independent, not an audit) found no open critical issues.</li>
       </ul>
     </article>
     <article class="card span2">
@@ -291,5 +433,6 @@ signAuthEntry(entry, {
 <footer class="foot">Hybrid PQ Signer · open source (MIT) · Stellar Testnet Beta · unaudited · <a href="https://github.com/kivancbeser/hybrid-pq-signer" target="_blank" rel="noopener">Source</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">Getting started</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/docs/EVIDENCE.md" target="_blank" rel="noopener">Testnet evidence</a> · <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/main/SECURITY.md" target="_blank" rel="noopener">Security &amp; limitations</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
+<script type="module" src="console.js"></script>
 </body>
 </html>

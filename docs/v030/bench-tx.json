@@ -1,0 +1,272 @@
+{
+  "checked": "2026-12-18T19:37:17.083Z",
+  "report": "docs/v030/e2e-agent-testnet-2026-12-18T170754.json",
+  "rows": [
+    {
+      "name": "agentPolicy upload",
+      "hash": "0c9080dc68f457b5881e062af4ae3737f4b8812ba0bb95a7db3e9fc732accab1",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317875,
+      "envelopeBytes": 32144,
+      "feeChargedStroops": 127661248,
+      "declared": {
+        "instructions": 27932433,
+        "diskReadBytes": 0,
+        "writeBytes": 32012
+      }
+    },
+    {
+      "name": "agentPolicy deploy",
+      "hash": "c3a2eaaa27e36aa33b146e6a3d88adeab0a1ff8b1b911704f34542ef8a8ab668",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317876,
+      "envelopeBytes": 516,
+      "feeChargedStroops": 69353,
+      "declared": {
+        "instructions": 1062257,
+        "diskReadBytes": 0,
+        "writeBytes": 104
+      }
+    },
+    {
+      "name": "fnGuardPolicy upload",
+      "hash": "9e439516d2c267cfd028eaea9b1ba0ad1d258836e68ba8342b613efc135b98cd",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317745,
+      "envelopeBytes": 11760,
+      "feeChargedStroops": 39211387,
+      "declared": {
+        "instructions": 10797650,
+        "diskReadBytes": 0,
+        "writeBytes": 11628
+      }
+    },
+    {
+      "name": "fnGuardPolicy deploy",
+      "hash": "9c34ce2efcc7b44ca3b216a5b833f9a59e488a8985ad27f20fb15f1a5079e8f3",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317747,
+      "envelopeBytes": 516,
+      "feeChargedStroops": 69194,
+      "declared": {
+        "instructions": 767465,
+        "diskReadBytes": 0,
+        "writeBytes": 104
+      }
+    },
+    {
+      "name": "owner adds agent A (Default rule, agent-policy, bound verifier) with passkey + ML-DSA",
+      "hash": "c74756159351214a4206ad4584ca4dfbc4067abdc2796ffc49871bdb63bea942",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317950,
+      "envelopeBytes": 8612,
+      "feeChargedStroops": 4007768,
+      "declared": {
+        "instructions": 12338003,
+        "diskReadBytes": 0,
+        "writeBytes": 3052
+      }
+    },
+    {
+      "name": "owner adds agent B (same shared pool)",
+      "hash": "bc87dbb7f5e37c64ac093461918a17e3a48c15ba761270b8c849530f0f80f30e",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317951,
+      "envelopeBytes": 8612,
+      "feeChargedStroops": 1656038,
+      "declared": {
+        "instructions": 12370541,
+        "diskReadBytes": 0,
+        "writeBytes": 2916
+      }
+    },
+    {
+      "name": "owner adds agent C with a 4-minute delegation lifetime",
+      "hash": "87216cb8fa66422b678526e753b4dab06ad6bee5fa8c636789a8a3ac15dc55cb",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317952,
+      "envelopeBytes": 8612,
+      "feeChargedStroops": 1377285,
+      "declared": {
+        "instructions": 12367596,
+        "diskReadBytes": 0,
+        "writeBytes": 2916
+      }
+    },
+    {
+      "name": "owner adds the passkey-only emergency rule (fn-guard: suspend, revoke)",
+      "hash": "e4b71f3e4f837bbc5a4ad23fcbc78afe498448d1b2e6d5d2a0b6fe1fff1de300",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317953,
+      "envelopeBytes": 6904,
+      "feeChargedStroops": 912409,
+      "declared": {
+        "instructions": 9938106,
+        "diskReadBytes": 0,
+        "writeBytes": 1584
+      }
+    },
+    {
+      "name": "A pays 1 XLM to the allowed merchant",
+      "hash": "2d09e4fbd616bc08a41b1c789694ce422100f35c5f62eb087f2d8e6cea901463",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317954,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 5141083,
+      "declared": {
+        "instructions": 5676481,
+        "diskReadBytes": 144,
+        "writeBytes": 1468
+      }
+    },
+    {
+      "name": "A pays 3 XLM (A total 4 of 5 XLM-worth)",
+      "hash": "e0258f00e3f8a005ebab78f7787a4ff481f32815a7a9ee466c3e5a509b598d1e",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317956,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 658395,
+      "declared": {
+        "instructions": 5732889,
+        "diskReadBytes": 144,
+        "writeBytes": 1708
+      }
+    },
+    {
+      "name": "human escalation: owner pays 2 XLM with passkey + ML-DSA (exact call signed)",
+      "hash": "9f13fe20125c13d58bfb45e2dcd8f2f1992468797ae961595dfea2fddef1022e",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317957,
+      "envelopeBytes": 5748,
+      "feeChargedStroops": 22185,
+      "declared": {
+        "instructions": 7786532,
+        "diskReadBytes": 144,
+        "writeBytes": 440
+      }
+    },
+    {
+      "name": "A pays 1 stroop (to replay)",
+      "hash": "c02639f6dc4d4d2bc6b322698b5bcf42432a2f1a0187d9bb97faf3e559316ec3",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317958,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 658518,
+      "declared": {
+        "instructions": 5800357,
+        "diskReadBytes": 144,
+        "writeBytes": 1948
+      }
+    },
+    {
+      "name": "concurrent: B pays 3 XLM",
+      "hash": "c3176facb0e5c1c2e9c302ae58364dde51dff88d6feb95ebb4a50774ed88aa60",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317959,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 4756153,
+      "declared": {
+        "instructions": 5743662,
+        "diskReadBytes": 144,
+        "writeBytes": 1708
+      }
+    },
+    {
+      "name": "concurrent: C pays 3 XLM",
+      "hash": "fd475c959ac1e99e4400c0d8358b1b4d7f83ce536b55835f6e6af17e43ee7dbe",
+      "expected": "FAILED",
+      "status": "FAILED",
+      "ledger": 6317959,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 16431,
+      "declared": {
+        "instructions": 5743662,
+        "diskReadBytes": 144,
+        "writeBytes": 1708
+      }
+    },
+    {
+      "name": "emergency: passkey ALONE suspends all agents",
+      "hash": "727b43b57df8f7ad2a38676e9828aec41ec08ba2d7ab795f79242515d5392b6c",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317960,
+      "envelopeBytes": 1888,
+      "feeChargedStroops": 2060646,
+      "declared": {
+        "instructions": 6403532,
+        "diskReadBytes": 0,
+        "writeBytes": 208
+      }
+    },
+    {
+      "name": "owner resumes agents with passkey + ML-DSA",
+      "hash": "a1fcc7c1e3ae42f730162c1987ff1e7acc14341999bbc4131b1c8b4082db2e54",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317962,
+      "envelopeBytes": 5620,
+      "feeChargedStroops": 19723,
+      "declared": {
+        "instructions": 8165850,
+        "diskReadBytes": 0,
+        "writeBytes": 72
+      }
+    },
+    {
+      "name": "A pays 0.2 XLM after resume (pool nearly used by the concurrent payment)",
+      "hash": "9d27dfab32205807c3065ead2d646a3c5a2900ecfd8dbfcfd6344ff9ea798d00",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317963,
+      "envelopeBytes": 2280,
+      "feeChargedStroops": 658676,
+      "declared": {
+        "instructions": 5893451,
+        "diskReadBytes": 144,
+        "writeBytes": 2268
+      }
+    },
+    {
+      "name": "emergency: passkey alone revokes agent B",
+      "hash": "03afb1adb8856ca4378618fe39353a50511999103b0d965e52c7456d336c11e4",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6317964,
+      "envelopeBytes": 2028,
+      "feeChargedStroops": 387213,
+      "declared": {
+        "instructions": 6652826,
+        "diskReadBytes": 0,
+        "writeBytes": 1088
+      }
+    },
+    {
+      "name": "owner DETACHES agent-policy from C's rule (the F2 mistake), passkey + ML-DSA",
+      "hash": "aed943902bb026b84a5b7467c1a10edb27dfd04469c04bfb4825fd33c218a91b",
+      "expected": "SUCCESS",
+      "status": "SUCCESS",
+      "ledger": 6318003,
+      "envelopeBytes": 6240,
+      "feeChargedStroops": 1231326,
+      "declared": {
+        "instructions": 9686430,
+        "diskReadBytes": 0,
+        "writeBytes": 1204
+      }
+    }
+  ]
+}

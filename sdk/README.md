@@ -44,6 +44,8 @@ for (;;) {
 | Evidence | `testEvidence({ account, ruleId, signers, hash })`, `verifyTestEvidence(client, evidence)` (checks the transaction on-chain) |
 | Stage safety | `assertPlanCurrent(client, account, step)` — call before every step |
 | Policy v1 → v2 | `planPolicyMigration(inspection, { passkey, mldsa, token, toPolicy, params })` → `migrate-remove` then `migrate-add` |
+| Install / change limits | `planAllowanceChange(inspection, { passkey, mldsa, policy, dailyLimitUsd, tokens })` → one step at a time (`limit-remove`, `limit-add`) |
+| Budget-reset guard (off-chain) | `budgetResetRisks`, `assertNoBudgetReset`, `assertNoRecentSpends`; steps carry `guard`, re-checked by `assertPlanCurrent`. Errors have `code: 'BUDGET_RESET'` and `retryAfter` (unix s) |
 | Policy params | v1 `usdPolicyParams({ oracle, token, asset, dailyLimitUsd, maxPriceAge })` · v2 `dualLimitParams({ oracle, token, asset, tokenDecimals, dailyLimitUsd, dailyLimitUnits, priceBandUsd, maxPriceAge })` (exact decimal conversion) |
 | Allowances | `getAllowance(client, policy, account)` (v1 and v2, shared USD) · `getUnitAllowance(client, policy, account, token)` (v2 per-token units) |
 | Policy validation | `validatePolicyRule(client, account, rule)` — oracle identity and code, token/asset mapping, decimals, freshness, v2 band and unit budget |
@@ -62,7 +64,7 @@ for (;;) {
 | Limits | shared rolling-24 h USD | shared rolling-24 h USD **and** per-token rolling-24 h units **and** price sanity band |
 | Wrong low oracle price | can let more tokens through the USD limit | unit cap still holds; band refuses out-of-range prices |
 | Assets | XLM tested | XLM tested; USDC (Circle testnet) installed and priced on testnet, **spending experimental** until USDC transfers are verified |
-| Existing v1 accounts | keep working, unchanged | not migrated automatically: use `planPolicyMigration` |
+| Existing v1 accounts | keep working, unchanged | not migrated automatically: use `planPolicyMigration`, only once the v1 24-hour window is empty (a policy forgets its history with its last rule) |
 
 Never run v1 and v2 allowance rules side by side: their budgets are separate, so the classical signer's limits add
 up. The planner refuses it and the scanner reports `review`. Rules of the **same** v2 policy for different tokens

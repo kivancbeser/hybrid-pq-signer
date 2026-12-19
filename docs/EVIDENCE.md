@@ -242,6 +242,45 @@ Reflector during the run: XLM 0.1153 USD, USDC 0.99972 USD. USDC holder `GBZNNFC
 
 `docs/approvals-testnet-2026-12-18.json` (13/13: pre-upgrade approval survives, detected, passkey-alone revoke refused via both rules, revoked with passkey + ML-DSA) · `docs/stages-testnet-2026-12-18.json` (12/12: rule added between stages refused, evidence for another account, rule or key refused on-chain) · `docs/interop-manatee-testnet-2026-12-18.json` (Manatee's verifier in the hybrid rule).
 
+### 7.3 v2 in the web app (`docs/web-v2-lifecycle-2026-12-18.json`)
+
+Local build of this branch, driven through the UI by Playwright with Chrome's **virtual authenticator** (software
+passkey, not a device), Stellar testnet, 2026-12-18T14:51 UTC: **22/22 as expected** (second run, final build).
+Accounts: A `CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ` (new, v2), B `CBYKRTUW6VSSVUDNBWV6KPXVHBS2ZW25KHHIUH5EJOH6WNZXFMISDQZJ` (v1, migration blocked), C `CBOPNTV6E6STU3AQAXVNQEZNC6SOPTZNODOF4SMMP5OJQE2QDWUZI5WD`
+(v1 → v2), D `CBXDTBJ467OFK2LF6IB774FJOTVXZAWA6IM3JAN5QR3NKIPRVMSYA2HV` (passkey-only upgraded to v2). Transaction hashes for each account are in the report.
+
+| Step | Result |
+|---|---|
+| A: new account, v2 enabled from the UI (XLM + USDC rules, shared 2 USD, caps 10 XLM / 1 USDC) | PASS |
+| A: dashboard shows per-token caps and oracle health | PASS |
+| A: 2 XLM with the passkey alone (preview said passkey only) | PASS |
+| A: 9 XLM (≈1 USD, inside the USD allowance) previewed as ML-DSA because of the XLM cap | PASS |
+| A: same 9 XLM forced with the passkey alone → refused #5114 in simulation (not submitted) | PASS |
+| A: USDC payment disabled: account holds no testnet USDC (experimental, not claimed) | PASS |
+| A: limit change refused while the window holds spends (budget-reset guard, no transaction) | PASS |
+| A: guided scenario unit-cap | PASS |
+| A: guided scenario admin | PASS |
+| B: v1 still supported: new account with the USD-only policy | PASS |
+| B: v1 payment with the passkey alone | PASS |
+| B: migration v1 → v2 refused while v1 holds spends; no rule removed, still v1 | PASS |
+| C: account starts on v1 | PASS |
+| C: migration offered (window empty), never automatic | PASS |
+| C: migrated v1 → v2 (remove v1 first, then add v2; spend events re-checked before the add) | PASS |
+| C: payment under v2 after migration | PASS |
+| D: upgrade step create | PASS |
+| D: upgrade step add | PASS |
+| D: upgrade step test | PASS |
+| D: upgrade step protect | PASS |
+| D: upgrade step tighten | PASS |
+| D: upgraded account scans as rules protected with policy v2 (approvals not searched in a quick scan) | PASS |
+
+### 7.4 Rolling window (pending)
+
+Fixture `CA2MND42MFFWXUHORTINAWN7E4O32NNFR5STJGNEKDV5M5IL2UY4YZVJ` (`docs/v2-rolling-window-2026-12-18.json`): v2 rule with a 5 XLM cap, 4.5 XLM spent by the
+passkey alone (tx `c084da1754a94488c5004d7c2fd7f7d275a6b928dcb9988d88c34c0bb6209ff7`), 1 XLM more refused with #5114 inside the window.
+Verification (a real passkey-only 4.5 XLM payment that only fits once the old spend left the window) is possible
+after 2026-12-19T14:33:40.000Z (15:33 CET): `sh scripts/check-rolling-window.sh`. **Not yet verified.**
+
 ## 6. Local tests
 
 - `cargo test` in `contracts/ml-dsa-verifier` (6), `contracts/usd-tier-policy` (18) and `contracts/dual-limit-policy` (24)

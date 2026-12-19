@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-18T17:03:40.517Z",
+  "node": "v22.16.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "name": "simulateAgentPayment (allow)",
+      "calls": 100000,
+      "medianMicroseconds": 2.15
+    },
+    {
+      "name": "simulateAgentPayment (reject: recipient)",
+      "calls": 100000,
+      "medianMicroseconds": 2.18
+    },
+    {
+      "name": "scanAccount (8 rules, no trust data)",
+      "calls": 25000,
+      "medianMicroseconds": 1.6
+    }
+  ],
+  "wasm": {
+    "agent_policy.wasm": {
+      "bytes": 31909,
+      "sha256": "6d118bc943853c0aeee1b1c436a3df1995365c6db604964e9a759747cbd3f7b4"
+    },
+    "fn_guard_policy.wasm": {
+      "bytes": 11527,
+      "sha256": "137d2c538e4ecbba56670bb1594ec90d915ae1c78d73fcb44986a2298ca4c73a"
+    }
+  }
+}

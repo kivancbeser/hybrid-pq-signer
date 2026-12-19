@@ -67,6 +67,11 @@ export function classifyRule(rule, ledger, account, trust) {
   const others = rule.policies.filter((p) => !isAllowancePolicy(p));
   if (others.length)
     return { level: 'review', reason: `Has a policy this scanner does not know (${others.join(', ')}). With policies, OZ lets the policy decide which signers are enough, so ML-DSA may not be required.` };
+  // A rule with full (admin) scope, no policy and no known post-quantum signer gives its keys full control.
+  // This is also what an AI-agent rule becomes if its policy is detached (v0.3 review F2): report it as
+  // unprotected even when the verifier is unknown, never as a mere "review".
+  if (kinds.includes('unknown') && !hasPq && !rule.policies.length && isAdminScope(rule, account))
+    return { level: 'unprotected', reason: `No policy and no known post-quantum signer: these keys alone can authorize ${scope} (if the unknown verifier is not post-quantum).` };
   if (kinds.includes('unknown') && !hasPq)
     return { level: 'review', reason: 'Uses a signer verifier this scanner does not know; it cannot tell whether it is post-quantum.' };
   if (!rule.signers.length)
@@ -108,7 +113,11 @@ export function scanAccount(rules, count, ledger, account, trust) {
   // Two different allowance policies (e.g. v1 and v2) keep separate budgets: the classical signer could
   // spend both, so the effective allowance is their sum. Report it; migration must remove the old rule.
   const allowancePolicies = new Set(active.filter((r) => r.level === 'capped').flatMap((r) => r.rule.policies.filter(isAllowancePolicy)));
-  const multi = allowancePolicies.size > 1;
+  // Limits add up only when no single policy bounds every capped rule. Two policies on ONE rule are both enforced
+  // (AND: stricter), so a policy shared by every capped rule bounds the total (review L4).
+  const capSets = active.filter((r) => r.level === 'capped').map((r) => new Set(r.rule.policies.filter(isAllowancePolicy)));
+  const common = [...allowancePolicies].filter((p) => capSets.every((set) => set.has(p)));
+  const multi = allowancePolicies.size > 1 && common.length === 0;
   if (multi) issues.push(`Classical-only rules use ${allowancePolicies.size} different allowance policies (${[...allowancePolicies].map((p) => `v${ALLOWANCE_POLICIES[p]}`).join(' + ')}): their budgets are separate, so the limits add up. Remove the old allowance rule after migrating.`);
   // OZ "Losing the last administrative rule": there must be a non-expiring admin rule that needs ML-DSA,
   // otherwise the protection (or the ability to manage the account at all) ends when a rule expires.
@@ -145,6 +154,7 @@ export function scanAccount(rules, count, ledger, account, trust) {
   if (approvals.active.length) issues.push(`${approvals.active.length} active token approval(s) let another address move this account's tokens with no signature from it, bypassing ML-DSA and the allowance: ${approvals.active.map((a) => `${a.spender} (${a.amount} units of ${a.token})`).join(', ')}. Revoke them with passkey + ML-DSA.`);
   if (approvals.coverage === 'none') caveats.push('External token approvals (allowances) were not searched: an approved spender can move tokens without this account\'s signers. Run a deep scan.');
   else if (approvals.coverage !== 'complete') caveats.push(`External token approvals were only partly searched: ${approvals.detail}`);
+  else if (ap?.source === 'local-forward-index') caveats.push(`Approval coverage comes from a local forward index: ${approvals.detail}`);
 
   // Overall: "protected" only when the rules are protected AND approval history was fully assessed
   // with none active. Protected rules with incomplete approval coverage are "partial", never "protected".
@@ -166,4 +176,105 @@ export function passkeyAloneCan(scan, account) {
     adminChange: open(anyScope),
     upgradeCode: open(anyScope),
   };
+}
+
+/**
+ * Authorization profile: what can act on this account and under which conditions, as separate categories.
+ * Descriptive only: no category (and no limit amount) makes an account "safe" in general. Limits are shown as
+ * configured on-chain; the caller decides whether they are acceptable. `agentPolicies`: addresses of agent
+ * policies this build understands (experimental; empty in v0.2).
+ */
+/**
+ * @param o.agentPolicies agent-policy contracts to recognise.
+ * @param o.ruleBoundAgentPolicies subset whose agent signatures are bound to the key's own rule (v6+): their keys
+ *   cannot authorize any other rule.
+ * @param o.agentBrakes agent-brake contracts (only suspend/revoke): a rule scoped to one is tighten-only.
+ */
+export function authorizationProfile(inspection, { agentPolicies = [], ruleBoundAgentPolicies = [], agentBrakes = [] } = {}) {
+  const scan = inspection?.scan;
+  if (!inspection?.supported || !scan) return [{ key: 'unsupported', title: 'Unsupported or unreadable account', ruleIds: [],
+    details: [inspection?.reason ?? 'The account could not be inspected.'], risk: 'Nothing about its authorization could be verified.' }];
+  const active = scan.results.filter((r) => r.level !== 'inactive');
+  const cfgs = inspection.trust?.policyConfigs ?? {};
+  const out = [];
+  const add = (key, title, rs, details, risk) => rs.length && out.push({ key, title, ruleIds: rs.map((r) => r.rule.id), details, risk });
+  // "Enforced" only when the account code and the read are trusted (review B2-M3); otherwise the same rules are
+  // listed under "unverified" below.
+  const trusted = scan.authorization !== 'review' && inspection.trust?.consistent !== false && (inspection.trust?.accountWasm ?? 'tested') === 'tested';
+  const prot = active.filter((r) => r.level === 'protected');
+  if (trusted) add('hybrid', 'Hybrid authorization enforced (passkey + ML-DSA)', prot, prot.map((r) => `Rule ${r.rule.id}: ${r.reason}`),
+    'Needs both keys. Losing the ML-DSA key means losing admin access unless a recovery rule exists.');
+  const capped = active.filter((r) => r.level === 'capped');
+  add('passkey-limited', 'Passkey-only spending with configured limits', capped, capped.map((r) => {
+    const c = cfgs[r.rule.id];
+    const lim = c?.budget ? `${c.budget.dailyLimitUsd} USD per rolling 24 h${c.version === 2 ? ' (shared across tokens)' : ''}` : 'limit not readable';
+    const units = c?.units ? `; ${c.units.limit} units of this token per 24 h` : '';
+    return `Rule ${r.rule.id}: ${lim}${units}. Scope: ${r.rule.context_type[0] === 'CallContract' ? `transfers of ${r.rule.context_type[1]}` : r.rule.context_type[0]}.`;
+  }), 'Within these limits the passkey alone can pay: not post-quantum protected, and a stolen passkey can spend up to the limit every 24 h. Whether the amount is acceptable is your decision.');
+  const agent = active.filter((r) => r.rule.policies.some((p) => agentPolicies.includes(p)));
+  add('agent', 'Delegated agent spending (experimental)', agent, agent.map((r) => `Rule ${r.rule.id} "${r.rule.name}"${r.rule.valid_until != null ? `, valid until ledger ${r.rule.valid_until}` : ''}`),
+    'An agent key alone can pay within the limits of its agent policy (as configured on-chain); the owner can suspend or revoke.');
+  // Review v0.3 #1/#3 (admin mistakes the contract cannot see): an agent key verified by agent-policy is valid
+  // on ANY rule it is added to, and a passkey rule scoped to agent-policy itself can reach resume/set_pool_limit.
+  const misuse = [], inert = [], inertRules = new Set();
+  // Review round 4 (Medium): the contract can only bind signatures that go through agent-policy. The same ed25519
+  // public key added under ANY other verifier, or as a G-address (Delegated) signer, gives the agent's key holder
+  // that rule with no agent limits. Compare every agent public key with every other signer in the account.
+  // G-address -> 32-byte ed25519 key (base32, version byte 6<<3, CRC not needed for a comparison). Dependency-free.
+  const gKey = (g) => {
+    if (!/^G[A-Z2-7]{55}$/.test(g)) return null;
+    let bits = 0, val = 0; const out = [];
+    for (const ch of g) { val = (val << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch); bits += 5; if (bits >= 8) { bits -= 8; out.push((val >> bits) & 255); } }
+    return out[0] === 48 ? out.slice(1, 33) : null;
+  };
+  const hex = (b) => Array.from(b ?? [], (x) => x.toString(16).padStart(2, '0')).join('');
+  const agentPks = new Set();
+  for (const r of active) for (const g of r.rule.signers)
+    if (g[0] === 'External' && agentPolicies.includes(g[1]) && g[2]?.length >= 32) agentPks.add(hex(Array.from(g[2]).slice(0, 32)));
+  if (agentPks.size) for (const r of active) for (const g of r.rule.signers) {
+    let pk = null;
+    if (g[0] === 'External' && !agentPolicies.includes(g[1]) && g[2]?.length >= 32) pk = hex(Array.from(g[2]).slice(0, 32));
+    else if (g[0] === 'Delegated' && typeof g[1] === 'string' && g[1].startsWith('G')) { const k = gKey(g[1]); pk = k ? hex(k) : null; }
+    if (pk && agentPks.has(pk))
+      misuse.push(`Rule ${r.rule.id}: an agent's public key is also a signer here ${g[0] === 'Delegated' ? `as the account ${g[1].slice(0, 6)}…` : 'under another verifier'}; whoever holds the agent key can authorize this rule without agent limits.`);
+  }
+  for (const r of active) {
+    let strays = 0, other = 0;
+    for (const g of r.rule.signers) {
+      if (g[0] !== 'External' || !agentPolicies.includes(g[1])) { other++; continue; }
+      const kd = g[2]; const bound = kd?.length >= 36 ? ((kd[32] << 24) >>> 0) + (kd[33] << 16) + (kd[34] << 8) + kd[35] : null;
+      if (bound === r.rule.id && r.rule.policies.includes(g[1])) continue;
+      strays++;
+      if (ruleBoundAgentPolicies.includes(g[1]))
+        inert.push(bound === r.rule.id
+          ? `Rule ${r.rule.id}: the agent policy was detached from this agent's rule, so its key no longer verifies; remove the rule.`
+          : `Rule ${r.rule.id}: holds an agent key bound to rule ${bound ?? '?'}. Each signature is bound to the key's own rule, so the key cannot authorize here; remove the rule.`);
+      else misuse.push(`Rule ${r.rule.id}: holds an agent key bound to rule ${bound ?? '?'}${r.rule.policies.includes(g[1]) ? '' : ' without the agent policy'}; that key can authorize this rule without agent limits.`);
+    }
+    if (strays && !other && r.rule.signers.every((g) => g[0] === 'External' && ruleBoundAgentPolicies.includes(g[1]))) inertRules.add(r.rule.id);
+    if (r.rule.context_type[0] === 'CallContract' && agentPolicies.includes(r.rule.context_type[1]) && r.level !== 'protected')
+      misuse.push(`Rule ${r.rule.id}: a rule without ML-DSA can call the agent policy itself (resume, set_pool_limit). Use the agent-brake emergency rule instead.`);
+  }
+  if (misuse.length) out.push({ key: 'unverified', title: 'Agent configuration that bypasses agent limits', ruleIds: [], details: misuse,
+    risk: 'The agent policy cannot see these rules; remove or replace them with passkey + ML-DSA.' });
+  if (inert.length) out.push({ key: 'inert', title: 'Leftover agent keys that cannot authorize', ruleIds: [...inertRules], details: inert,
+    risk: 'No spending power while the agent policy stays as deployed; still clutter that a later change could revive. Remove these rules.' });
+  // Emergency rules: scoped to agent-brake (only suspend/revoke), so a passkey alone can only tighten.
+  const brakeRules = active.filter((r) => r.rule.context_type[0] === 'CallContract' && agentBrakes.includes(r.rule.context_type[1]) && !r.rule.policies.length);
+  add('emergency', 'Emergency stop (tighten-only)', brakeRules, brakeRules.map((r) => `Rule ${r.rule.id}: its signers alone can call agent-brake, which can only suspend all agents or revoke one.`),
+    'A stolen passkey can stop your agents (denial of service) but cannot move funds or loosen a limit. Resuming needs passkey + ML-DSA.');
+  const ap = scan.approvals ?? {};
+  if ((ap.active?.length ?? 0) > 0 || ap.coverage !== 'complete')
+    out.push({ key: 'approvals', title: ap.active?.length ? 'Active token approvals' : 'Token approvals not fully checked', ruleIds: [],
+      details: ap.active?.length ? ap.active.map((a) => `${a.spender} may move ${a.amount} of ${a.token} without any signature from this account`) : [`Approval search coverage: ${ap.coverage ?? 'none'}.`],
+      risk: 'An approved spender can move tokens with no signature from this account, outside every policy.' });
+  const review = active.filter((r) => (r.level === 'review' && !agent.includes(r)) || (!trusted && r.level === 'protected'));
+  const untrusted = !trusted;
+  if (review.length || untrusted)
+    out.push({ key: 'unverified', title: 'Unsupported or incomplete verification', ruleIds: review.map((r) => r.rule.id),
+      details: [...review.map((r) => `Rule ${r.rule.id}: ${r.reason}`), ...(untrusted ? scan.issues : [])], risk: 'Could not be verified; treat as possibly unprotected.' });
+  const handled = new Set([...inertRules, ...brakeRules.map((r) => r.rule.id)]);
+  const unl = active.filter((r) => r.level === 'unprotected' && !handled.has(r.rule.id));
+  add('unlimited-classical', 'Unlimited classical authorization', unl, unl.map((r) => `Rule ${r.rule.id}: ${r.reason}`), 'A classical key alone can act with no limit and no post-quantum protection.');
+  return out;
 }

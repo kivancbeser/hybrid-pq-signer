@@ -102,9 +102,11 @@ export function createClient({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
         const pre = xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(new xdr.HashIdPreimageSorobanAuthorization({
           networkId, nonce: ac.nonce(), signatureExpirationLedger: exp, invocation: entry.rootInvocation(),
         }));
-        const digest = authDigest(account, new Uint8Array(hash(pre.toXDR())), ruleIds);
+        const payload = new Uint8Array(hash(pre.toXDR()));
+        const digest = authDigest(account, payload, ruleIds);
         const signed = [];
-        for (const s of signers) { onStep(`signing with ${s.kind}…`); signed.push({ signer: s, sigData: await s.sign(digest) }); }
+        // Signers get the digest; agent signers (agent-policy v6) also need the payload and the rule ids it covers.
+        for (const s of signers) { onStep(`signing with ${s.kind}…`); signed.push({ signer: s, sigData: await s.sign(digest, { signaturePayload: payload, ruleIds }) }); }
         ac.signature(authPayload(ruleIds, signed));
       }
       auth.push(entry);

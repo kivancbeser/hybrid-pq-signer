@@ -434,3 +434,45 @@ fn use_extends_ttl() {
         assert_eq!(pay_xlm(&f, UNIT), Ok(()));
     }
 }
+
+// ------------------------------------------------------------ review L2 / L3 (2026-12-18)
+
+#[test]
+fn only_the_account_itself_can_install_enforce_or_uninstall() {
+    // Without the account's authorization (no mocks), every state-changing entry point refuses.
+    // From the account, this authorization only comes from its own __check_auth under an admin rule.
+    let f = setup();
+    f.e.set_auths(&[]);
+    let c = ctx(&f, &f.xlm, symbol_short!("transfer"), &f.account, UNIT);
+    assert!(f.policy.try_enforce(&c, &vec![&f.e, f.passkey.clone()], &f.xlm_rule, &f.account).is_err());
+    let r3 = rule(&f.e, 3, &f.xlm, vec![&f.e, f.passkey.clone()]);
+    assert!(f.policy.try_install(&xlm_params(&f), &r3, &f.account).is_err());
+    assert!(f.policy.try_uninstall(&f.xlm_rule, &f.account).is_err());
+    // nothing changed
+    assert_eq!(f.policy.get_budget(&f.account).spent, 0);
+    assert_eq!(f.policy.get_budget(&f.account).rules, 2);
+}
+
+#[test]
+fn enforce_records_the_account_auth() {
+    let f = setup();
+    assert_eq!(pay_xlm(&f, UNIT), Ok(()));
+    let auths = f.e.auths();
+    assert!(auths.iter().any(|(a, _)| *a == f.account), "enforce must require the account's auth");
+}
+
+#[test]
+fn archival_inside_the_window_keeps_the_spend() {
+    // Ledger sequence jumps past the TTL (entries archived) while the clock stays inside the 24 h window:
+    // the spend must still count, so archival cannot reset a budget early.
+    let f = setup();
+    assert_eq!(pay_xlm(&f, 400 * UNIT), Ok(()));
+    let seq = f.e.ledger().sequence();
+    f.e.ledger().set_sequence_number(seq + TTL_EXTEND + 10);
+    let t = NOW + 3600;
+    f.e.ledger().set_timestamp(t);
+    set_price(&f, "XLM", D14 / 10, t);
+    assert_eq!(f.policy.get_unit_budget(&f.account, &f.xlm).spent, 400 * UNIT);
+    assert_eq!(pay_xlm(&f, 601 * UNIT), Err(err(DualLimitError::UnitLimitExceeded)));
+    assert_eq!(pay_xlm(&f, 600 * UNIT), Ok(()));
+}

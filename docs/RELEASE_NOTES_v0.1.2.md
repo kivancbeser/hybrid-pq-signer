@@ -1,79 +1,43 @@
-# v0.1.2: security hardening (release candidate, not published)
+# v0.1.2: security fix (2026-12-19)
 
-Testnet only, unaudited. Branch `dev/v0.1.2-hardening`, prepared on 2026-12-18. It will be
-published only after the maintainer approves it.
+**Testnet Beta / Developer Preview. Testnet only. Not audited.** This release contains only a security fix on top of
+v0.1.1. No new features.
 
-## Security fixes
+## Fixed: HTML injection through on-chain rule data (stored XSS)
 
-All nine findings and their evidence are in [SECURITY_REVIEW_v0.1.2.md](SECURITY_REVIEW_v0.1.2.md).
+"Scan any account" reads the authorization rules of whatever contract address is entered. In v0.1.1 a contract
+written to return malformed rule data could put HTML into two fields of the scan result (the rule id and
+`valid_until`), which the page displayed without escaping. Script running on the demo's origin could read the demo's
+browser storage, which on testnet holds the demo ML-DSA seed, the fee-payer secret and the passkey credential id, and
+could ask for passkey signatures.
 
-- **Token approvals (confirmed on testnet).** An allowance granted before the upgrade still let the
-  spender move tokens afterwards with no ML-DSA and no USD cap. The SDK now:
-  - finds recent approvals (`discoverApprovals`; a partial check, honestly labelled);
-  - reports the account as `review` while an allowance is active;
-  - offers a user-approved revocation that needs passkey + ML-DSA (`revokeApprovalStep`).
-- **Scanner trust.** An account is `protected` only when all of the following hold:
-  - the account runs tested code;
-  - every verifier, policy and oracle matches its reviewed Wasm hash;
-  - the USD policy configuration validates (oracle, asset mapping, decimals, price age and
-    freshness, limit, installed rules);
-  - the rules were read completely and consistently;
-  - no active approval was found.
+- Found during an AI-assisted code review on 2026-12-19 and reproduced **locally only**, with a fake RPC server. No
+  malicious contract was deployed and nothing was sent to the public site.
+- We have no evidence that anyone used it. A static site cannot observe visitors' browsers, so we cannot rule it out either.
+- Affected: v0.1.0-hackathon and v0.1.1 on https://hybrid-pq-signer.vercel.app/ and https://kivancbeser.github.io/hybrid-pq-signer/,
+  when a visitor scanned a contract that returns crafted rule data.
 
-  Otherwise it is `review`. New `caveats` list.
-- **Upgrade safety.** `planUpgrade` refuses:
-  - incomplete, untested or conflicting configurations;
-  - expiring hybrid rules;
-  - invalid allowance configurations.
+### Changes
+- `sdk/src/account.js`: rule data must have the OpenZeppelin `stellar-accounts` ContextRule shape and the rule count
+  must be an integer 0–512. Anything else makes the account `unsupported`, so it is never rendered.
+- `web/app.js`: the rule id and `valid_until` are escaped; explorer links are only built for well-formed transaction
+  hashes and addresses, and link text is escaped.
+- `scripts/test-xss-hotfix.mjs`: regression tests (all fail on v0.1.1, pass on v0.1.2).
 
-  Tighten needs test evidence bound to the account, the hybrid rule and both keys, verified on-chain.
-  Steps carry a configuration fingerprint, and `assertPlanCurrent` re-inspects before each step.
+## What users of v0.1.0 / v0.1.1 should do
+Testnet only, no real funds are involved. As a precaution:
+1. If you scanned contracts you did not create, treat the demo keys in that browser as possibly exposed.
+2. To start fresh, clear the site data for the demo domain in your browser settings, then create a new demo
+   account. This removes the demo keys from that browser; old testnet accounts stay on-chain. The release itself
+   deletes nothing.
+3. Never reuse a demo passkey or demo key for anything else.
+Updating does not remove existing demo data, so nobody is locked out.
 
-## SDK changes
+## Not in this release
+Content-Security-Policy and the other browser hardening come with v0.2.0.
 
-**Breaking (pre-1.0):**
-- `planUpgrade({ tested })` was replaced by `testEvidence`.
-- `scan.caveats` was added.
-- `compatibility` can be `'unknown'`.
-
-New functions and constants:
-- `validatePolicyRule`, `discoverApprovals`, `revokeApprovalStep`, `testEvidence`,
-  `verifyTestEvidence`, `assertPlanCurrent`, `configFingerprint`, `wasmHash`
-- `KNOWN_WASM`, `KNOWN_ORACLES`, `SUPPORTED_ASSETS`, `POLICY_VERSIONS`, `V2_ASSETS`,
-  `dualLimitParams`
-
-Other changes:
-- `inspectAccount` accepts `approvals` and `onProgress` options.
-- `view()` retries transient RPC errors.
-- New example `sdk/examples/scan-only.mjs`.
-
-## Web app
-
-- Shows policy configuration, oracle price and age, and approvals.
-- Revoke button with a confirmation dialog.
-- Loading states.
-- Status wording: protected / limited / review required / not protected.
-
-## Also on the branch (not part of v0.1.2)
-
-- `contracts/dual-limit-policy` v0.2.0: shared USD allowance, per-token unit caps, price band,
-  XLM + USDC design. 24 unit tests. **Not deployed.** See [MULTI_ASSET.md](MULTI_ASSET.md).
-- [COMPATIBILITY.md](COMPATIBILITY.md): matrix, threat model, integration and migration guidance.
-- [ROADMAP.md](ROADMAP.md): designs only.
-
-## Tests
-
-| Suite | Result |
-|---|---|
-| Rust: verifier / v1 policy / v2 policy | 6 / 18 / 24 |
-| Scanner unit tests | 35 |
-| Planner unit tests | 21 |
-| TypeScript typecheck | clean |
-| Testnet: SDK example | 16/16 |
-| Testnet: approvals reproduction | 12/12 |
-
-## Unchanged
-
-- Deployed contracts.
-- The v0.1.0-hackathon and v0.1.1 releases.
-- `main` and the public deployment, until approved.
+## Verify
+```bash
+node scripts/test-xss-hotfix.mjs
+node scripts/test-scanner.mjs
+```

@@ -8,22 +8,23 @@ real-device (Touch ID) evidence is EVIDENCE §1 (v0.1.x flow).
 
 | Suite | Kind | Result | Report |
 |---|---|---|---|
-| `cargo test --locked` ml-dsa-verifier / usd-tier-policy / dual-limit-policy | unit | 6 / 18 / 24 pass | — |
-| `scripts/test-scanner.mjs` | unit | 37 pass | — |
-| `scripts/test-planner.mjs` | unit | 29 pass | — |
-| `scripts/test-discovery.mjs` (fake RPC) | unit | 6 pass | — |
+| `cargo test --locked` ml-dsa-verifier / usd-tier-policy / dual-limit-policy | unit | 6 / 18 / **27** pass (3 added after review: auth L2, archival L3) | — |
+| `scripts/test-scanner.mjs` | unit | **38** pass | — |
+| `scripts/test-planner.mjs` | unit | **40** pass | — |
+| `scripts/test-discovery.mjs` (fake RPC) | unit | **10** pass | — |
 | `sdk/test/typecheck.mjs` | types | 0 errors in this package | — |
 | `sdk/examples/scan-upgrade-protect.mjs` | testnet, v1 flow | 16/16 | regression run |
 | `sdk/test/security-testnet.mjs` | testnet, adversarial | 5/5 | regression run |
 | `sdk/test/approvals-testnet.mjs` | testnet, F1 | 13/13 | `docs/approvals-testnet-2026-12-18.json` |
 | `sdk/test/stages-testnet.mjs` | testnet, F7/F8 | 12/12 | `docs/stages-testnet-2026-12-18.json` |
-| `sdk/test/v2-testnet.mjs` | testnet, v2 | run 1: 30 pass + 1 deferred (after correction, F12); regression run: 30/31, one RPC overload ("preflight queue full") → SDK fixed; rerun: **30 pass · 1 deferred · 0 failed** | `docs/v2-testnet-2026-12-18.json`, `…-rerun.json` |
+| `sdk/test/v2-testnet.mjs` | testnet, v2 | run 1: 30 pass + 1 deferred (after correction, F12); regression run: 30/31, one RPC overload ("preflight queue full") → SDK fixed; rerun: 30 · 1 deferred · 0 failed; final regression (part 3): **30 pass · 1 deferred · 0 failed**, migration check now expects the budget-reset refusal on live budgets | `docs/v2-testnet-2026-12-18.json`, `…-rerun.json` |
 | `sdk/test/multi-asset-testnet.mjs` | testnet, XLM + USDC | **7 pass · 5 deferred · 0 failed** (no testnet USDC yet) | `docs/multi-asset-testnet-2026-12-18.json` |
 | `sdk/examples/multi-asset-wallet.mjs` | testnet, wallet example | upgrade + USDC rule + 5 XLM passkey-only + 25 XLM refused #5114 + hybrid | console |
 | `sdk/examples/interop-manatee-verifier.mjs` | testnet, interop | upgrade with Manatee's verifier, corrupted signature refused, scan protected | `docs/interop-manatee-testnet-2026-12-18.json` |
 | Web functional flow (local build, virtual authenticator) | browser + testnet | 24/24 steps, twice (before and after the dashboard change) | recorder marks |
 | Web scanner (local build) | browser + testnet | quick 1.3 s, deep with incremental result, cancel, preview estimates (4 cases) | screenshots `docs/img/v020-*.jpg` |
-| `sdk/test/v2-rolling-check.mjs` | testnet, rolling window | **pending** (due after 2026-12-19 13:12 UTC) | — |
+| **`sdk/test/web-v2-lifecycle.mjs`** (UI driven, virtual authenticator) | browser + testnet | **22/22, twice** (second run on the final build): v2 create, caps, previews, #5114, USDC disabled without balance, limit change refused while spent, guided #5114 / #3002, v1 compatibility, migration blocked after a spend, migration on an empty window, upgrade of a passkey-only account directly to v2 | `docs/web-v2-lifecycle-2026-12-18.json` |
+| `sdk/test/v2-rolling-window.mjs` + `v2-rolling-check.mjs` (`sh scripts/check-rolling-window.sh`) | testnet, rolling window | **pending**: fixture prepared (4.5/5 XLM spent, 1 XLM more refused #5114 now); eligible after 2026-12-19 14:33 UTC (15:33 CET) / 13:12 UTC for the read-only check | `docs/v2-rolling-window-2026-12-18.json` |
 
 ## Findings → regression tests
 
@@ -41,6 +42,10 @@ real-device (Touch ID) evidence is EVIDENCE §1 (v0.1.x flow).
 | F10 overall status overclaim | scanner: partial coverage → `partial`; quick → `partial`; only complete → `protected` | approvals: after revoke → `partial`, never `protected` |
 | F11 mixed v1/v2 allowances | planner: mixing refused, migration order, partial migration refused, unknown policy copy → review; scanner: v1 + v2 → review | v2 C: limits add up on-chain (≈0.8 + ≈0.8 USD with two 1 USD policies); planner refused; scanner review |
 | F12 tests passing for the wrong reason | — | checks now require #5114 / #3002; USDC scope check deferred |
+| F13 migration resume skipped mixed check (review H1) | planner: resume refused while another allowance policy is active | — |
+| F14 budget reset on migration / limit change (+ race, review M1) | planner: 9 guard tests; discovery: spend-event guard (window, old spends, RPC failure fails closed) | web lifecycle A (limit change refused), B (migration refused after a spend), C (migration on an empty window); v2-testnet C (refused on live budgets) |
+| F15 approval search limited to 5 tokens (L1) | discovery: 7 tokens all searched | — |
+| F16 false "limits add up" (L4) | scanner: both policies on one rule | — |
 | (robustness) RPC overload during signing | — | `client.simulate` retries transient errors, contract errors returned unchanged; v2 rerun clean |
 
 ## Deferred (need maintainer action or time)

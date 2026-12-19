@@ -23,8 +23,14 @@ const b64url = (u8) => Buffer.from(u8).toString('base64url');
 const cmp = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
 // ------------------------------------------------------------------ keys (testnet only)
-// Test keys live in the macOS Keychain, never in the repository.
+// Test keys live in the macOS Keychain, never in the repository. On other systems, or with HPQ_EPHEMERAL_KEYS=1,
+// they exist only in this process: enough for the runs that create a fresh account each time.
+const memoryKeys = new Map();
 function keychain(name, make) {
+  if (process.platform !== 'darwin' || process.env.HPQ_EPHEMERAL_KEYS === '1') {
+    if (!memoryKeys.has(name)) memoryKeys.set(name, Buffer.from(make()));
+    return memoryKeys.get(name);
+  }
   try {
     return Buffer.from(execFileSync('security', ['find-generic-password', '-a', 'hybrid-pq-signer', '-s', name, '-w']).toString().trim(), 'hex');
   } catch {
@@ -140,7 +146,7 @@ export async function invoke({ source, contractId, fn, args, account, signers, r
   const networkId = hash(Buffer.from(NET.passphrase));
 
   const rawAuth = sim.result?.auth ?? [];
-  const auth = presignedAuth ?? rawAuth.map((e) => typeof e === "string" ? xdr.SorobanAuthorizationEntry.fromXDR(e, "base64") : e).map((entry) => {
+  const auth = presignedAuth ?? await Promise.all(rawAuth.map((e) => typeof e === "string" ? xdr.SorobanAuthorizationEntry.fromXDR(e, "base64") : e).map(async (entry) => {
     const creds = entry.credentials();
     if (creds.switch().name !== 'sorobanCredentialsAddress') return entry;
     const ac = creds.address();
@@ -152,10 +158,12 @@ export async function invoke({ source, contractId, fn, args, account, signers, r
     }));
     const payload = hash(pre.toXDR());
     const digest = authDigest(account, payload, ruleIds);
-    const signed = signers.map((s) => ({ signer: s, sigData: s.sign(digest) }));
+    // agent-policy v6 signers also need the payload and the rule ids they cover
+    // Review round 4: signers may be async (agentSigner); await every signature.
+    const signed = await Promise.all(signers.map(async (s) => ({ signer: s, sigData: await s.sign(digest, { signaturePayload: payload, ruleIds }) })));
     ac.signature(authPayload(ruleIds, signed));
     return entry;
-  });
+  }));
 
   // Simulate again with the signatures in place: the first simulation did not run __check_auth,
   // so its resources (ML-DSA verify, policy storage) are too low.

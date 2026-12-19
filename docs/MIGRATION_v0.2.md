@@ -51,15 +51,27 @@ Existing v1 accounts keep working; v1 is not modified or retired. Moving an acco
 1. Inspect: `inspectAccount(client, account, { mode: 'deep' })`. Proceed only if `scan.authorization` is
    `protected` and no approval is active.
 2. Plan: `planPolicyMigration(insp, { passkey, mldsa, token: C.xlm, toPolicy: C.dualLimitPolicy, params })`.
-3. Send `migrate-remove` (passkey + ML-DSA). From now until step 4, the passkey alone can move nothing: payments
-   need both keys. This order means the two allowances never coexist.
-4. Re-inspect, then send `migrate-add` (passkey + ML-DSA).
+   It **refuses while the v1 window holds any spend** (`err.code === 'BUDGET_RESET'`, `err.retryAfter`): see below.
+3. `assertPlanCurrent(client, account, step)` (re-checks rules and the v1 budget), then send `migrate-remove`
+   (passkey + ML-DSA). From now until step 4, the passkey alone can move nothing: payments need both keys.
+   Followed in this order, the two allowances never coexist — a property of these SDK steps, **not enforced
+   on-chain**: an admin (passkey + ML-DSA) can still add a second policy.
+4. Re-inspect, plan with `resume: true` (refuses if any other allowance policy is still active), then
+   `assertPlanCurrent`, which re-reads v1's `usd_spent` events of the last 24 h, and send `migrate-add`.
 5. Optional: add a USDC rule under the same v2 policy (`allowanceRuleArgs` with `token: C.usdc`). It joins the
    shared USD budget with its own unit cap.
 
-What does not carry over: the v1 spending history. The v2 budget starts empty, so in the 24 h after migrating the
-classical signer could spend up to one extra v2 limit on top of what it spent under v1. Migrate when the v1
-allowance is mostly unused, or set a lower v2 limit for the first day.
+What does not carry over: the v1 spending history (a policy deletes a budget with its last rule). To stop that from
+granting a fresh full allowance, the SDK and the web app enforce a conservative precondition (**off-chain**):
+
+- before removing the last rule of a budget (migration or limit change): that budget must hold **no spend in the
+  last 24 h** (`budgetResetRisks`, `assertNoBudgetReset`); an unreadable budget counts as a risk;
+- before adding a rule that creates a fresh budget: the old policy's spend **events** of the last 24 h are read
+  and must be empty (`assertNoRecentSpends`; RPC failure = refuse). This closes the race in which a passkey-only
+  payment lands between the check and the removal (independent review M1).
+
+So migration and limit changes are offered only once the previous 24-hour window is empty. The chain itself does
+not enforce this: an admin who skips the SDK can still reset a budget.
 
 Do not add a v2 rule while a v1 rule is still active: the planner refuses it and the scanner reports `review`,
 because the limits would add up (shown on testnet: `docs/v2-testnet-2026-12-18.json`, account C).

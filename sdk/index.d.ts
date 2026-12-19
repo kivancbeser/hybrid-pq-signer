@@ -66,9 +66,9 @@ export interface PolicyCheck {
   ok: boolean; version?: 1 | 2; policy?: string; problems: string[]; notes: string[];
   config?: { oracle: string; token: string; asset: [string, string]; tokenDecimals: number; maxPriceAge: number; priceBandUsd?: [number, number] };
   price?: { usd: number; timestamp: number; ageSeconds: number; inBand?: boolean };
-  budget?: { dailyLimitUsd: number; spentUsd: number; rules: number };
+  budget?: { dailyLimitUsd: number; spentUsd: number; rules: number; /** unix s when every current spend left the 24 h window */ clearsAt: number | null };
   /** v2 only: this token's unit budget, in whole tokens */
-  units?: { symbol?: string; limit: number; spent: number; rules: number };
+  units?: { symbol?: string; limit: number; spent: number; rules: number; clearsAt: number | null };
 }
 export interface Approval { token: string; spender: string; amount: string }
 export interface ApprovalScan { assessed: 'none' | 'partial' | 'complete'; reason: string; tokens: string[]; active: Approval[]; fromLedger?: number; toLedger?: number; spendersSeen?: number }
@@ -129,8 +129,19 @@ export function getAllowance(client: Client, policy: string, account: string): P
 /** v2 only: the per-token unit budget. */
 export function getUnitAllowance(client: Client, policy: string, account: string, token: string, decimals?: number): Promise<{ limit: number; spent: number; remaining: number; rules: number; spends: { timestamp: number; units: number }[] }>;
 /** Replaces an allowance rule (e.g. v1) by one under `toPolicy` (e.g. v2): removes the old rule FIRST, then adds the new one. */
-export function planPolicyMigration(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; toPolicy: string; params: xdr.ScVal }): UpgradeStep[];
-export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke' | 'migrate-remove' | 'migrate-add'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string | null }
+/** v1 -> v2 (user-initiated). Throws err.code 'BUDGET_RESET' while the old window holds spends. resume: after the removal landed. OFF-CHAIN protection. */
+export function planPolicyMigration(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; token: string; toPolicy: string; params: xdr.ScVal; resume?: boolean; fromPolicy?: string }): UpgradeStep[];
+/** Install or change limits under one policy; keeps rules already at the target, removes others first (one step at a time). */
+export function planAllowanceChange(inspection: Inspection, o: { passkey: Signer; mldsa: Signer; policy: string; dailyLimitUsd: number; tokens: { token: string; dailyLimitUnits?: number; params: xdr.ScVal }[] }): UpgradeStep[];
+export interface BudgetResetRisk { ruleId: number; policy: string; kind: 'usd' | 'units'; token?: string; spent: number | null; clearsAt: number | null }
+export function budgetResetRisks(inspection: Inspection, removeRuleIds: number[]): BudgetResetRisk[];
+/** Throws (code 'BUDGET_RESET', retryAfter, risks) when removing the rules would reset a budget holding spends. */
+export function assertNoBudgetReset(inspection: Inspection, removeRuleIds: number[]): void;
+export function recentPolicySpends(client: Client, policy: string, account: string, o?: { ledgers?: number; windowSeconds?: number; now?: number; /** v2 only: count spends of this token */ token?: string }): Promise<{ complete: boolean; count: number; lastSpendAt: number | null }>;
+/** Throws (code 'BUDGET_RESET') if the policy recorded a spend for the account in the last 24 h, or the search failed. */
+export function assertNoRecentSpends(client: Client, policy: string, account: string, o?: { ledgers?: number; windowSeconds?: number; now?: number; /** v2 only: count spends of this token */ token?: string }): Promise<{ complete: boolean; count: number; lastSpendAt: number | null }>;
+export interface UpgradeStep { step: 'add' | 'test' | 'protect' | 'tighten' | 'revoke' | 'migrate-remove' | 'migrate-add' | 'limit-remove' | 'limit-add'; contractId: string; fn: string; args: xdr.ScVal[]; ruleIds: number[]; signers: ('passkey' | 'mldsa')[]; note: string; basedOn?: string | null;
+  /** Re-checked by assertPlanCurrent right before sending. */ guard?: { removes?: number[]; noRecentSpends?: string; token?: string } }
 export interface TestEvidence { account: string; ruleId: number; signerKeys: string[]; hash: string; ledger?: number }
 export function testEvidence(o: { account: string; ruleId: number; signers: Signer[]; hash: string; ledger?: number }): TestEvidence;
 /** Next steps (add → test → protect → tighten) derived from chain state. Throws for configurations needing manual review. */
@@ -141,3 +152,62 @@ export function assertPlanCurrent(client: Client, account: string, step: Upgrade
 export function verifyTestEvidence(client: Client, evidence: TestEvidence): Promise<true>;
 /** approve(account, spender, 0) through the hybrid rule. Never sent automatically. */
 export function revokeApprovalStep(o: { account: string; token: string; spender: string; hybridRuleId: number; ledger: number }): UpgradeStep;
+
+// ------------------------------------------------------------------ EXPERIMENTAL v0.3.0: agent spending
+export const AGENT_POLICY_VERSION: number;
+export const AGENT_LIMITS: { maxTokens: number; maxRecipients: number; maxDelegationSeconds: number; maxPriceAge: number; maxHistory: number; maxAgentSpends: number; windowSeconds: number };
+export const AGENT_ERRORS: Record<number, string>;
+type Dec = string | number;
+export interface AgentTokenConfig { token: string; asset?: string | [string, string]; symbol?: string; decimals?: number; maxPerTxUnits: Dec; dailyUnits: Dec; priceBandUsd: [Dec, Dec] }
+export interface AgentConfig { oracle?: string; maxPriceAge?: number; tokens: AgentTokenConfig[]; recipients: string[]; maxPerTxUsd: Dec; dailyLimitUsd: Dec; poolLimitUsd: Dec; expiresAt: number }
+export function agentParams(c: AgentConfig & { oracle: string }): xdr.ScVal;
+export function validateAgentConfig(c: AgentConfig, now?: number): string[];
+export function agentUsdValue(amountUnits: bigint, tokenDecimals: number, priceRaw: bigint, oracleDecimals: number): bigint;
+export interface AgentSimToken { symbol?: string; decimals: number; maxPerTxUnits: Dec; dailyUnits: Dec; priceBandUsd: [Dec, Dec]; spentUnits24h?: Dec; historyLen?: number }
+export interface AgentSimState {
+  now: number; suspended?: boolean; maxPriceAge?: number; oracleDecimals?: number;
+  agent: { revoked?: boolean; expiresAt: number; maxPerTxUsd: Dec; dailyLimitUsd: Dec; recipients: string[]; spentUsd24h?: Dec; historyLen?: number; tokens: Record<string, AgentSimToken> };
+  pool: { limitUsd: Dec; spentUsd24h?: Dec; historyLen?: number };
+  prices?: Record<string, { price: Dec; timestamp: number } | undefined>;
+}
+export interface AgentSimResult {
+  decision: 'allow' | 'needs-human' | 'reject'; error: string | null; code: number | null; why: string; simulated: true;
+  checks: { check: string; ok: boolean; detail: string }[]; usd?: number;
+  after?: { agentSpentUsd: number; poolSpentUsd: number; unitsSpent: number } | null;
+}
+/** Read-only model of contracts/agent-policy. The chain decides. */
+export function simulateAgentPayment(state: AgentSimState, payment: { token: string; to: string; amount: Dec; fn?: string; from?: string }): AgentSimResult;
+export interface AgentPlan { experimental: true; steps: { kind: string; fn: string; args: xdr.ScVal[]; authorizedBy: string }[] }
+export function planAgentDelegation(o: { agentPolicy: string; agentSigner: { verifier: string; keyData: Uint8Array }; config: AgentConfig & { oracle: string }; validUntilLedger: number; name?: string; now?: number }): AgentPlan;
+/** Change an agent: remove the whole rule, then add a new one. Never detach the policy (remove_policy). */
+export function planAgentReplace(o: { oldRuleId: number; agentPolicy: string; agentSigner: { verifier: string; keyData: Uint8Array }; config: AgentConfig & { oracle: string }; validUntilLedger: number; name?: string; now?: number }): AgentPlan;
+export function planEmergencyRule(o: { /** v5: the emergency rule targets agent-brake, no policy. fn-guard form refused (EMERGENCY_CONFIG_UNSUPPORTED). */ agentBrake: string; passkeySigner: { verifier: string; keyData: Uint8Array }; name?: string }): AgentPlan;
+export const AGENT_AUTH_MATRIX: { action: string; agent: string; passkey: string; hybrid: string; enforcedBy: string }[];
+export function readAgentStatus(client: Client, agentPolicy: string, account: string, contextRuleId: number): Promise<{ revoked: boolean; expired: boolean; suspended: boolean; expiresAt: number; spentUsd24h: number; remainingUsd: number; poolSpentUsd24h: number; poolRemainingUsd: number }>;
+
+// ------------------------------------------------------------------ EXPERIMENTAL v0.3.0: forward approval index
+export interface ApprovalIndex { version: 2; network: string; startLedger: number; syncedTo: number; gaps: { from: number; to: number; reason: string }[]; approvals: Record<string, { owner: string; token: string; spender: string; ledger: number }> }
+export function newApprovalIndex(o: { network: string; startLedger: number }): ApprovalIndex;
+export function syncApprovalIndex(client: Client, index: ApprovalIndex, o?: { pageLimit?: number; window?: number; maxRequests?: number }): Promise<{ from: number; to: number; events: number; gap: { from: number; to: number; reason: string } | null; incomplete?: boolean }>;
+export function indexCoverage(index: ApprovalIndex, o: { accountCreatedLedger?: number; latestLedger: number; maxLag?: number }): { coverage: 'complete' | 'partial'; reason: string };
+export function approvalsFromIndex(client: Client, index: ApprovalIndex, account: string, o: { accountCreatedLedger?: number }): Promise<{ assessed: 'complete' | 'partial'; reason: string; active: { token: string; spender: string; amount: string }[]; spendersSeen: number; unreadable: number; source: 'local-forward-index' }>;
+
+// ---- v0.3.0-exp additions (agent-policy v4; experimental testnet deployment, unaudited)
+/** True when `r` has the native shape of an OZ ContextRule; anything else makes the account unsupported. */
+export function validRuleShape(r: unknown): boolean;
+/** The id OZ will assign to the next context rule (simulated add_context_rule; never the rule count). */
+export function nextContextRuleId(client: Client, account: string, probeAddress?: string): Promise<number>;
+/** Key data of an agent key bound to (account, ruleId): pk(32) || ruleId u32 BE || account ScAddress XDR. The verifier is agent-policy itself. */
+export function boundAgentKeyData(o: { publicKey: Uint8Array; ruleId: number; account: string }): Uint8Array;
+export function parseBoundAgentKeyData(keyData: Uint8Array): { publicKey: Uint8Array; ruleId: number; account: string } | null;
+/** Passkey-only emergency call through the fn-guard rule: suspend or revoke, nothing else. Throws code EMERGENCY_ACTION_NOT_ALLOWED. */
+export function planEmergencyCall(o: { agentBrake: string; agentPolicy?: string; account: string; emergencyRuleId: number; action: 'suspend' | 'revoke'; agentRuleId?: number }): { contractId: string; fn: string; args: unknown[]; ruleIds: number[]; signers: ['passkey']; confirm: string; experimental: true };
+/** Resume after suspend: needs passkey + ML-DSA (hybrid admin rule). */
+export function planResumeAgents(o: { agentPolicy: string; account: string; adminRuleId?: number }): { contractId: string; fn: 'resume'; args: unknown[]; ruleIds: number[]; signers: ['passkey', 'ml-dsa']; experimental: true };
+export function readAgentState(client: Client, agentPolicy: string, account: string, ruleId: number): Promise<Record<string, unknown>>;
+export const AGENT_TESTNET: { network: 'testnet'; agentPolicy: string; agentBrake: string; fnGuardPolicy: string; note: string };
+export function authorizationProfile(inspection: unknown, o?: { agentPolicies?: string[]; ruleBoundAgentPolicies?: string[]; agentBrakes?: string[] }): { key: 'hybrid' | 'passkey-limited' | 'agent' | 'inert' | 'emergency' | 'approvals' | 'unverified' | 'unlimited-classical' | 'unsupported'; title: string; ruleIds: number[]; details: string[]; risk: string }[];
+/** agent-policy v6 signature bytes: sig(64) ‖ signature_payload(32) ‖ rule ids (u32 BE, 1..8). */
+export function agentSignature(sig64: Uint8Array, signaturePayload: Uint8Array, ruleIds: number[]): Uint8Array;
+/** Agent signer for the SDK client; refuses to sign for any rule but its bound one (code AGENT_WRONG_RULE). */
+export function agentSigner(o: { verifier: string; keyData: Uint8Array; ruleId: number; sign: (digest: Uint8Array) => Uint8Array | Promise<Uint8Array> }): { kind: 'agent'; ruleId: number; verifier: string; keyData: Uint8Array; sign(digest: Uint8Array, ctx?: { signaturePayload: Uint8Array; ruleIds: number[] }): Promise<Uint8Array> };

@@ -1,0 +1,337 @@
+{
+  "tool": "hybrid-pq-signer verify",
+  "version": "0.3.0-exp",
+  "started": "2026-12-19T00:26:30.177Z",
+  "finished": "2026-12-19T00:27:01.385Z",
+  "source": {
+    "gitHead": "HEAD",
+    "uncommittedEntries": 232
+  },
+  "environment": {
+    "node": "v22.16.0",
+    "platform": "darwin-arm64",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "stellarCli": "stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)"
+  },
+  "summary": {
+    "pass": 39,
+    "fail": 0,
+    "skipped": 2,
+    "pending": 2
+  },
+  "results": [
+    {
+      "name": "contract agent-brake: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/agent-brake",
+      "status": "pass",
+      "seconds": 0.5,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "name": "contract agent-policy: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/agent-policy",
+      "status": "pass",
+      "seconds": 4,
+      "passed": 56,
+      "failed": 0
+    },
+    {
+      "name": "contract agent-verifier: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/agent-verifier",
+      "status": "pass",
+      "seconds": 0.4,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "name": "contract dual-limit-policy: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/dual-limit-policy",
+      "status": "pass",
+      "seconds": 1.9,
+      "passed": 27,
+      "failed": 0
+    },
+    {
+      "name": "contract fn-guard-policy: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/fn-guard-policy",
+      "status": "pass",
+      "seconds": 0.5,
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "name": "contract ml-dsa-verifier: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/ml-dsa-verifier",
+      "status": "pass",
+      "seconds": 0.4,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "name": "contract test-forwarder: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/test-forwarder",
+      "status": "pass",
+      "seconds": 0.3,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "name": "contract test-oracle: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/test-oracle",
+      "status": "pass",
+      "seconds": 0.3,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "name": "contract usd-tier-policy: cargo test",
+      "kind": "test",
+      "command": "cargo test --offline --quiet",
+      "cwd": "./contracts/usd-tier-policy",
+      "status": "pass",
+      "seconds": 1.1,
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-security-regressions",
+      "kind": "test",
+      "command": "node scripts/test-security-regressions.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.3,
+      "passed": 7,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-scanner",
+      "kind": "test",
+      "command": "node scripts/test-scanner.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.2,
+      "passed": 45,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-planner",
+      "kind": "test",
+      "command": "node scripts/test-planner.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.1,
+      "passed": 40,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-discovery",
+      "kind": "test",
+      "command": "node scripts/test-discovery.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 14.6,
+      "passed": 13,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-agent",
+      "kind": "test",
+      "command": "node scripts/test-agent.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.2,
+      "passed": 24,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-approval-index",
+      "kind": "test",
+      "command": "node scripts/test-approval-index.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.2,
+      "passed": 9,
+      "failed": 0
+    },
+    {
+      "name": "sdk test-mcp",
+      "kind": "test",
+      "command": "node scripts/test-mcp.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 0.1,
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "name": "secret scan (pattern-based, tracked + untracked files)",
+      "kind": "check",
+      "status": "pass",
+      "detail": "196 files, no match"
+    },
+    {
+      "name": "licenses: direct JS dependencies are permissive (MIT/ISC/Apache-2.0/BSD)",
+      "kind": "check",
+      "status": "pass",
+      "detail": "all permissive; Rust crates listed in THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "name": "sdk index.d.ts typecheck (pinned tsc)",
+      "kind": "test",
+      "command": "node test/typecheck.mjs",
+      "cwd": "./sdk",
+      "status": "pass",
+      "seconds": 1.6
+    },
+    {
+      "name": "sdk: dependencies pinned to exact versions",
+      "kind": "check",
+      "status": "pass",
+      "detail": "6 exact"
+    },
+    {
+      "name": "sdk: package-lock.json present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "sdk: npm ls (installed tree matches lockfile)",
+      "kind": "check",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "scripts: dependencies pinned to exact versions",
+      "kind": "check",
+      "status": "pass",
+      "detail": "4 exact"
+    },
+    {
+      "name": "scripts: package-lock.json present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "scripts: npm ls (installed tree matches lockfile)",
+      "kind": "check",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "contract agent-brake: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract agent-policy: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract agent-verifier: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract dual-limit-policy: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract fn-guard-policy: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract ml-dsa-verifier: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract test-forwarder: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract test-oracle: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "contract usd-tier-policy: soroban-sdk pinned (=x.y.z) and Cargo.lock present",
+      "kind": "check",
+      "status": "pass"
+    },
+    {
+      "name": "evidence: agent-brake release wasm == deployed wasm (CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y)",
+      "kind": "check",
+      "status": "pass",
+      "detail": "sha256 1c720bbd89b94ca3…"
+    },
+    {
+      "name": "evidence: agent-policy release wasm == deployed wasm (CAQFHQ3CLPQ5L652EMSVIVNEUFAUDP35ALD4FSRCYFCSHVTY36KVRZNB)",
+      "kind": "check",
+      "status": "pass",
+      "detail": "sha256 14d21276f9e2c389…"
+    },
+    {
+      "name": "evidence: fn-guard-policy release wasm == deployed wasm (CBKGOHKHP73RYSM454KJH4QEYSK7CX6WOFZA22KSYHVDP22W32KALM2O)",
+      "kind": "check",
+      "status": "pass",
+      "detail": "sha256 137d2c538e4ecbba…"
+    },
+    {
+      "name": "evidence: agent E2E report e2e-agent-testnet-2026-12-19T001434.json — all scenarios as expected",
+      "kind": "check",
+      "status": "pass",
+      "detail": "36/36, 15 with tx hash"
+    },
+    {
+      "name": "frontend: Security Console",
+      "status": "skipped",
+      "reason": "opt-in: --frontend (needs Playwright and a local static server on :5176)"
+    },
+    {
+      "name": "testnet (read-only): recorded agent E2E transactions exist and succeeded",
+      "kind": "test",
+      "command": "node scripts/check-evidence-testnet.mjs",
+      "cwd": "./",
+      "status": "pass",
+      "seconds": 3.7,
+      "passed": 21,
+      "failed": 0
+    },
+    {
+      "name": "testnet write: agent E2E",
+      "status": "skipped",
+      "reason": "opt-in: --testnet-write with E2E_TESTNET_WRITE=1 (sends testnet transactions)"
+    },
+    {
+      "name": "v0.2.0 USDC tests (6)",
+      "status": "pending",
+      "reason": "pending: the test holder has 0 USDC (needs a human to fund it on testnet)"
+    },
+    {
+      "name": "v0.2.0 rolling 24 h window (real time)",
+      "status": "pending",
+      "reason": "pending: run sh scripts/check-rolling-window.sh after 2026-12-19 15:33 CET"
+    }
+  ]
+}
