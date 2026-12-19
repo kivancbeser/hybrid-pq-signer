@@ -12,28 +12,30 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 
 **Stable live demo (v0.1.2):** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
-### 🧪 Newest work: v0.3.0-alpha.5, limits for AI agents (experimental)
+### 🧪 Newest work: v0.3.0-alpha.6, limits for AI agents (experimental)
 
-**Give AI agents a budget without giving them control of your treasury.** Contracts enforce each agent's budget, approved recipients and expiry; a larger payment needs the owner.
+**Give AI agents a budget without giving them control of your treasury.** Programmable authorization for Stellar wallets, treasuries and AI agents: contracts enforce each agent's budget, approved recipients and expiry; a larger payment needs the owner.
 
-**[▶ Live demo, about one minute](https://hybrid-pq-signer-experimental.vercel.app/)** · **[▶ Video, 1:58](https://hybrid-pq-signer-experimental.vercel.app/watch.html)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md)** · **[Release v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5)** · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.5) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/DEVELOPER_QUICKSTART.md)
+**[▶ Live demo, no wallet needed](https://hybrid-pq-signer-experimental.vercel.app/)** · **[▶ Judge tour, 90 seconds](https://hybrid-pq-signer-experimental.vercel.app/#judge)** · **[▶ Video, 2:26](https://hybrid-pq-signer-experimental.vercel.app/watch.html)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/JUDGE_GUIDE.md)** · **[Release v0.3.0-alpha.6](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.6)** · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.6) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/DEVELOPER_QUICKSTART.md)
+
+[![The v0.3 web app with its payment preview](https://github.com/kivancbeser/hybrid-pq-signer/raw/v0.3.0-alpha.6/docs/img/v030-overview.jpg)](https://hybrid-pq-signer-experimental.vercel.app/)
 
 | Evidence (Stellar testnet) | Result |
 |---|---|
-| [Transactions](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md#testnet-evidence) | Agent purchases over x402, refusals and owner approvals. [40 of 40 scenarios](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/e2e-agent-testnet-2026-12-19T114218.json) as expected |
-| [USDC](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/EVIDENCE.md) (section 7.5) | Agent payments, x402, limits and refusals with Circle's testnet USDC and software keys. Example: [agent pays 0.75 USDC](https://stellar.expert/explorer/testnet/tx/c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8) |
-| [Real AI model](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/agent-desk-model-run.json) | One recorded run: Claude chose and bought data within its limits. A script, not a person, stood in for the owner |
-| [Fees, contract v7 against v8](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/BENCHMARKS.md) | Median fee of later agent payments: 726,206 stroops with v7, 22,037 with v8 (33 each). Adding the first agent costs more with v8: 4,036,976 against 2,526,594 (3 each) |
+| [Transactions](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/JUDGE_GUIDE.md#testnet-evidence) | Agent purchases over x402, refusals and owner approvals. [40 of 40 scenarios](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/e2e-agent-testnet-2026-12-19T114218.json) as expected |
+| [USDC](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/EVIDENCE.md) (section 7.5) | Agent payments, x402, limits and refusals with Circle's testnet USDC and software keys. Example: [agent pays 0.75 USDC](https://stellar.expert/explorer/testnet/tx/c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8) |
+| [Real AI model](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/agent-desk-model-run.json) | One recorded run: Claude chose and bought data within its limits. A script, not a person, stood in for the owner |
+| [Fees, contract v7 against v8](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/BENCHMARKS.md) | Median fee of later agent payments: 726,206 stroops with v7, 22,037 with v8 (33 each). Adding the first agent costs more with v8: 4,036,976 against 2,526,594 (3 each) |
 
 **agent-policy v7 is the default and runs the demo. v8 is an unaudited experiment**, used only for this fee test.
 
-| | Stable: v0.1.2 | Experimental: v0.3.0-alpha.5 |
+| | Stable: v0.1.2 | Experimental: v0.3.0-alpha.6 |
 |---|---|---|
 | Where | This branch, `main` | Branch `exp/v0.3.0` |
 | What | Scanner, account upgrade, USD allowance | Adds AI-agent budgets, emergency stop, x402 purchases, Fystack integrations, a read-only MCP server |
 | Demo | [hybrid-pq-signer.vercel.app](https://hybrid-pq-signer.vercel.app/) | [hybrid-pq-signer-experimental.vercel.app](https://hybrid-pq-signer-experimental.vercel.app/) |
 
-**Open points:** the project is **not audited**. A Fystack sandbox withdrawal was requested and **its approval is still pending**, so no completed withdrawal is claimed. Payments inside an agent's limits are not post-quantum protected.
+**Open points:** the project is **not audited**. A Fystack sandbox withdrawal was requested and **its approval is still pending**, so no completed withdrawal is claimed. Payments inside an agent's limits are not post-quantum protected. Real Touch ID was used for the account upgrade with v0.1.1, not with v0.3.
 
 The rest of this page describes the stable version, v0.1.2.
 
@@ -51,7 +53,7 @@ The rest of this page describes the stable version, v0.1.2.
 | Stellar wallet developers | Policy contract, scanner, upgrade planner, SDK with TypeScript types | npm package, OZ 0.9 support |
 | Individual smart account users | Passkey for daily spending, ML-DSA above the allowance (via the web demo) | Separate-device ML-DSA custody and recovery |
 | Treasury platforms, payment providers, DAOs | Same policy contract, configurable USD allowance | Threshold/weighted policies, per-operator budgets |
-| AI agent payment systems | Experimental only, in [v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md) | Cheaper accounting, outside integrations |
+| AI agent payment systems | Experimental only, in [v0.3.0-alpha.6](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/JUDGE_GUIDE.md) | Cheaper accounting, outside integrations |
 
 It is not a new wallet. It is infrastructure that wallet teams can add to the OZ smart accounts their users already have: a policy contract, a small JavaScript SDK (TypeScript declarations included), and a web demo that runs on that SDK.
 
@@ -199,7 +201,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 | Consumer passkey wallets | Touch ID for daily spending; ML-DSA for large transfers and every admin change | **Implemented** (demo) |
 | Wallet infrastructure / developer tooling | Scanner, upgrade planner and policy for wallets already on OZ accounts | **Implemented** (SDK + contracts) |
 | Corporate treasuries | Staff pay small invoices with passkeys; large transfers need a separately held PQ key | Possible integration |
-| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Experimental in v0.3.0-alpha.5 |
+| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Experimental in v0.3.0-alpha.6 |
 | DAO treasuries | Small grants within a budget, larger ones through the hybrid rule | Possible integration |
 | Escrow / milestones (e.g. Trustless Work) | A smart account as release signer | Investigated only — see Limitations |
 
