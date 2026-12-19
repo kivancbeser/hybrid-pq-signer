@@ -10,5 +10,6 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out + 'sdk', { recursive: true });
 cpSync(root + 'web', out, { recursive: true });
 cpSync(root + 'sdk/src', out + 'sdk/src', { recursive: true });
+copyFileSync(root + 'integrations/fystack-cloud/evidence.json', out + 'fystack-evidence.json');
 copyFileSync(root + 'LICENSE', out + 'LICENSE.txt');
 console.log('built', out);

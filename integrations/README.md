@@ -4,7 +4,9 @@
 |---|---|---|
 | [x402](../x402/README.md) | Agents buy data over HTTP 402 inside on-chain limits; a human approves anything above them | [x402/evidence.json](../x402/evidence.json) |
 | [Fystack MPC engine (`mpcium`)](fystack-mpc/README.md) | An agent key split into three shares; two must cooperate for each payment | [fystack-mpc/evidence.json](fystack-mpc/evidence.json) |
-| [Fystack Cloud sandbox](fystack-cloud/README.md) | Adapter that pays x402 revenue into a Fystack MPC wallet and requests payouts under Fystack's approval policy | Mock tests only. **Not yet run against the real sandbox** (needs an account) |
+| [Fystack Cloud sandbox](fystack-cloud/README.md) | A shop's x402 revenue is forwarded to a hosted Fystack MPC wallet; the API confirms the deposit and requests a payout that a person approves. **Direct deposits from a smart account are not supported in our test** | [fystack-cloud/evidence.json](fystack-cloud/evidence.json) |
 | [MCP server](../docs/v030/MCP.md) | Read-only tools for AI assistants | `node scripts/test-mcp.mjs` |
+
+The two Fystack rows are independent: the first is open-source software we host, the second is Fystack's hosted API.
 
 No partnership with or endorsement by Fystack, OpenZeppelin, Reflector or the x402 project is claimed.

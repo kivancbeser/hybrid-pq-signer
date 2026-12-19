@@ -1,4 +1,4 @@
-# Reviewer quickstart (v0.3.0-alpha.2, experimental)
+# Reviewer quickstart (v0.3.0-alpha.3, experimental)
 
 No API key, no paid service, no wallet, no funds and no private key are needed for any step below. Everything is
 read-only against Stellar **testnet**. Three kinds of data are always labelled:
@@ -11,7 +11,8 @@ read-only against Stellar **testnet**. Three kinds of data are always labelled:
 
 ## 0. Two minutes: try it live
 Open https://hybrid-pq-signer-experimental.vercel.app/, choose **Agent Playground** and press **Create treasury**. The scenarios send real testnet transactions from a
-throwaway account and link each one to the explorer. Locally, the x402 shop also needs `(cd x402 && npm ci --ignore-scripts)`.
+throwaway account and link each one to the explorer. The **Fystack** card at the bottom shows a recorded sandbox run; its button re-reads
+the transactions from Stellar. Locally, the x402 shop also needs `(cd x402 && npm ci --ignore-scripts)`.
 
 ## 1. Five minutes: the console (local build)
 ```bash

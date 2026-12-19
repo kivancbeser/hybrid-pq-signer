@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-19T12:41:34.662Z",
+  "environment": "Fystack sandbox, Stellar testnet",
+  "walletType": "mpc",
+  "treasury": "GDB23VIUZREREZOFGVDHHTJ6DZSFYQ6IAMV6X7URANQOH7IEABGG7PIR",
+  "account": "CCXPNG26IEH3RSLLULM3NSEYRCQZKNQYZSYYO2PTLMCI5JK5OLZWU3JD",
+  "ownerFirstFactor": "software P-256 key (not Touch ID)",
+  "agentPurchase": {
+    "hash": "ec13cf9e6bbf1c84d7290c6f6c78cb2b0dc35f477933a0929c77c048aae23162",
+    "amount": "0.5 XLM",
+    "paidTo": "GCHOMFFX2RUJ6KYHT33DFJILSNZTQ36HLV5DWXXFAWBI3JZV6U7I4Z7D"
+  },
+  "forwarded": {
+    "hash": "b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f",
+    "amount": "0.5 XLM",
+    "memo": "hash of the purchase"
+  },
+  "fystackDeposit": {
+    "status": "confirmed",
+    "txHash": "b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f",
+    "amount": "0.5"
+  },
+  "payout": {
+    "status": "PENDING_APPROVAL",
+    "amount": "0.25 XLM",
+    "to": "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA",
+    "requestedBy": "API key (Proposer role)",
+    "approvals": "0 of 1 required",
+    "hash": null,
+    "onLedger": false
+  },
+  "directContractDeposit": {
+    "hash": "5650f494a4df4820b69a33fa007eced7d272156500cc4d466c8bfe54d4f809fc",
+    "onLedger": true,
+    "listedByFystack": false
+  }
+}

@@ -1,7 +1,7 @@
 # Hybrid PQ Signer
 
-> 🧪 **Testnet preview, v0.3.0-alpha.2.** Our main demonstration: testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main).
-> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.2.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.2.md).
+> 🧪 **Testnet preview, v0.3.0-alpha.3.** Our main demonstration: testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main).
+> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.3.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.3.md).
 
 [![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
 [![live demo](https://img.shields.io/badge/live%20demo-testnet%20beta-2ea44f)](https://hybrid-pq-signer.vercel.app/)
@@ -17,7 +17,7 @@ The risk of a payment decides which signatures it needs: one key inside a USD bu
 
 [![Watch the 93-second demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
 
-> **v0.3.0-alpha.2 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold (MPC) agent keys](integrations/fystack-mpc/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
+> **v0.3.0-alpha.3 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold agent keys with Fystack's open-source MPC engine](integrations/fystack-mpc/README.md) and [a shop treasury on the Fystack Cloud sandbox](integrations/fystack-cloud/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
 
 > **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, stable testnet fallback, not yet on the stable site):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The stable site still runs v0.1.2 (v0.1.1 plus a security fix).
 
@@ -77,6 +77,27 @@ flowchart LR
   Account --> TOK
   SC -. "get_context_rule (read-only)" .-> Account
 ```
+
+### v0.3 preview: agents, x402 and Fystack
+```mermaid
+flowchart LR
+  O1["Owner: first key<br/>(passkey)"] --> EM["Emergency rule<br/>stop or revoke only"]
+  O2["Owner: first key + ML-DSA"] --> AD["Admin rule<br/>large payments, all changes"]
+  AG["AI agent key"] --> AR["Agent rule · agent-policy<br/>budget, recipients, expiry"]
+  MPC["Optional: Fystack mpcium<br/>(open source, self-hosted)<br/>2 of 3 nodes"] -. "holds the agent key" .-> AG
+  subgraph Account["OpenZeppelin smart account"]
+    EM
+    AD
+    AR
+  end
+  RF["Reflector price"] -.-> AR
+  AR -- "1 · x402 purchase<br/>(contract call)" --> SH["Shop's own<br/>Stellar account"]
+  SH -- "2 · normal payment,<br/>memo = sale hash" --> FY["Fystack Cloud sandbox<br/>hosted MPC wallet"]
+  FY -- "3 · payout after a<br/>person approves" --> OUT["Payout address"]
+```
+The two Fystack parts are separate. `mpcium` protects an **agent's key** and runs on our own machine. Fystack **Cloud** holds the **shop's revenue**
+and was run against the real sandbox. Step 2 exists because the sandbox did not list a deposit made directly by a contract call in our test
+([details](integrations/fystack-cloud/README.md)).
 
 **Payment authorization.** The client simulates the call, computes the OZ auth digest and refuses to sign anything but the requested invocation. Within the allowance it signs once with the passkey on the everyday rule; above it, with passkey **and** ML-DSA on the admin rule. On-chain, each signature is checked by its verifier; the policy only accepts `transfer(from = account)` on its token, prices it with Reflector (rounded up; stale, future or non-positive prices refused) and checks the rolling 24-hour total. Everything else — `approve`, other contracts, rule and signer changes, upgrades — only matches the admin rule.
 

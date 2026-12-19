@@ -63,6 +63,7 @@ Method:
 | Policywright | Emit agent-policy parameters from a recorded agent session | Proposal |
 | x402 facilitators | Agent pays x402 invoices through its agent rule | **Verified in alpha.2** with a self-hosted instance of the official scheme; the public facilitator refuses the fee ([x402](../../x402/README.md)) |
 | Fystack mpcium | Agent key as a 2-of-3 threshold key | **Verified in alpha.2** on a local cluster |
+| Fystack Cloud API | Hosted MPC wallet as the x402 shop's treasury | **Run against the sandbox in alpha.3**, with a forwarding step ([details](../../integrations/fystack-cloud/README.md)) |
 | Manatee wallet | ML-DSA verifier compatibility | **Verified in v0.2** (interop test on testnet) |
 
 ## SCF #46 Build Award (verified 2026-12-19)

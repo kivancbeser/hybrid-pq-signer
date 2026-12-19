@@ -28,7 +28,7 @@
 </script>
 </head>
 <body>
-<div class="banner" role="note">Testnet Preview · v0.3.0-alpha.2 · experimental · Unaudited · Do not use real funds</div>
+<div class="banner" role="note">Testnet Preview · v0.3.0-alpha.3 · experimental · Unaudited · Do not use real funds</div>
 
 <header class="top">
   <div class="brand">
@@ -157,7 +157,7 @@
   </div>
   <p id="pg-progress" class="pgprogress" role="status" aria-live="polite"></p>
   <div id="pg-live" hidden>
-    <div class="row pgjump"><button class="ghost xs" data-jump="pg-sec-scn">Scenarios</button><button class="ghost xs" data-jump="pg-sec-inbox">Approval inbox</button><button class="ghost xs" data-jump="pg-sec-x402">x402 shop</button><button class="ghost xs" data-jump="pg-sec-ch">Security challenges</button><button class="ghost xs" data-jump="pg-sec-log">Decision log</button></div>
+    <div class="row pgjump"><button class="ghost xs" data-jump="pg-sec-scn">Scenarios</button><button class="ghost xs" data-jump="pg-sec-inbox">Approval inbox</button><button class="ghost xs" data-jump="pg-sec-x402">x402 shop</button><button class="ghost xs" data-jump="pg-sec-fystack">Fystack</button><button class="ghost xs" data-jump="pg-sec-ch">Security challenges</button><button class="ghost xs" data-jump="pg-sec-log">Decision log</button></div>
     <div class="grid">
       <article class="card span2">
         <header><h2>Agent treasury</h2><span id="pg-state"></span></header>
@@ -186,6 +186,17 @@
       <article class="card span2" id="pg-sec-log"><header><h2>Decision log</h2><span class="src chain">On-chain answers</span></header><ul id="pg-log" class="pglog"></ul><p class="fine">A refusal in simulation is the contract's own answer to a correctly signed call against the current ledger; the call is not submitted, so it costs nothing. Prefer not to run anything? See the <a href="#console" data-goto="console">recorded test run</a> with explorer links.</p></article>
     </div>
   </div>
+      <article class="card" id="pg-sec-fystack">
+        <header><h2>Where the shop keeps its money: Fystack</h2><span><span class="src exp">Recorded sandbox run</span> <span id="fy-when" class="pill"></span></span></header>
+        <p>The agent's limits control what goes <b>in</b> to the shop. A Fystack MPC wallet controls what goes <b>out</b>: the shop's API key asks for a payout, and a person approves it in Fystack.</p>
+        <ol id="fy-steps" class="x402steps"></ol>
+        <div class="row"><button class="secondary xs" id="fy-check" hidden>Check these on Stellar now</button> <span id="fy-live" class="fine" aria-live="polite"></span></div>
+        <div class="uses">
+          <div><h3>Fystack Cloud API</h3><p>Hosted MPC wallet, used as the shop's treasury. Run against the real sandbox. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/integrations/fystack-cloud/README.md" target="_blank" rel="noopener">Guide and evidence ↗</a></p></div>
+          <div><h3>Fystack's open-source MPC engine</h3><p>A separate integration: <code>mpcium</code>, self-hosted, splits an <b>agent's</b> key over three nodes. It does not use Fystack Cloud. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/integrations/fystack-mpc/README.md" target="_blank" rel="noopener">Guide and evidence ↗</a></p></div>
+        </div>
+        <p class="fine">Why the extra step: an agent's smart account pays through a contract call, and in our test the Fystack sandbox did not list that kind of deposit. So the shop receives it first and forwards it as a normal payment. This page shows a recorded run; purchases you make above go to the demo shop, not to Fystack. No partnership or endorsement is implied.</p>
+      </article>
 </section>
 
 <!-- ============================================================ GUIDED DEMO -->
@@ -375,6 +386,7 @@ const r = simulateAgentPayment(st, { token, to, amount: '1.5' });
         <div><h3>x402 payments</h3><p>Agents buy over HTTP 402 inside on-chain limits. Official libraries, real testnet settlement. Agent payments need a self-hosted facilitator for now. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/x402/README.md" target="_blank" rel="noopener">Guide ↗</a></p></div>
         <div><h3>MCP server</h3><p>Eight read-only tools for Claude and other assistants: inspect, simulate, prepare. It holds no keys. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/docs/v030/MCP.md" target="_blank" rel="noopener">Set-up ↗</a></p></div>
         <div><h3>Threshold agent keys</h3><p>An agent key split over three nodes of Fystack's open-source MPC engine. Works with the same contract. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/integrations/fystack-mpc/README.md" target="_blank" rel="noopener">Guide ↗</a></p></div>
+        <div><h3>Fystack Cloud treasury</h3><p>A shop's x402 revenue goes to a hosted MPC wallet; payouts need a person's approval. Verified in the sandbox. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/integrations/fystack-cloud/README.md" target="_blank" rel="noopener">Guide ↗</a></p></div>
         <div><h3>SDK</h3><p><code>AgentSession</code> creates agents, pays, asks for approval and revokes. This playground runs on it. <a href="https://github.com/kivancbeser/hybrid-pq-signer/blob/exp/v0.3.0/sdk/index.d.ts" target="_blank" rel="noopener">Types ↗</a></p></div>
       </div>
 <pre>const a = await session.addAgent('buyer', { symbols: ['XLM'], maxPerTxUnits: 2, maxPerTxUsd: '0.5',
@@ -498,5 +510,6 @@ planPolicyMigration(acct, { passkey, mldsa, token: xlm.token, toPolicy: v2, para
 <script type="module" src="app.js"></script>
 <script type="module" src="console.js"></script>
 <script type="module" src="playground.js"></script>
+<script type="module" src="fystack.js"></script>
 </body>
 </html>
