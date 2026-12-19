@@ -7,7 +7,7 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const port = Number(process.argv[2] ?? 5180), dir = join(ROOT, process.argv[3] ?? 'dist');
 const headers = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8')).headers[0].headers.map((h) => [h.key, h.value]));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 let x402; // the x402 merchant (api/x402.mjs), loaded on first use; needs: npm ci --prefix x402 --ignore-scripts
 createServer(async (req, res) => {
   if (req.url.split('?')[0] === '/api/x402') {

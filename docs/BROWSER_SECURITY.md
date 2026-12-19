@@ -3,7 +3,7 @@
 ## Headers (vercel.json, primary host = Vercel)
 | Header | Value / purpose |
 |---|---|
-| Content-Security-Policy | `default-src 'none'`; `script-src 'self'` + the SHA-256 of the single inline import map (no `unsafe-inline`, no `unsafe-eval`); `style-src 'self'`; `img-src 'self' data:`; `connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org`; `base-uri 'none'`; `form-action 'none'`; `frame-ancestors 'none'`; `object-src 'none'` |
+| Content-Security-Policy | `default-src 'none'`; `script-src 'self'` + the SHA-256 of the single inline import map (no `unsafe-inline`, no `unsafe-eval`); `style-src 'self'`; `img-src 'self' data:`; `media-src 'self'`; `connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org`; `base-uri 'none'`; `form-action 'none'`; `frame-ancestors 'none'`; `object-src 'none'` |
 | X-Frame-Options | `DENY` (clickjacking, with `frame-ancestors 'none'`) |
 | Referrer-Policy | `strict-origin-when-cross-origin` (explorer links do not leak the path/hash) |
 | Permissions-Policy | WebAuthn only for this origin; camera, microphone, geolocation off |

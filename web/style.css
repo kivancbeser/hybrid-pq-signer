@@ -306,3 +306,7 @@ ol.demo li { padding: 4px 0; }
 .pglog time { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
 @media (max-width: 520px) { .pglog li { grid-template-columns: 1fr; gap: .1rem; } li.agent { grid-template-columns: 1fr; } .kv { grid-template-columns: 1fr; gap: .1rem .9rem; } .kv > b { margin-bottom: .5rem; } }
 #tab-playground [id^=pg-sec] { scroll-margin-top: 9rem; } .pill { white-space: nowrap; }
+
+/* watch.html */
+.watch { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; }
+.watch video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 20px 0 14px; border-radius: 14px; background: #000; }

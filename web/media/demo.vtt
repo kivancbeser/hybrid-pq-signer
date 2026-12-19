@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.680
+Hybrid PQ Signer. One security layer for wallets, treasuries and AI agents on Stellar. The risk of a payment decides which signatures it needs.
+
+2
+00:00:09.680 --> 00:00:21.890
+Start with an account you already have. This one was upgraded with a real Touch ID passkey. The scanner shows what one key can still do alone, and where post-quantum ML-DSA is also required.
+
+3
+00:00:21.890 --> 00:00:31.680
+Now the live playground. No login and no wallet. It creates a throwaway treasury on testnet, with two AI agents. Each gets its own restricted key.
+
+4
+00:00:31.680 --> 00:00:42.010
+An agent pays a small amount to an approved shop. Confirmed on-chain. The same payment to an unknown address is refused, by the contract, not by this page.
+
+5
+00:00:42.010 --> 00:00:52.170
+A payment above the limit goes to the owner. Both keys, including the post-quantum one, approve this exact payment, once. The agent gets no extra budget.
+
+6
+00:00:52.170 --> 00:01:03.610
+Agents can also buy data over HTTP, with x402. Price and payee are untrusted input. The allowed shop is paid and delivers. The unknown merchant gets nothing.
+
+7
+00:01:03.610 --> 00:01:12.200
+Two agents try to drain the treasury together. They share one budget, priced in dollars by Reflector, so the contract stops both.
+
+8
+00:01:12.200 --> 00:01:18.840
+In an emergency, the first key alone suspends every agent. It can stop payments, never make them.
+
+9
+00:01:18.840 --> 00:01:28.130
+Developers get an SDK, a read-only MCP server, and threshold agent keys, tested with Fystack's open source MPC engine.
+
+10
+00:01:28.130 --> 00:01:33.190
+This is a testnet preview and it is not audited. The code and the evidence are open.

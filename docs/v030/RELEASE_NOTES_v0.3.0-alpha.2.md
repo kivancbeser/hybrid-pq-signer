@@ -3,7 +3,7 @@
 **Testnet preview. Not audited. Not for real funds or mainnet.** The stable testnet fallback is v0.2.0 (release candidate,
 branch `dev/v0.1.2-hardening`); the released app on `main` is still v0.1.2.
 
-**Live demo:** https://hybrid-pq-signer-experimental.vercel.app/ (no login) · **Video:** `v030-alpha2-demo.mp4`, 93 s. Its payments are
+**Live demo:** https://hybrid-pq-signer-experimental.vercel.app/ (no login) · **Video, 93 s:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html). Its payments are
 real testnet transactions signed with a software key instead of a passkey; waiting time is shortened.
 
 ## New since alpha.1
