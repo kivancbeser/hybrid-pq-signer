@@ -1,8 +1,7 @@
 # v0.2.0 release readiness (2026-12-18)
 
 **Verdict: ready as a release candidate for review; not ready for a final `v0.2.0` tag** until the six deferred
-USDC checks run with real testnet USDC and the rolling-window check passes (`sh scripts/check-rolling-window.sh`
-after 2026-12-19 14:33 UTC = 15:33 Malta). If USDC cannot be funded, release with USDC marked experimental (as now).
+USDC checks run with real testnet USDC (the rolling-window check passed on 2026-12-19). If USDC cannot be funded, release with USDC marked experimental (as now).
 Updated 2026-12-19: v0.1.2 merged in, browser hardening and paging fixes added (see release notes). 2026-12-18 (part 3): v2 is usable in the web app; independent review done and its findings fixed.
 
 | Area | State | Evidence |
@@ -18,7 +17,7 @@ Updated 2026-12-19: v0.1.2 merged in, browser hardening and paging fixes added (
 | Docs | README, SECURITY, EVIDENCE, MIGRATION, COMPATIBILITY, MULTI_ASSET, release notes, plan | — |
 | Video | `v020-addon.mp4` (74.9 s), read-only scans + verified figures only; not published | media workspace |
 | USDC transfers | **not verified** (no testnet USDC yet) | 5 + 1 deferred |
-| Rolling window | **pending** (time-gated); fixture prepared on-chain, 1 XLM over the cap refused #5114 inside the window | `docs/v2-rolling-window-2026-12-18.json` |
+| Rolling window | **pass** (2026-12-19 14:34 UTC): spends older than 24 h stop counting, the payment is accepted again ([tx](https://stellar.expert/explorer/testnet/tx/9163e7ee4b0257da128550755745d81f256b8d3f679b5dfa3357d80eecff070f)) and the cap still applies | `docs/v2-rolling-window-2026-12-18.json` |
 | Real device | v2 not yet run with Touch ID | — |
 | Audit | none | — |
 
