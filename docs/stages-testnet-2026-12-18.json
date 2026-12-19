@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-18T13:00:27.880Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (in-memory)",
+  "steps": [
+    {
+      "label": "config change between stages: passkey alone adds a passkey-only rule for the XLM token",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "ddc4098c8b0330f41a494bb2966f8298b787b9027d8a6f30e1f1a43fbe1dd3c3",
+      "pass": true
+    },
+    {
+      "label": "assertPlanCurrent refuses the stale \"add\" step",
+      "pass": true,
+      "detail": "the account's rules changed since this add step was planned: inspect again and re-plan"
+    },
+    {
+      "label": "re-planning refuses while the extra passkey-only path exists",
+      "pass": true,
+      "detail": "manual review needed: rule(s) 1 (unprotected) would remain an unprotected or unverified path"
+    },
+    {
+      "label": "remove the extra rule",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "5c1644d1c6d270379a7a42e196a039eee5a38d0e25ee0fc3f9fcf59c9ecbe2d5",
+      "pass": true
+    },
+    {
+      "label": "upgrade add",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "1a413a5a83b09fea98fbe8d2cb51e8c954a7e27c3f48c32c0fddde9ac1dff1b4",
+      "pass": true
+    },
+    {
+      "label": "test through the hybrid rule",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "f184d788d8c94dadf968e57078f5f402ddfef6203c78c1b6342097e31e96b91c",
+      "pass": true
+    },
+    {
+      "label": "verifyTestEvidence accepts the real evidence",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "evidence naming another account is refused on-chain",
+      "pass": true,
+      "detail": "the test transaction was not authorized by this account"
+    },
+    {
+      "label": "evidence naming another rule id is refused on-chain",
+      "pass": true,
+      "detail": "the test used rule(s) 2, not 9"
+    },
+    {
+      "label": "evidence with another key is refused on-chain",
+      "pass": true,
+      "detail": "the test was signed by different keys"
+    },
+    {
+      "label": "planUpgrade refuses evidence for another rule id",
+      "pass": true,
+      "detail": "test evidence does not match this account, its hybrid rule or its signer keys: run the test step again"
+    },
+    {
+      "label": "with matching evidence the plan is protect then tighten",
+      "pass": true,
+      "detail": "protect,tighten"
+    }
+  ],
+  "account": "CBMOXBEP4QFFWSVPERD66TAN5FBXEMRAZMUEFNJHQU4BTGYC6M3L6C6Q"
+}

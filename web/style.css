@@ -175,6 +175,11 @@ table.contracts { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .compare .can { color: var(--red); } .compare .cannot { color: var(--em2); } .compare .cap { color: var(--amber); }
 @media (max-width: 820px) { .compare { grid-template-columns: 1fr; } }
 .issues { margin: 0; padding-left: 1.1rem; font-size: .84rem; color: var(--amber); }
+.checks { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .84rem; }
+.caveats { margin: .4rem 0; font-size: .84rem; }
+.caveats summary { cursor: pointer; color: var(--muted, #888); }
+.caveats ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+button.sm { padding: .15rem .5rem; font-size: .78rem; }
 .pill.good { color: var(--em2); border-color: var(--em); } .pill.bad { color: var(--red); border-color: var(--red); } .pill.warn { color: var(--amber); border-color: var(--amber); }
 .meas { color: var(--muted); font-variant-numeric: tabular-nums; }
 
@@ -184,3 +189,51 @@ table.contracts { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .toplinks a:hover, .foot a:hover { color: var(--fg); text-decoration: underline; }
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--em); outline-offset: 2px; border-radius: 6px; }
 @media (max-width: 760px) { .toplinks { width: 100%; justify-content: flex-end; } }
+
+.verdict.loading { color: var(--muted, #9aa4b2); display: flex; align-items: center; gap: .5rem; }
+.spin { width: .9rem; height: .9rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+form.preview { margin-top: .6rem; flex-wrap: wrap; align-items: end; gap: .5rem; }
+form.preview input { width: 7rem; }
+form.preview .pv { flex-basis: 100%; }
+
+/* v2 policy card */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin: .4rem 0 .9rem; }
+.seg label { cursor: pointer; position: relative; }
+.seg input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.seg span { display: block; border: 1px solid var(--line2); border-radius: 10px; padding: .5rem .7rem; background: var(--bg); }
+.seg small { display: block; color: var(--muted); font-size: .72rem; }
+.seg input:checked + span { border-color: rgba(16,185,129,.55); background: var(--emd); }
+.seg input:focus-visible + span { outline: 2px solid var(--em2); outline-offset: 2px; }
+.sub { font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+.toklimits { display: grid; gap: .45rem; margin: .2rem 0 .7rem; }
+.toklimits .tl { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: .6rem; align-items: center; font-size: .82rem; color: var(--muted); }
+.toklimits .tl .meter { height: 7px; }
+.toklimits .tl b { color: var(--fg, #e6edf6); font-variant-numeric: tabular-nums; }
+.oracle { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; font-size: .78rem; }
+.oracle .o { border: 1px solid var(--line); border-radius: 8px; padding: .3rem .55rem; background: var(--bg); color: var(--muted); }
+form.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .5rem; align-items: end; }
+form.limits label { font-size: .75rem; }
+form.limits label.chk span { display: flex; gap: .3rem; align-items: center; }
+form.limits label.chk input[type=checkbox] { width: auto; margin: 0; }
+form.limits button { grid-column: 1 / -1; }
+.v1 .v2only { display: none; }
+.mig { margin-top: .7rem; font-size: .82rem; border-radius: 10px; padding: .6rem .75rem; border: 1px solid var(--line2); background: var(--bg); }
+.mig.warn { border-color: rgba(245,181,68,.45); color: var(--amber); }
+.mig.ok { border-color: rgba(16,185,129,.4); }
+.mig button { margin-top: .5rem; }
+.pay .amt { display: flex; gap: .4rem; }
+.pay .amt select { width: auto; }
+#legacy-pv { font-size: .78rem; padding: .15rem .3rem; }
+select { background: var(--bg); color: var(--fg); border: 1px solid var(--line2); border-radius: 10px; padding: .45rem .6rem; font: inherit; }
+form.limits label.chk span { white-space: nowrap; }
+
+/* CSP: classes replacing former inline styles */
+.ok-text { color: var(--em2); }
+.bad-text { color: var(--red); }
+.span-all { grid-column: 1 / -1; }
+
+.profile { margin: 12px 0; }
+.profile h3 { font-size: 14px; margin: 0 0 6px; }
+.profile > ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.profile ul.fine { margin: 4px 0 0 18px; }

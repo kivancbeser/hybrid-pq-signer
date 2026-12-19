@@ -1,0 +1,273 @@
+{
+  "date": "2026-12-18T13:40:46.329Z",
+  "network": "testnet",
+  "policyV2": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+  "testOracle": "CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F",
+  "signer": "software P-256 passkey (in-memory), not a device",
+  "steps": [
+    {
+      "label": "A: install v2 rule (Reflector, 1 USD/24h, 20 XLM/24h, band 0.01–10 USD)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "c51587b118a50b5c56a918eeed8897819fa676bf04f9a81113aaa723e243b2cb",
+      "feeChargedStroops": 1092789,
+      "envelopeBytes": 7808,
+      "pass": true
+    },
+    {
+      "label": "A: 3.4 XLM (≈0.4 USD) with the passkey alone (within both limits)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "b33efb70d25259c98b482e49c3bb47ee5eed53a71f0425972a0b8394afd53cd1",
+      "feeChargedStroops": 3533678,
+      "envelopeBytes": 2360,
+      "pass": true
+    },
+    {
+      "label": "A: second 3.4 XLM with the passkey alone (≈0.8 USD cumulative)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "8532e1acf085ae29d99315e4b4af4c63a47945226296da864a25738c649dff72",
+      "feeChargedStroops": 436361,
+      "envelopeBytes": 2360,
+      "pass": true
+    },
+    {
+      "label": "A: third 3.4 XLM with the passkey alone: split payments cannot pass the cumulative USD limit",
+      "expect": "#5110",
+      "outcome": "rejected",
+      "error": "#5110",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "A: the same 3.4 XLM with passkey + ML-DSA (hybrid rule)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "59ce4da4aed64fbb08dc8d59c473b6a623110e4710c6c31c2c7065c611d8310e",
+      "feeChargedStroops": 22182,
+      "envelopeBytes": 5748,
+      "pass": true
+    },
+    {
+      "label": "A: hybrid payment did not consume the allowance",
+      "pass": true,
+      "detail": "spent 0.7785856 USD in 2 spends"
+    },
+    {
+      "label": "B: install v2 rule (TEST oracle, 100 USD/24h, 5 XLM/24h)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "e146245518ce5575e66df3af3da31184263de4b1a263a3840f0e24e1e3457615",
+      "feeChargedStroops": 1092815,
+      "envelopeBytes": 7892,
+      "pass": true
+    },
+    {
+      "label": "B: 2 XLM with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "6e249eef600fbd95b92e6c8f67d1a03637e9c85b95abfb88c942073271ce1554",
+      "feeChargedStroops": 3533705,
+      "envelopeBytes": 2444,
+      "pass": true
+    },
+    {
+      "label": "B: oracle reports a wrong LOW price (0.01 USD, inside the band): 4 XLM still refused by the unit cap",
+      "expect": "#5114",
+      "outcome": "rejected",
+      "error": "#5114",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: the same 4 XLM with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "3d3ec799228080db28312112fe04e4c81fd159ff1183c19827f1fe2e993257f3",
+      "feeChargedStroops": 22182,
+      "envelopeBytes": 5748,
+      "pass": true
+    },
+    {
+      "label": "B: price 20 USD is outside the 0.01–10 band: refused",
+      "expect": "#5115",
+      "outcome": "rejected",
+      "error": "#5115",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: price 1000 s old (max 300): refused",
+      "expect": "#5109",
+      "outcome": "rejected",
+      "error": "#5109",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: no price: refused",
+      "expect": "#5107",
+      "outcome": "rejected",
+      "error": "#5107",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: fresh price again: 1 XLM with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "87b340b3ab5c882383150f7f604abd0bf6ddf47b5c22c931a46d58e1f92a0923",
+      "feeChargedStroops": 436385,
+      "envelopeBytes": 2444,
+      "pass": true
+    },
+    {
+      "label": "B: refused attempts consumed nothing (units spent = 2 + 1)",
+      "pass": true,
+      "detail": "units spent 3/5"
+    },
+    {
+      "label": "B: second v2 rule for XLM with a DIFFERENT unit limit is refused (limits must match)",
+      "expect": "#5104",
+      "outcome": "rejected",
+      "error": "#5104",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: second v2 rule for XLM with the same limits (shares the budgets)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "5f2c0e7473e8d97aa759abb6944252ff19ec093ae23ef3282216e5f79fd3a9cf",
+      "feeChargedStroops": 799209,
+      "envelopeBytes": 7892,
+      "pass": true
+    },
+    {
+      "label": "B: 2.5 XLM through the SECOND rule: refused, the shared unit budget has 2 left",
+      "expect": "#5114",
+      "outcome": "rejected",
+      "error": "#5114",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: two rules, one unit budget",
+      "pass": true,
+      "detail": "rules 2, limit 5"
+    },
+    {
+      "label": "B: concurrent payments (1.5 + 1.5 XLM, 2 left): exactly one lands, the other fails on-chain",
+      "pass": true,
+      "detail": "[{\"outcome\":\"failed on-chain\",\"hash\":\"b4c0cfa985cd9dc29cf409ecbcfb3655f53381d36480c9808c3c2429b79112fd\",\"error\":\"transaction failed b4c0cfa985cd9dc29cf409ecbcfb3655f53381d36480c9808c3c2429b79112fd\"},{\"outcome\":\"success\",\"hash\":\"675c50ff4e84612b34ab5315a80219f7b09559d51eb163f75d7ff8b4dac2ae50\",\"ledger\":6315544,\"feeChargedStroops\":436465}]"
+    },
+    {
+      "label": "B: the failed concurrent transaction consumed no allowance (units spent = 3 + 1.5)",
+      "pass": true,
+      "detail": "units spent 4.5/5"
+    },
+    {
+      "label": "B: XLM rule cannot move USDC — DEFERRED: no testnet USDC available (fund the holder from the Circle faucet)",
+      "pass": null,
+      "deferred": true
+    },
+    {
+      "label": "B: installing a rule for an asset the oracle does not price is refused",
+      "expect": "#5107",
+      "outcome": "rejected",
+      "error": "#5107",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "B: scanner does not trust the settable test oracle (authorization review)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "C: install v1 USD rule (1 USD/24h)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "14ab15fb8110d455beca64713dac2b86959fd76fea3334fcb7b23fbef02d380b",
+      "feeChargedStroops": 862296,
+      "envelopeBytes": 7388,
+      "pass": true
+    },
+    {
+      "label": "C: planner refuses to add v2 next to v1 (limits would add up)",
+      "pass": true,
+      "detail": "manual review needed: rule(s) 2 (policy v1) already grant a classical-only allowance; adding another would add the limit"
+    },
+    {
+      "label": "C: (manual, bypassing the planner) also install a v2 rule, 1 USD/24h",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "147bc85d104488a629c64969e0bfb8f35b586d904541520e6779c04d761f64ce",
+      "feeChargedStroops": 1068422,
+      "envelopeBytes": 7808,
+      "pass": true
+    },
+    {
+      "label": "C: 6.9 XLM (≈0.8 USD) via the v1 rule",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "7dd95cffc446b8118dc12d05cda212ce7b1349bbe7e6f4a92d2da8c39a27fc22",
+      "feeChargedStroops": 2566480,
+      "envelopeBytes": 2212,
+      "pass": true
+    },
+    {
+      "label": "C: 6.9 XLM (≈0.8 USD) via the v2 rule: separate budgets, so the classical signer reaches ≈1.6 USD",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "90b561340baf71a2c29db18b738681322710a2fec33095a8c1250721e89d206d",
+      "feeChargedStroops": 3533688,
+      "envelopeBytes": 2360,
+      "pass": true
+    },
+    {
+      "label": "C: scanner flags mixed v1 + v2 allowance rules (authorization review)",
+      "pass": true,
+      "detail": "Classical-only rules use 2 different allowance policies (v1 + v2): their budgets are separate, so the limits add up. Remove the old allowance rule after migrating."
+    },
+    {
+      "label": "C: migration plan removes old allowance rules first",
+      "pass": true,
+      "detail": "migrate-remove 2, migrate-add"
+    }
+  ],
+  "accounts": {
+    "A-reflector": "CDHGIG2ETYE7BLFOQAZBYD7XLN2DAA6NRLRJN2ARASNCQDYSBDWZWOZQ",
+    "B-test-oracle": "CDIGNK5EPGGORGG6KHRPVFVO2FZG2GDBJOVCGQKMUUBVBJVWJYRYDDG6",
+    "C-v1-plus-v2": "CDSJFCXIGSKWORPBER4ZMAIY3CIZEOWPRTOHXQRYNQ5FKFTWY77EDVDR"
+  },
+  "reflectorXlmUsd": 0.11449787418516,
+  "rollingWindow": {
+    "account": "CDHGIG2ETYE7BLFOQAZBYD7XLN2DAA6NRLRJN2ARASNCQDYSBDWZWOZQ",
+    "spends": [
+      {
+        "timestamp": 1797601285,
+        "usd": 0.3892928
+      },
+      {
+        "timestamp": 1797601290,
+        "usd": 0.3892928
+      }
+    ],
+    "checkAfter": "2026-12-19T13:41:25.000Z"
+  },
+  "concurrency": [
+    {
+      "outcome": "failed on-chain",
+      "hash": "b4c0cfa985cd9dc29cf409ecbcfb3655f53381d36480c9808c3c2429b79112fd",
+      "error": "transaction failed b4c0cfa985cd9dc29cf409ecbcfb3655f53381d36480c9808c3c2429b79112fd"
+    },
+    {
+      "outcome": "success",
+      "hash": "675c50ff4e84612b34ab5315a80219f7b09559d51eb163f75d7ff8b4dac2ae50",
+      "ledger": 6315544,
+      "feeChargedStroops": 436465
+    }
+  ]
+}

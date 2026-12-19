@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        contract: [ml-dsa-verifier, usd-tier-policy]
+        contract: [ml-dsa-verifier, usd-tier-policy, dual-limit-policy]
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
@@ -39,6 +39,10 @@ jobs:
           (cd scripts && npm ci --ignore-scripts)
           (cd sdk && npm ci --ignore-scripts)
       - run: node scripts/test-scanner.mjs
+      - run: node scripts/test-planner.mjs
+      - run: node scripts/test-discovery.mjs
+      - run: node scripts/test-security-regressions.mjs
+      - run: node scripts/test-xss-hotfix.mjs
       - name: SDK type declarations
         working-directory: sdk
         run: npm run typecheck
@@ -58,4 +62,4 @@ jobs:
         with:
           node-version: 22
       - working-directory: sdk
-        run: npm ci --ignore-scripts && node examples/scan-upgrade-protect.mjs
+        run: npm ci --ignore-scripts && node examples/scan-upgrade-protect.mjs && node test/approvals-testnet.mjs && node test/stages-testnet.mjs

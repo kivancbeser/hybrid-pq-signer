@@ -14,12 +14,17 @@ How a wallet that already uses OpenZeppelin `stellar-accounts` smart accounts ca
 ```js
 import { createClient, inspectAccount } from './sdk/src/index.js';
 const client = createClient({ readSource: anyFundedTestnetG });   // source for read-only simulations
-const insp = await inspectAccount(client, account, { token: XLM });
-// insp.supported, insp.compatibility, insp.scan.status ('protected' | 'review' | 'unprotected'),
-// insp.scan.issues, insp.passkeyAloneCan { smallPayment, largePayment, adminChange, upgradeCode }
+const insp = await inspectAccount(client, account, { token: XLM, mode: 'deep' }); // 'quick': no approval search
+// insp.scan.authorization ('protected' | 'review' | 'unprotected')  — the account's own rules
+// insp.scan.approvals { coverage: 'none' | 'partial' | 'complete', active }  — external SEP-41 allowances
+// insp.scan.status ('protected' | 'partial' | 'review' | 'unprotected')  — overall
+// insp.scan.issues, insp.scan.caveats, insp.passkeyAloneCan { smallPayment, largePayment, adminChange, upgradeCode }
 ```
 
-Show `scan.issues` to the user as they are. Do not turn `review` into `protected`.
+Show both answers and `scan.issues` to the user as they are. Do not turn `review` or `partial` into
+`protected`: an approval granted earlier lets its spender move tokens without any of the account's signers,
+and RPC history only covers about 7 days. Use `onQuick` to show the quick answer while the deep scan runs, and
+an `AbortSignal` to cancel it.
 
 ## 2. Signers
 
@@ -76,9 +81,16 @@ const { remainingUsd } = await getAllowance(client, C.usdTierPolicy, account);
 
 The SDK refuses to sign anything except the exact requested invocation, with no sub-invocations.
 
-## 5. The policy contract
+## 5. The policy contracts
 
-Testnet `CBS5S3WD…ALTU`, source `contracts/usd-tier-policy`.
+**v2 dual-limit (recommended for new integrations, testnet `CCUHZWDI…ZG32`, source `contracts/dual-limit-policy`):**
+install params `{ asset, daily_limit_usd, daily_limit_units, max_price_age, min_price_usd, max_price_usd, oracle,
+token, token_decimals }` (build them with `dualLimitParams`). One shared USD budget per account across all its v2
+rules and tokens, plus one unit budget per token; every rule must repeat the same limits (#5104 otherwise). Extra
+views: `get_unit_budget`, `remaining_units`. Errors: 5114 unit cap, 5115 price out of band. Moving an account
+from v1: [MIGRATION_v0.2.md](MIGRATION_v0.2.md). Never keep v1 and v2 rules together.
+
+**v1 USD tier (existing accounts), testnet `CBS5S3WD…ALTU`, source `contracts/usd-tier-policy`:**
 
 - **Install params:** `{ asset, daily_limit_usd (7 dp), max_price_age (1..=3600 s), oracle, token, token_decimals }`. Token decimals are checked against the token at install.
 - **One budget per account,** shared across rules and tokens. Installing a second rule with a different limit is refused.

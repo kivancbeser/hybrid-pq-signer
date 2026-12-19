@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-18T13:29:10.047Z",
+  "network": "testnet",
+  "verifier": "CANJ3PIMAOBUEIJRQN7FZ2MHUISKQH7PDXHU4L5HLRMK6HSUSFTB6J43",
+  "steps": [
+    {
+      "step": "add",
+      "hash": "ef2d906a4f1c0f8c862c0a6535ad15716af6b7300a007c4448eefbf900caeae2",
+      "feeChargedStroops": 1869209,
+      "envelopeBytes": 2484,
+      "pass": true
+    },
+    {
+      "step": "corrupted ML-DSA via Manatee verifier refused",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "step": "test",
+      "hash": "0ba2b83d6cc0010bb3c3bf909ff12b5b70b6557e3594fe1710f17675167cbace",
+      "feeChargedStroops": 1127873,
+      "envelopeBytes": 5748,
+      "pass": true
+    },
+    {
+      "step": "protect",
+      "hash": "e06418854d0296cf5a3723486160837e0c800dcb8bcadb8b8486ec7a8cec7d29",
+      "feeChargedStroops": 1090947,
+      "envelopeBytes": 7808,
+      "pass": true
+    },
+    {
+      "step": "tighten",
+      "hash": "3c5ab1d9e7a0b5486d0918471068862b94dcb3efcdcfd8dcf9bcdeb686ae6398",
+      "feeChargedStroops": 22082,
+      "envelopeBytes": 5468,
+      "pass": true
+    },
+    {
+      "step": "scanner recognizes the Manatee verifier as post-quantum: rules protected",
+      "pass": true
+    }
+  ],
+  "verifierWasm": "041be009d865a6e1358c3b59d48e50348e6684d514b9e60aef4a544101c5249b",
+  "account": "CACDHIWALRZKPKUCDD2MUU6XEOHHQO5DOA33FZZ26V5YQW7EA44E6CQO",
+  "scan": {
+    "authorization": "protected",
+    "hybridRule": "protected",
+    "reason": "Every signer is required, including ML-DSA, for any action, including admin changes and upgrades."
+  }
+}
