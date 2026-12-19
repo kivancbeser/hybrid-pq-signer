@@ -30,16 +30,33 @@ async function wasmHash(client, contractId) {
  * returns { supported: false, reason } instead.
  * compatibility: 'tested' (known OZ 0.8.0 Wasm) | 'interface-match' (answers the OZ interface, untested) | 'unsupported'
  */
+const STRKEY = /^[CG][A-Z2-7]{55}$/;
+const isBytes = (b) => b instanceof Uint8Array;
+/** Security hotfix (2026-12-19): the native (scValToNative) shape of an OZ ContextRule; anything else is refused. */
+export function validRuleShape(r) {
+  if (!r || typeof r !== 'object' || !Number.isInteger(r.id) || r.id < 0 || typeof r.name !== 'string' || r.name.length > 256) return false;
+  const ct = r.context_type;
+  if (!Array.isArray(ct) || !['Default', 'CallContract', 'CreateContract', 'CreateContractExternalRef'].includes(ct[0])) return false;
+  if (ct[0] === 'Default' ? ct.length !== 1 : ct[0] === 'CallContract' ? !(ct.length === 2 && STRKEY.test(ct[1])) : !(ct.length === 2 && (isBytes(ct[1]) || STRKEY.test(ct[1])))) return false;
+  if (!(r.valid_until == null || (Number.isInteger(r.valid_until) && r.valid_until >= 0))) return false;
+  if (!Array.isArray(r.signers) || !r.signers.every((g) => Array.isArray(g) && ((g[0] === 'External' && g.length === 3 && STRKEY.test(g[1]) && isBytes(g[2])) || (g[0] === 'Delegated' && g.length === 2 && STRKEY.test(g[1]))))) return false;
+  if (!Array.isArray(r.policies) || !r.policies.every((p) => typeof p === 'string' && STRKEY.test(p))) return false;
+  return true;
+}
+
 export async function inspectAccount(client, account, { token } = {}) {
   if (/^G[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Classic Stellar account (G…): cannot run contract policies. A wallet would first need to move funds to a smart account (C…).' };
   if (!/^C[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Not a Stellar contract address.' };
   let count;
   try { count = Number(await client.view(account, 'get_context_rules_count')); }
   catch { return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
+  if (!Number.isInteger(count) || count < 0 || count > 512) return { account, supported: false, compatibility: 'unsupported', reason: 'The contract returned an invalid rule count; its authorization rules cannot be assessed.' };
   const rules = [];
   for (let id = 0, miss = 0; rules.length < count && miss < 32 && id < 512; id++) {
     try { rules.push(await client.view(account, 'get_context_rule', [u32(id)])); miss = 0; } catch { miss++; }
   }
+  // Security hotfix: rule data comes from an arbitrary contract; refuse anything that is not the OZ shape.
+  if (rules.some((r) => !validRuleShape(r))) return { account, supported: false, compatibility: 'unsupported', reason: 'The contract returned authorization rules that do not have the OpenZeppelin stellar-accounts shape; they cannot be assessed.' };
   const { sequence } = await client.server.getLatestLedger();
   const scan = scanAccount(rules, count, sequence, account);
   const h = await wasmHash(client, account);

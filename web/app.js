@@ -32,8 +32,9 @@ const ERR = {
   5109: 'The Reflector price is too old.',
   5110: 'This payment would exceed the passkey-only USD allowance for the rolling 24 hours. It needs passkey + ML-DSA.',
 };
-const expl = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
-const explC = (c) => `https://stellar.expert/explorer/testnet/contract/${c}`;
+// Security hotfix: explorer links only for well-formed ids.
+const expl = (h) => /^[0-9a-f]{64}$/i.test(String(h)) ? `https://stellar.expert/explorer/testnet/tx/${h}` : '#';
+const explC = (c) => /^[CG][A-Z2-7]{55}$/.test(String(c)) ? `https://stellar.expert/explorer/testnet/contract/${c}` : '#';
 
 // ------------------------------------------------------------------ state (testnet demo, this browser only)
 const st = JSON.parse(localStorage.getItem('pq-demo-v2') ?? '{}');
@@ -59,7 +60,7 @@ function log(kind, html) {
   li.innerHTML = `<time>${new Date().toLocaleTimeString([], { hour12: false })}</time><span>${html}</span>`;
   ol.prepend(li);
 }
-const txLink = (h) => `<a href="${expl(h)}" target="_blank" rel="noopener">${h.slice(0, 12)}… ↗</a>`;
+const txLink = (h) => `<a href="${expl(h)}" target="_blank" rel="noopener">${esc(String(h).slice(0, 12))}… ↗</a>`;
 /** Measured on the submitted transaction: signed envelope size and the fee actually charged. */
 const meas = (r) => r?.envelopeBytes ? ` · <span class="meas">${(r.envelopeBytes / 1024).toFixed(1)} kB · fee ${(r.feeChargedStroops / 1e7).toFixed(4)} XLM</span>` : '';
 
@@ -318,7 +319,7 @@ async function scanOnChain(addr) {
 function scanHtml(i) {
   const { scan } = i;
   const head = { protected: ['good', 'No unprotected authorization path found.'], review: ['warn', 'Not verified: needs manual review.'], unprotected: ['bad', 'Not protected: a classical key alone can still act without limits.'] }[scan.status];
-  const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${x.id} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${x.valid_until}</span>` : ''}</h3>
+  const rules = scan.results.map(({ rule: x, level, reason }) => `<div class="rule"><h3>Rule ${esc(x.id)} · ${esc(x.name)} <span class="pill">${esc(ctxLabel(x.context_type, i.account))}</span><span class="pill ${LEVEL[level][0]}">${LEVEL[level][1]}</span>${x.valid_until != null ? `<span class="pill">valid until ledger ${esc(x.valid_until)}</span>` : ''}</h3>
     <ul><li>Signers: ${x.signers.map((g) => g[0] === 'External' ? name(g[1]) : `account ${short(g[1])} (delegated)`).map(esc).join(' + ') || 'none'}</li><li>Policies: ${x.policies.map((p) => esc(name(p))).join(', ') || 'none'}</li></ul>
     <div class="verdict ${LEVEL[level][0]}">${esc(reason)}</div></div>`).join('');
   const c = COMPAT[i.compatibility];
