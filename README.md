@@ -10,13 +10,22 @@
 
 Adaptive post-quantum security infrastructure for Stellar smart accounts: an open-source policy contract, account scanner, upgrade planner and SDK for wallet developers. Status: **Testnet Beta / Developer Preview**.
 
-**Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+**Stable live demo (v0.1.2):** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 ### 🧪 Newest work: v0.3.0-alpha.5, limits for AI agents (experimental)
 
 **Give AI agents a budget without giving them control of your treasury.** Contracts enforce each agent's budget, approved recipients and expiry; a larger payment needs the owner.
 
-**[▶ One-minute live demo](https://hybrid-pq-signer-experimental.vercel.app/)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md)** · [Video, 1:58 (recorded with alpha.5)](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/DEVELOPER_QUICKSTART.md) · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.5) · [Release notes](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5)
+**[▶ Live demo, about one minute](https://hybrid-pq-signer-experimental.vercel.app/)** · **[▶ Video, 1:58](https://hybrid-pq-signer-experimental.vercel.app/watch.html)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md)** · **[Release v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5)** · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.5) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/DEVELOPER_QUICKSTART.md)
+
+| Evidence (Stellar testnet) | Result |
+|---|---|
+| [Transactions](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md#testnet-evidence) | Agent purchases over x402, refusals and owner approvals. [40 of 40 scenarios](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/e2e-agent-testnet-2026-12-19T114218.json) as expected |
+| [USDC](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/EVIDENCE.md) (section 7.5) | Agent payments, x402, limits and refusals with Circle's testnet USDC and software keys. Example: [agent pays 0.75 USDC](https://stellar.expert/explorer/testnet/tx/c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8) |
+| [Real AI model](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/agent-desk-model-run.json) | One recorded run: Claude chose and bought data within its limits. A script, not a person, stood in for the owner |
+| [Fees, contract v7 against v8](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/BENCHMARKS.md) | Median fee of later agent payments: 726,206 stroops with v7, 22,037 with v8 (33 each). Adding the first agent costs more with v8: 4,036,976 against 2,526,594 (3 each) |
+
+**agent-policy v7 is the default and runs the demo. v8 is an unaudited experiment**, used only for this fee test.
 
 | | Stable: v0.1.2 | Experimental: v0.3.0-alpha.5 |
 |---|---|---|
@@ -24,7 +33,9 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 | What | Scanner, account upgrade, USD allowance | Adds AI-agent budgets, emergency stop, x402 purchases, Fystack integrations, a read-only MCP server |
 | Demo | [hybrid-pq-signer.vercel.app](https://hybrid-pq-signer.vercel.app/) | [hybrid-pq-signer-experimental.vercel.app](https://hybrid-pq-signer-experimental.vercel.app/) |
 
-<sub>Open points in alpha.5: no independent security audit; a Fystack sandbox withdrawal is requested but its approval is pending; USDC was tested on testnet only, with software keys. The rest of this page describes the stable version.</sub>
+**Open points:** the project is **not audited**. A Fystack sandbox withdrawal was requested and **its approval is still pending**, so no completed withdrawal is claimed. Payments inside an agent's limits are not post-quantum protected.
+
+The rest of this page describes the stable version, v0.1.2.
 
 > ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
