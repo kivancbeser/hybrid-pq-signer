@@ -1,0 +1,156 @@
+{
+ "date": "2026-12-18T14:51:55.061Z",
+ "url": "http://localhost:5175/",
+ "authenticator": "Chrome DevTools WebAuthn virtual authenticator (software)",
+ "network": "testnet",
+ "steps": [
+  {
+   "label": "A: new account, v2 enabled from the UI (XLM + USDC rules, shared 2 USD, caps 10 XLM / 1 USDC)",
+   "pass": true,
+   "detail": "account CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ · rules {\"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC\":1,\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\":2}"
+  },
+  {
+   "label": "A: dashboard shows per-token caps and oracle health",
+   "pass": true,
+   "detail": "XLM cap 10 / 10 XLM left USDC cap exp. 1 / 1 USDC left"
+  },
+  {
+   "label": "A: 2 XLM with the passkey alone (preview said passkey only)",
+   "pass": true,
+   "detail": "Submitted and confirmed with the passkey alone"
+  },
+  {
+   "label": "A: 9 XLM (≈1 USD, inside the USD allowance) previewed as ML-DSA because of the XLM cap",
+   "pass": true,
+   "detail": "⬢ Passkey + ML-DSA required 9 XLM is more than the 8 XLM left under the token's own cap, so this payment uses rule 0 (passkey + ML-DSA): Touch ID, then the ML-D"
+  },
+  {
+   "label": "A: same 9 XLM forced with the passkey alone → refused #5114 in simulation (not submitted)",
+   "pass": true,
+   "detail": "Rejected by the contracts in simulation — not submitted, no fee #5114 — This payment would exceed the token's own 24-hour cap (dual-limit v2). It needs passkey "
+  },
+  {
+   "label": "A: USDC payment disabled: account holds no testnet USDC (experimental, not claimed)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "label": "A: limit change refused while the window holds spends (budget-reset guard, no transaction)",
+   "pass": true,
+   "detail": "Changing limits: waiting. The current policy holds spends from the last 24 h; replacing its rules would erase that history and grant a fresh full allowance. Available after Sat 03:52 PM."
+  },
+  {
+   "label": "A: guided scenario unit-cap",
+   "pass": true,
+   "detail": "As expected. Rejected by the contracts in simulation — not submitted, no fee: #5114 — This payment would exceed the token's own 24-hour cap (dual-limit v2). It "
+  },
+  {
+   "label": "A: guided scenario admin",
+   "pass": true,
+   "detail": "As expected. Rejected by the contracts in simulation — not submitted, no fee: #3002 — The smart account refused: the chosen rule is not satisfied (a required si"
+  },
+  {
+   "label": "B: v1 still supported: new account with the USD-only policy",
+   "pass": true,
+   "detail": "account CBYKRTUW6VSSVUDNBWV6KPXVHBS2ZW25KHHIUH5EJOH6WNZXFMISDQZJ"
+  },
+  {
+   "label": "B: v1 payment with the passkey alone",
+   "pass": true,
+   "detail": "Submitted and confirmed with the passkey alone"
+  },
+  {
+   "label": "B: migration v1 → v2 refused while v1 holds spends; no rule removed, still v1",
+   "pass": true,
+   "detail": "Migration to v2: waiting. The current policy holds spends from the last 24 h; replacing its rules would erase that history and grant a fresh full allowance. Available after Sat 03:53 PM."
+  },
+  {
+   "label": "C: account starts on v1",
+   "pass": true,
+   "detail": "account CBOPNTV6E6STU3AQAXVNQEZNC6SOPTZNODOF4SMMP5OJQE2QDWUZI5WD"
+  },
+  {
+   "label": "C: migration offered (window empty), never automatic",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "label": "C: migrated v1 → v2 (remove v1 first, then add v2; spend events re-checked before the add)",
+   "pass": true,
+   "detail": "{\"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC\":2}"
+  },
+  {
+   "label": "C: payment under v2 after migration",
+   "pass": true,
+   "detail": "Submitted and confirmed with the passkey alone"
+  },
+  {
+   "label": "D: upgrade step create",
+   "pass": true,
+   "detail": "CBXDTB…SYA2HV ↗ · passkey alone paid 20 XLM before the upgrade: 376f0c865560… ↗"
+  },
+  {
+   "label": "D: upgrade step add",
+   "pass": true,
+   "detail": "ae290c07e349… ↗ · 2.4 kB · fee 0.0721 XLM"
+  },
+  {
+   "label": "D: upgrade step test",
+   "pass": true,
+   "detail": "3bf52cbfae75… ↗ · 5.6 kB · fee 0.1138 XLM · corrupted signature refused in simulation · evidence bound to rule 1 + both "
+  },
+  {
+   "label": "D: upgrade step protect",
+   "pass": true,
+   "detail": "be298eaa724b… ↗ · 7.8 kB · fee 0.1101 XLM"
+  },
+  {
+   "label": "D: upgrade step tighten",
+   "pass": true,
+   "detail": "e024b546fdbb… ↗ · 5.4 kB · fee 0.0022 XLM"
+  },
+  {
+   "label": "D: upgraded account scans as rules protected with policy v2 (approvals not searched in a quick scan)",
+   "pass": true,
+   "detail": "Rules protected · approvals not fully checked. The account's own rules are protected. External token approvals were searched only partly (or not at all), so complete account security is NOT established."
+  }
+ ],
+ "accountA": "CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ",
+ "hashesA": [
+  "911e14584e480927930610a10306a86b1435b032d82ebb867e73ed3c2e2a29f8",
+  "d850bf0107e77588da82e57dfc69d5159199dc400f6d81ece8d9ee169e218f25",
+  "a8efb46b27cf4390851e397f42cb6b4258f687595d9354a7600ff103d423bc11",
+  "baa3e8b0a00791a8021d8f9ba60ba99cc8ab02ae955e1cefa6b1d35e597ea929",
+  "3c85be9a9b44fe5ee1902d9a6d2068646bc274e0a55814dd5a07e139a6b3e4ce",
+  "25fb413c4af437456ba67584031fc9618aece0bb3fffd1ea7eb2d6c431f40794"
+ ],
+ "accountB": "CBYKRTUW6VSSVUDNBWV6KPXVHBS2ZW25KHHIUH5EJOH6WNZXFMISDQZJ",
+ "hashesB": [
+  "32b35dba2f82542cb15067fde3341ed17475743e3393ac33a21a07c86c1ea111",
+  "3874435a3b6d4bf175c79a22fea600e4cfb8e184984cd4df4325d0cb7fd852ec",
+  "e4f741a4fe3b055ff11f73977314bc3586d667bc2d85efecc3966f918a51e62f",
+  "44e8cbc9aee8bb9411b7e531e72cd549fe876ce8314c12151186a17ef2111267"
+ ],
+ "accountC": "CBOPNTV6E6STU3AQAXVNQEZNC6SOPTZNODOF4SMMP5OJQE2QDWUZI5WD",
+ "hashesC": [
+  "f44264de0cc66fdc2b11695c1fb523aa4c549c2ed4726ded54efde29791e2fb8",
+  "c97d14b0e3853ed8d9a174ac1684fe6d1c06c2582779bff66c0de3ab984e6baf",
+  "32c61990c059475655ff122fbaa564f634f2d0e2679462c02c9933e99b30ebc8",
+  "1c27157ebe79432415e304e318c79638f162013cf61843ea430df9a1b50aeb42",
+  "ab296cc0bb8ccc26583db8c3ed353e0bda6b3a0c87a1805d75106a3fcda7cc51",
+  "c7f4594171591fee95ebfdf3b495fe73c53e9784f08016d5e2d772b2880af234"
+ ],
+ "accountD": "CBXDTBJ467OFK2LF6IB774FJOTVXZAWA6IM3JAN5QR3NKIPRVMSYA2HV",
+ "hashesD": [
+  "e024b546fdbb6ba561f633d0d97b5836b86d443ae7b875ac2bc9eb1bce168dad",
+  "be298eaa724b92c6516b2a5a0edf9c25a8a58106f23011f662a9061a8044d0e7",
+  "3bf52cbfae7511852c0a67041496ed7261d8770c524086b8eb41d2c5d2dad2a3",
+  "ae290c07e349e8389c4ae0661c3363cfc56fc66da375791795a90485a1c9f67d",
+  "376f0c865560a47de5f16d9aae3873d8a496bf875ca4a8a7b6f181761f43cb31",
+  "4bda1857f0b5ea892a61cfc09ca3edb0e9e9dbb6fdbdcf38baf1ce4cab78958e",
+  "3c8d83ea144e21f6a736c7fdd0bb076ba683a3c30c3c7445234f4a53ad964365",
+  "bd0f6d838075e32176c061f92fe112671df2297fc1b3ec496a832da1eebefa97",
+  "1236b19df6fd2fce8ca80e13418b7a5bf0ec15e9a2c888db36bb6c69be0ead39"
+ ],
+ "summary": "22/22 as expected"
+}

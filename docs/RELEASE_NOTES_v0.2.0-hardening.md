@@ -1,4 +1,4 @@
-# v0.1.2: security hardening (release candidate, not published)
+# v0.2.0 hardening (formerly the unpublished "v0.1.2" release candidate; ships inside v0.2.0)
 
 Testnet only, unaudited. Branch `dev/v0.1.2-hardening`, prepared on 2026-12-18. It will be
 published only after the maintainer approves it.

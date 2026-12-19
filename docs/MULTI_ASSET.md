@@ -109,6 +109,6 @@ Interpretation, and its limits:
    Steps: open https://faucet.circle.com → **USDC** → network **Stellar Testnet** → paste that address →
    **Send 20 USDC** (one request per 2 hours). Then run `node sdk/test/multi-asset-testnet.mjs` and
    `node sdk/test/v2-testnet.mjs`: the 5 + 1 deferred checks run with real USDC.
-2. **Rolling-window expiry on testnet:** due after 2026-12-19 13:12 UTC (`sdk/test/v2-rolling-check.mjs`).
+2. **Rolling-window expiry on testnet:** due after 2026-12-19 14:33 UTC / 15:33 Malta (`sh scripts/check-rolling-window.sh`).
 3. **Web app:** reads and explains v2 accounts; creating v2 accounts from the web UI is not offered yet
    (the SDK example `sdk/examples/multi-asset-wallet.mjs` does it).

@@ -12,7 +12,7 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 
 **Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
-> **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, not yet on the live demo):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The live demo still runs v0.1.1.
+> **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, not yet on the live demo):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The live demo still runs v0.1.2 (v0.1.1 plus a security fix).
 
 > ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
@@ -106,7 +106,7 @@ Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EV
 | Config change between upgrade stages, test-evidence misuse | 12/12 · [docs/stages-testnet-2026-12-18.json](docs/stages-testnet-2026-12-18.json) |
 | Interop: hybrid rule using **Manatee's deployed ML-DSA verifier**, full upgrade, scan protected | [docs/interop-manatee-testnet-2026-12-18.json](docs/interop-manatee-testnet-2026-12-18.json) |
 | Dual-limit policy v2 unit tests | 24/24 `cargo test` |
-| Scanner / planner / approval-discovery unit tests | 37 / 29 / 6 · `node scripts/test-*.mjs` |
+| Scanner / planner / approval-discovery unit tests | 38 / 40 / 10 · `node scripts/test-*.mjs` |
 | SDK type declarations (`index.d.ts`) + TypeScript consumer example | `npm run typecheck` (TypeScript 5.9.3) · `npm run consumer` |
 
 Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 kB**; passkey + ML-DSA payment **5.6 kB / 0.0022 XLM**. The first payment under the policy costs more (~0.22 XLM), most likely because it creates the account's spending-history entry (storage rent).
@@ -195,7 +195,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 - Payments within the allowance are **not** post-quantum protected — the allowance is the user's risk choice.
 - The **oracle is trusted** under v1: a wrong low price raises the effective allowance. The v2 dual-limit policy (deployed on testnet) bounds that with a per-token unit cap and a price band; within the band a wrong price still shifts the USD accounting.
 - A scan can never establish **full** account security: approval history is only searched in recent RPC history (about 7 days). The best real-world result is **"rules protected · approvals not fully checked"**.
-- v1 and v2 allowance rules must not coexist on one account (their limits add up); migrate with `planPolicyMigration` ([MIGRATION_v0.2.md](docs/MIGRATION_v0.2.md)). Spending history does not carry over.
+- v1 and v2 allowance rules must not coexist on one account (their limits add up); migrate with `planPolicyMigration` ([MIGRATION_v0.2.md](docs/MIGRATION_v0.2.md)). Spending history does not carry over, so the SDK and web app only migrate or change limits once the 24-hour window is empty. **Both protections are off-chain**: the chain does not stop an admin (passkey + ML-DSA) from adding a second policy or resetting a budget.
 - **Token approvals** granted before an upgrade stay valid and let the spender move tokens without ML-DSA (reproduced on testnet, [SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md)). The v0.1.2 scanner searches recent approvals only (RPC history, days) and reports the check as partial; revoke with passkey + ML-DSA.
 - The scanner checks that verifier, policy, oracle and account code match reviewed Wasm hashes, but it does not audit that code.
 - Demo key custody: the ML-DSA key lives in browser storage. **After tightening, losing it blocks admin changes** (see SECURITY.md).
@@ -209,7 +209,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 
 0. ~~Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.~~ Done on 2026-12-18 (EVIDENCE §1.1; video in release v0.1.0-hackathon).
 1. ~~Native-unit cap next to the USD cap~~: dual-limit policy v2, deployed on testnet (2026-12-18). Next: verify USDC transfers, then the live demo. Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
-1b. AI-agent spending rules (scoped, expiring, recipient-restricted, inside the shared limit): design only, [AGENT_SPENDING_DESIGN.md](docs/AGENT_SPENDING_DESIGN.md).
+1b. AI-agent spending rules (v0.3.0, scoped, expiring, recipient-restricted, inside the shared limit): design and plan only, [AGENT_SPENDING_DESIGN.md](docs/AGENT_SPENDING_DESIGN.md), [PLAN_v0.3.0.md](docs/PLAN_v0.3.0.md). Starts after v0.2.0 passes its release gates.
 2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
 3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.
 4. Rust integration tests against the real account; independent audit; npm package once the API settles.

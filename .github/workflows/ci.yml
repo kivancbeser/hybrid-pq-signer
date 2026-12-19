@@ -41,6 +41,8 @@ jobs:
       - run: node scripts/test-scanner.mjs
       - run: node scripts/test-planner.mjs
       - run: node scripts/test-discovery.mjs
+      - run: node scripts/test-security-regressions.mjs
+      - run: node scripts/test-xss-hotfix.mjs
       - name: SDK type declarations
         working-directory: sdk
         run: npm run typecheck

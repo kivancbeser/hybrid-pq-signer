@@ -1,21 +1,24 @@
 # v0.2.0 release readiness (2026-12-18)
 
 **Verdict: ready as a release candidate for review; not ready for a final `v0.2.0` tag** until the six deferred
-USDC checks run with real testnet USDC and the rolling-window check passes (after 2026-12-19 13:12 UTC). If
-those cannot be completed, release with USDC marked experimental (as now).
+USDC checks run with real testnet USDC and the rolling-window check passes (`sh scripts/check-rolling-window.sh`
+after 2026-12-19 14:33 UTC = 15:33 Malta). If USDC cannot be funded, release with USDC marked experimental (as now).
+Updated 2026-12-19: v0.1.2 merged in, browser hardening and paging fixes added (see release notes). 2026-12-18 (part 3): v2 is usable in the web app; independent review done and its findings fixed.
 
 | Area | State | Evidence |
 |---|---|---|
-| Contracts | v2 deployed at a separate testnet address; v1 untouched; 48 Rust tests | `deployments/testnet-v2.json` |
+| Contracts | v2 deployed at a separate testnet address; v1 untouched; 51 Rust tests | `deployments/testnet-v2.json` |
 | On-chain behaviour | dual limits, fail-closed pricing, concurrency, mixed-policy add-up reproduced | TEST_MATRIX, EVIDENCE §7 |
-| SDK 0.2.0-rc.1 | 72 unit tests, types check, examples run on testnet; transient RPC retry added | TEST_MATRIX |
+| SDK 0.2.0-rc.1 | 107 unit tests (scanner 43, planner 40, discovery 10, security regressions 14), types check, examples run on testnet; budget-reset guard; transient RPC retry | TEST_MATRIX |
 | Scanner honesty | `protected` only with complete coverage; real accounts show `partial` | F10 tests |
-| Dashboard | local build verified (24/24 flow ×2, quick/deep/cancel, preview, mixed warning) | screenshots, add-on video |
+| v2 web app | create with v2, guided upgrade to v2, limits, previews, v1 compatibility, user-initiated migration with guard: **22/22 on testnet, twice** (virtual authenticator) | `docs/web-v2-lifecycle-2026-12-18.json`, `docs/img/v020-web-*.jpg` |
+| Dashboard (v0.1 flow) | 24/24 flow ×2, quick/deep/cancel, preview, mixed warning | screenshots, add-on video |
+| Independent review | separate reviewer agent (Codex unavailable): 1 high, 1 medium, 1 doc, 4 low; all fixed or tested; no on-chain bug found | SECURITY_REVIEW (F13–F16) |
 | Interop | Manatee's deployed verifier used in a hybrid rule; corrupted signature refused | interop report |
 | Docs | README, SECURITY, EVIDENCE, MIGRATION, COMPATIBILITY, MULTI_ASSET, release notes, plan | — |
 | Video | `v020-addon.mp4` (74.9 s), read-only scans + verified figures only; not published | media workspace |
 | USDC transfers | **not verified** (no testnet USDC yet) | 5 + 1 deferred |
-| Rolling window | **pending** (time-gated) | — |
+| Rolling window | **pending** (time-gated); fixture prepared on-chain, 1 XLM over the cap refused #5114 inside the window | `docs/v2-rolling-window-2026-12-18.json` |
 | Real device | v2 not yet run with Touch ID | — |
 | Audit | none | — |
 
@@ -27,6 +30,6 @@ those cannot be completed, release with USDC marked experimental (as now).
 3. Approval discovery sees only about 7 days of RPC events; older approvals cannot be ruled out → `partial`.
 4. Oracle trust: Reflector testnet only; the settable test oracle is test-only and flagged by the scanner.
 5. Migration v1 → v2 starts a fresh spending history.
-6. The web app scans and previews v2 accounts but does not create them; upgrades in the web app still use v1.
+6. Budget-reset and mixed-policy protections are off-chain (SDK, web app): an admin who bypasses them can still reset a budget or add a second policy.
 7. Automated runs use software passkeys; no audit; testnet only.
 8. AI-agent spending: design only (`AGENT_SPENDING_DESIGN.md`), implementation planned for v0.3.0.
