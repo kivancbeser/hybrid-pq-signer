@@ -196,11 +196,4 @@ t('profile: unlimited classical, unverified and unsupported are their own catego
   assert.ok(authorizationProfile({ supported: true, scan: s2, trust: TRUST([]) }).some((c) => c.key === 'unverified'));
   assert.equal(authorizationProfile({ supported: false, reason: 'x' })[0].key, 'unsupported');
 });
-t('profile: agent rules are listed separately when the agent policy is known', () => {
-  const AP = 'CAC3EH72MKQI3ITLCUHUOKK47XAREFVL4FPD3SP33D7LTAJLXZGNGT2U';
-  const s = scan([rule(0, [PK, PQ]), rule(1, [['External', AP, 'k']], [AP], ['Default'], 5000)]);
-  const p = authorizationProfile({ supported: true, scan: s, trust: TRUST([]) }, { agentPolicies: [AP] });
-  assert.ok(p.some((c) => c.key === 'agent' && c.ruleIds.includes(1)));
-  assert.ok(!p.some((c) => c.key === 'unverified' && c.ruleIds.includes(1)));
-});
 console.log(`\n${n} scanner tests passed`);

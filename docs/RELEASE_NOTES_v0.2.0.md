@@ -70,7 +70,7 @@ until the maintainer approves. Tags `v0.1.0-hackathon`, `v0.1.1` and `v0.1.2` an
   map), `frame-ancestors 'none'`, COOP, no inline handlers or styles. New demo keys are refused on the shared
   `*.github.io` origin; existing ones stay readable. See [BROWSER_SECURITY.md](BROWSER_SECURITY.md).
   Tests: `scripts/test-security-regressions.mjs` (14).
-- Authorization profile in the scan: hybrid / passkey with limits / delegated agent / approvals / unverified /
+- Authorization profile in the scan: hybrid / passkey with limits / approvals / unverified /
   unlimited classical / unsupported, with the configured limits; no category is called "safe". The demo's default
   everyday allowance is 2 USD per 24 h; raising it asks for confirmation.
 
@@ -83,7 +83,7 @@ until the maintainer approves. Tags `v0.1.0-hackathon`, `v0.1.1` and `v0.1.2` an
 [EVIDENCE §7](EVIDENCE.md), [TEST_MATRIX_v0.2.0.md](TEST_MATRIX_v0.2.0.md): v2 30 pass / 1 deferred / 0 failed
 (rerun after the RPC retry fix), multi-asset 7 pass / 5 deferred,
 approvals 13/13, stages 12/12, Manatee interop, web flow 24/24 (virtual authenticator, not a device).
-Web v2 lifecycle (UI driven, testnet): 22/22, run twice. Unit tests: Rust 6 + 18 + 27, scanner 43, planner 40,
+Web v2 lifecycle (UI driven, testnet): 22/22, run twice. Unit tests: Rust 6 + 18 + 27, scanner 42, planner 40,
 discovery 10, security regressions 14, v0.1.2 hotfix tests 4; TypeScript declarations type-check.
 
 ## Known limitations

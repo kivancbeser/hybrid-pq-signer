@@ -9,7 +9,7 @@ Updated 2026-12-19: v0.1.2 merged in, browser hardening and paging fixes added (
 |---|---|---|
 | Contracts | v2 deployed at a separate testnet address; v1 untouched; 51 Rust tests | `deployments/testnet-v2.json` |
 | On-chain behaviour | dual limits, fail-closed pricing, concurrency, mixed-policy add-up reproduced | TEST_MATRIX, EVIDENCE §7 |
-| SDK 0.2.0-rc.1 | 107 unit tests (scanner 43, planner 40, discovery 10, security regressions 14), types check, examples run on testnet; budget-reset guard; transient RPC retry | TEST_MATRIX |
+| SDK 0.2.0-rc.1 | 106 unit tests (scanner 42, planner 40, discovery 10, security regressions 14), types check, examples run on testnet; budget-reset guard; transient RPC retry | TEST_MATRIX |
 | Scanner honesty | `protected` only with complete coverage; real accounts show `partial` | F10 tests |
 | v2 web app | create with v2, guided upgrade to v2, limits, previews, v1 compatibility, user-initiated migration with guard: **22/22 on testnet, twice** (virtual authenticator) | `docs/web-v2-lifecycle-2026-12-18.json`, `docs/img/v020-web-*.jpg` |
 | Dashboard (v0.1 flow) | 24/24 flow ×2, quick/deep/cancel, preview, mixed warning | screenshots, add-on video |

@@ -497,9 +497,9 @@ function previewAuth(i, token, amount) {
 }
 
 /** What can act on this account, by category, with the configured limits (descriptive, never a safety verdict). */
-const PROFILE_CLS = { hybrid: 'good', 'passkey-limited': 'warn', agent: 'warn', approvals: 'warn', unverified: 'warn', 'unlimited-classical': 'bad', unsupported: 'bad' };
+const PROFILE_CLS = { hybrid: 'good', 'passkey-limited': 'warn', approvals: 'warn', unverified: 'warn', 'unlimited-classical': 'bad', unsupported: 'bad' };
 function profileHtml(i) {
-  const p = authorizationProfile(i, { agentPolicies: [] });
+  const p = authorizationProfile(i);
   return `<div class="profile"><h3>Who can act on this account</h3><ul>${p.map((c) => `<li><span class="pill ${PROFILE_CLS[c.key] ?? ''}">${esc(c.title)}</span>
     <ul class="fine">${c.details.map((d) => `<li>${esc(d).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(name(x)))}</li>`).join('')}<li><b>Risk:</b> ${esc(c.risk)}</li></ul></li>`).join('')}</ul>
     <p class="fine">Limits are shown as configured on-chain. No amount makes an account safe in general: decide whether these limits fit your use.</p></div>`;

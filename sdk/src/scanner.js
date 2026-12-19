@@ -175,10 +175,9 @@ export function passkeyAloneCan(scan, account) {
 /**
  * Authorization profile: what can act on this account and under which conditions, as separate categories.
  * Descriptive only: no category (and no limit amount) makes an account "safe" in general. Limits are shown as
- * configured on-chain; the caller decides whether they are acceptable. `agentPolicies`: addresses of agent
- * policies this build understands (experimental; empty in v0.2).
+ * configured on-chain; the caller decides whether they are acceptable.
  */
-export function authorizationProfile(inspection, { agentPolicies = [] } = {}) {
+export function authorizationProfile(inspection) {
   const scan = inspection?.scan;
   if (!inspection?.supported || !scan) return [{ key: 'unsupported', title: 'Unsupported or unreadable account', ruleIds: [],
     details: [inspection?.reason ?? 'The account could not be inspected.'], risk: 'Nothing about its authorization could be verified.' }];
@@ -199,15 +198,12 @@ export function authorizationProfile(inspection, { agentPolicies = [] } = {}) {
     const units = c?.units ? `; ${c.units.limit} units of this token per 24 h` : '';
     return `Rule ${r.rule.id}: ${lim}${units}. Scope: ${r.rule.context_type[0] === 'CallContract' ? `transfers of ${r.rule.context_type[1]}` : r.rule.context_type[0]}.`;
   }), 'Within these limits the passkey alone can pay: not post-quantum protected, and a stolen passkey can spend up to the limit every 24 h. Whether the amount is acceptable is your decision.');
-  const agent = active.filter((r) => r.rule.policies.some((p) => agentPolicies.includes(p)));
-  add('agent', 'Delegated agent spending (experimental)', agent, agent.map((r) => `Rule ${r.rule.id} "${r.rule.name}"${r.rule.valid_until != null ? `, valid until ledger ${r.rule.valid_until}` : ''}`),
-    'An agent key alone can pay within the limits of its agent policy (as configured on-chain); the owner can suspend or revoke.');
   const ap = scan.approvals ?? {};
   if ((ap.active?.length ?? 0) > 0 || ap.coverage !== 'complete')
     out.push({ key: 'approvals', title: ap.active?.length ? 'Active token approvals' : 'Token approvals not fully checked', ruleIds: [],
       details: ap.active?.length ? ap.active.map((a) => `${a.spender} may move ${a.amount} of ${a.token} without any signature from this account`) : [`Approval search coverage: ${ap.coverage ?? 'none'}.`],
       risk: 'An approved spender can move tokens with no signature from this account, outside every policy.' });
-  const review = active.filter((r) => (r.level === 'review' && !agent.includes(r)) || (!trusted && r.level === 'protected'));
+  const review = active.filter((r) => r.level === 'review' || (!trusted && r.level === 'protected'));
   const untrusted = !trusted;
   if (review.length || untrusted)
     out.push({ key: 'unverified', title: 'Unsupported or incomplete verification', ruleIds: review.map((r) => r.rule.id),

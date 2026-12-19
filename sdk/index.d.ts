@@ -152,6 +152,6 @@ export function assertPlanCurrent(client: Client, account: string, step: Upgrade
 export function verifyTestEvidence(client: Client, evidence: TestEvidence): Promise<true>;
 /** approve(account, spender, 0) through the hybrid rule. Never sent automatically. */
 export function revokeApprovalStep(o: { account: string; token: string; spender: string; hybridRuleId: number; ledger: number }): UpgradeStep;
-export function authorizationProfile(inspection: unknown, o?: { agentPolicies?: string[] }): { key: 'hybrid' | 'passkey-limited' | 'agent' | 'approvals' | 'unverified' | 'unlimited-classical' | 'unsupported'; title: string; ruleIds: number[]; details: string[]; risk: string }[];
+export function authorizationProfile(inspection: unknown): { key: 'hybrid' | 'passkey-limited' | 'approvals' | 'unverified' | 'unlimited-classical' | 'unsupported'; title: string; ruleIds: number[]; details: string[]; risk: string }[];
 /** False when a rule read from chain is not the OpenZeppelin ContextRule shape; such accounts are reported unsupported. */
 export function validRuleShape(r: unknown): boolean;
