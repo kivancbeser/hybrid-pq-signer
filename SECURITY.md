@@ -6,6 +6,12 @@
 
 Please open a private report through GitHub's "Report a vulnerability" (Security tab) on this repository. Do not open a public issue for security problems. This is a personal open-source project: there is no bug bounty and no response-time guarantee.
 
+## Security advisories
+
+| Date | Versions | Issue | Fixed in |
+|---|---|---|---|
+| 2026-12-19 | v0.1.0-hackathon, v0.1.1 (web demo) | HTML injection (stored XSS) through malformed on-chain rule data shown by "Scan any account". Found in an AI-assisted code review and reproduced locally only; no evidence of use. Precautions for demo users: [release notes](docs/RELEASE_NOTES_v0.1.2.md) | v0.1.2 |
+
 ## What the contracts enforce
 
 - Rule 0 (`Default`) has no policy, so OpenZeppelin requires **every** signer: passkey **and** ML-DSA-44. It covers everything, including signer, rule and policy changes and code upgrades.
