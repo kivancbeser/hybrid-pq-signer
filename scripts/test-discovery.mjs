@@ -2,7 +2,7 @@
 //   node scripts/test-discovery.mjs
 import assert from 'node:assert/strict';
 import { xdr, Address, nativeToScVal } from '@stellar/stellar-sdk';
-import { discoverApprovals } from '../sdk/src/index.js';
+import { discoverApprovals, recentPolicySpends, assertNoRecentSpends, USD_POLICY } from '../sdk/src/index.js';
 
 const ACCT = 'CAGWZZTGWXOUQWTHUZAX7DSCI7STNXNZCQSIMJZ43BXBT2HBALNCOY6I';
 const TOKEN = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
@@ -49,5 +49,30 @@ await t('cancellation -> assessed none, reason cancelled', async () => {
   const ac = new AbortController(); ac.abort();
   const r = await discoverApprovals(fakeClient(), ACCT, [TOKEN], { lookbackLedgers: 50_000, signal: ac.signal });
   assert.equal(r.assessed, 'none'); assert.equal(r.reason, 'cancelled');
+});
+
+// ---- recentPolicySpends / assertNoRecentSpends (review M1): the old policy's spend events after a removal
+const NOW = 1_800_000_000;
+// Review round 4: recentPolicySpends fails closed without getLedgers, so the fake reports a ledger older than 24 h.
+const spendClient = (closedAt, { fail = false } = {}) => ({ server: { getLatestLedger: async () => ({ sequence: LATEST }),
+  getLedgers: async () => ({ ledgers: [{ ledgerCloseTime: String(NOW - 200_000) }] }),
+  async getEvents({ endLedger }) { if (fail) throw new Error('down'); return { events: closedAt.map((ts) => ({ ledgerClosedAt: new Date(ts * 1000).toISOString() })), cursor: `${BigInt(endLedger - 1) << 32n}-4294967295` }; } } });
+await t('a spend inside the last 24 h blocks the add until it leaves the window', async () => {
+  const r = await recentPolicySpends(spendClient([NOW - 3600]), USD_POLICY, ACCT, { now: NOW, ledgers: 5_000 });
+  assert.equal(r.complete, true); assert.equal(r.count, 1);
+  await assert.rejects(assertNoRecentSpends(spendClient([NOW - 3600]), USD_POLICY, ACCT, { now: NOW, ledgers: 5_000 }), (e) => e.code === 'BUDGET_RESET' && e.retryAfter === NOW - 3600 + 86_401);
+});
+await t('spends older than 24 h do not block', async () => {
+  const r = await assertNoRecentSpends(spendClient([NOW - 90_000]), USD_POLICY, ACCT, { now: NOW, ledgers: 5_000 });
+  assert.equal(r.count, 0);
+});
+await t('an RPC failure fails closed', async () => {
+  await assert.rejects(assertNoRecentSpends(spendClient([], { fail: true }), USD_POLICY, ACCT, { now: NOW, ledgers: 5_000 }), /could not be read/);
+});
+await t('review L1: more than 5 tokens are all searched (chunked filters)', async () => {
+  const seen = []; const c = fakeClient(); const g = c.server.getEvents; c.server.getEvents = async (q) => { seen.push(q.filters.flatMap((f) => f.contractIds)); return g(q); };
+  const toks = Array.from({ length: 7 }, () => TOKEN);
+  await discoverApprovals(c, ACCT, toks, { lookbackLedgers: 10_000 });
+  assert.equal(seen[0].length, 7);
 });
 console.log(`\n${n} discovery tests passed`);

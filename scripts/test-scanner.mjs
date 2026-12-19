@@ -1,6 +1,7 @@
 // Unit tests for sdk/src/scanner.js: node scripts/test-scanner.mjs
 import assert from 'node:assert/strict';
-import { scanAccount, passkeyAloneCan, USD_POLICY, KNOWN_WASM } from '../sdk/src/scanner.js';
+import { authorizationProfile } from '../sdk/src/scanner.js';
+import { scanAccount, passkeyAloneCan, USD_POLICY, DUAL_LIMIT_POLICY, KNOWN_WASM } from '../sdk/src/scanner.js';
 
 const PK = ['External', 'CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6', 'k1'];
 const PQ = ['External', 'CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF', 'k2'];
@@ -153,5 +154,53 @@ t('unprotected rules stay "unprotected" overall regardless of approvals', () => 
 });
 t('capped payments are always flagged as not post-quantum protected', () => {
   assert.match(scan(UPGRADED).caveats.join(' '), /not post-quantum protected/);
+});
+t('review L4: v1 and v2 on the SAME rule are both enforced (stricter): no "limits add up" warning', () => {
+  const r = { id: 2, name: 'e', context_type: ['CallContract', 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC'], signers: [['External', 'CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6', new Uint8Array(65)]], policies: [USD_POLICY, DUAL_LIMIT_POLICY], valid_until: null };
+  const issues = scanAccount([r], 1, 1000, 'CC2MUAQJKNIYO3DQSQOP5EAT7GQ72FCPZYKBEXMJMMJTQHDJXZK42JC7', { accountWasm: 'tested', consistent: true, contracts: { ...KNOWN_WASM }, policyConfigs: { 2: { ok: true, problems: [], notes: [] } } }).issues;
+  assert.ok(!issues.some((x) => /add up/.test(x)), issues.join(' | '));
+});
+t('profile: hybrid admin + passkey allowance are separate categories with the configured limit shown', () => {
+  const rules = [rule(0, [PK, PQ]), everyday(1)];
+  const tr = TRUST(rules); tr.policyConfigs[1].budget = { dailyLimitUsd: 2, spentUsd: 0 }; tr.policyConfigs[1].version = 1;
+  const s = scanAccount(rules, 2, 1000, ACCT, tr);
+  const p = authorizationProfile({ supported: true, scan: s, trust: tr });
+  const keys = p.map((c) => c.key);
+  assert.ok(keys.includes('hybrid') && keys.includes('passkey-limited'));
+  assert.match(p.find((c) => c.key === 'passkey-limited').details[0], /2 USD per rolling 24 h/);
+  assert.match(p.find((c) => c.key === 'passkey-limited').risk, /not post-quantum/);
+  assert.ok(keys.includes('approvals'), 'approval coverage not complete -> listed');
+});
+t('profile: untested account code or an inconsistent read never shows "Hybrid enforced" (review B2-M3)', () => {
+  const rules = [rule(0, [PK, PQ]), everyday(1)];
+  for (const mut of [(tr) => { tr.accountWasm = 'untested'; }, (tr) => { tr.consistent = false; }]) {
+    const tr = TRUST(rules); mut(tr);
+    const p = authorizationProfile({ supported: true, scan: scanAccount(rules, 2, 1000, ACCT, tr), trust: tr });
+    assert.ok(!p.some((c) => c.key === 'hybrid'), 'no enforced card');
+    const u = p.find((c) => c.key === 'unverified');
+    assert.ok(u && u.ruleIds.includes(0), 'hybrid rule listed as unverified');
+  }
+});
+t('profile: a huge configured allowance is shown as configured, never called safe', () => {
+  const rules = [rule(0, [PK, PQ]), everyday(1)];
+  const tr = TRUST(rules); tr.policyConfigs[1].budget = { dailyLimitUsd: 1e12, spentUsd: 0 };
+  const p = authorizationProfile({ supported: true, scan: scanAccount(rules, 2, 1000, ACCT, tr), trust: tr });
+  const c = p.find((x) => x.key === 'passkey-limited');
+  assert.match(c.details[0], /1000000000000 USD/);
+  assert.ok(!JSON.stringify(p).match(/\bsafe\b/i));
+});
+t('profile: unlimited classical, unverified and unsupported are their own categories', () => {
+  const s1 = scan([rule(0, [PK])]);
+  assert.ok(authorizationProfile({ supported: true, scan: s1, trust: TRUST([]) }).some((c) => c.key === 'unlimited-classical'));
+  const s2 = scan([rule(0, [PK, PQ]), rule(1, [UNKNOWN], [], ['CallContract', XLM])]);
+  assert.ok(authorizationProfile({ supported: true, scan: s2, trust: TRUST([]) }).some((c) => c.key === 'unverified'));
+  assert.equal(authorizationProfile({ supported: false, reason: 'x' })[0].key, 'unsupported');
+});
+t('profile: agent rules are listed separately when the agent policy is known', () => {
+  const AP = 'CAC3EH72MKQI3ITLCUHUOKK47XAREFVL4FPD3SP33D7LTAJLXZGNGT2U';
+  const s = scan([rule(0, [PK, PQ]), rule(1, [['External', AP, 'k']], [AP], ['Default'], 5000)]);
+  const p = authorizationProfile({ supported: true, scan: s, trust: TRUST([]) }, { agentPolicies: [AP] });
+  assert.ok(p.some((c) => c.key === 'agent' && c.ruleIds.includes(1)));
+  assert.ok(!p.some((c) => c.key === 'unverified' && c.ruleIds.includes(1)));
 });
 console.log(`\n${n} scanner tests passed`);

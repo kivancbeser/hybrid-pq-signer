@@ -141,8 +141,10 @@ await C1.pay(`C: ${c} XLM (≈0.8 USD) via the v1 rule`, xlm(c), r1);
 await C1.pay(`C: ${c} XLM (≈0.8 USD) via the v2 rule: separate budgets, so the classical signer reaches ≈1.6 USD`, xlm(c), r2);
 iC = await inspectAccount(client, C1.account, { token: C.xlm, approvals: false });
 check('C: scanner flags mixed v1 + v2 allowance rules (authorization review)', iC.scan.authorization === 'review' && iC.scan.issues.some((x) => /limits add up/.test(x)), iC.scan.issues.find((x) => /add up/.test(x)));
-const mig = planPolicyMigration(iC, { passkey: C1.passkey, mldsa: C1.mldsa, token: C.xlm, toPolicy: V2, params: pB });
-check('C: migration plan removes old allowance rules first', mig[0].step === 'migrate-remove', mig.map((s) => `${s.step}${s.args?.[0]?.switch?.().name === 'scvU32' ? ` ${s.args[0].u32()}` : ''}`).join(', '));
+// Since the budget-reset guard (F14): with v1 spends in the window, migrating would erase them, so the plan is
+// refused on live data. The removal order itself is covered by the unit tests and the web lifecycle (account C there).
+let migErr = null; try { planPolicyMigration(iC, { passkey: C1.passkey, mldsa: C1.mldsa, token: C.xlm, toPolicy: V2, params: pB }); } catch (e) { migErr = e; }
+check('C: migration refused while the v1 window holds spends (budget-reset guard on live budgets)', migErr?.code === 'BUDGET_RESET' && migErr.retryAfter > Date.now() / 1000, migErr ? migErr.message.slice(0, 160) : 'a plan was returned');
 
 const failed = report.steps.filter((x) => x.pass === false).length, deferred = report.steps.filter((x) => x.deferred).length;
 console.log(`\n${report.steps.length - failed - deferred}/${report.steps.length} as expected · ${deferred} deferred · ${failed} failed`);

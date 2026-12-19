@@ -1,7 +1,7 @@
 // Account inspection, upgrade planning (add → test → protect → tighten), policy install and allowance.
 import { xdr, Address, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { addr, u32, struct, signerScVal, hex, concat } from './core.js';
+import { addr, u32, struct, signerScVal, hex, concat, TxError } from './core.js';
 import { scanAccount, passkeyAloneCan, isAdminScope, ruleContracts, KNOWN_WASM, USD_POLICY, DUAL_LIMIT_POLICY, ALLOWANCE_POLICIES, isAllowancePolicy } from './scanner.js';
 
 /** Account Wasm hashes this project has tested against (OZ stellar-accounts 0.8.0 multisig example). */
@@ -50,6 +50,10 @@ const assetScVal = (a) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(a[0]), a[0] === 
  * v2 price band, limits and installed rule count. Independent reads run concurrently.
  * Returns { ok, version, problems (make the rule "review"), notes (informational), config, price, budget, units }.
  */
+/** Unix time at which every spend in a budget has left the rolling 24 h window (null when nothing is spent). */
+const WINDOW = 86_400;
+const clearsAt = (b) => (b.history?.length && BigInt(b.spent ?? b.spent_usd ?? 0) > 0n ? Math.max(...b.history.map((h) => Number(h.timestamp))) + WINDOW + 1 : null);
+
 export async function validatePolicyRule(client, account, rule, { maxDailyLimitUsd, now } = {}) {
   const problems = [], notes = [];
   const policy = rule.policies.find(isAllowancePolicy);
@@ -85,13 +89,13 @@ export async function validatePolicyRule(client, account, rule, { maxDailyLimitU
   if (!b) problems.push('budget could not be read');
   else {
     const limit = version === 2 ? b.limit : b.daily_limit_usd, spent = version === 2 ? b.spent : b.spent_usd;
-    out.budget = { dailyLimitUsd: Number(limit) / 1e7, spentUsd: Number(spent) / 1e7, rules: Number(b.rules) };
+    out.budget = { dailyLimitUsd: Number(limit) / 1e7, spentUsd: Number(spent) / 1e7, rules: Number(b.rules), clearsAt: clearsAt(b) };
     if (limit <= 0n) problems.push('daily limit is not positive');
     if (maxDailyLimitUsd != null && out.budget.dailyLimitUsd > maxDailyLimitUsd) problems.push(`daily limit ${out.budget.dailyLimitUsd} USD exceeds the accepted maximum ${maxDailyLimitUsd} USD`);
   }
   if (version === 2) {
     if (!ub) problems.push('token unit budget could not be read');
-    else { const d = 10 ** cfg.token_decimals; out.units = { symbol: sup?.symbol, limit: Number(ub.limit) / d, spent: Number(ub.spent) / d, rules: Number(ub.rules) }; }
+    else { const d = 10 ** cfg.token_decimals; out.units = { symbol: sup?.symbol, limit: Number(ub.limit) / d, spent: Number(ub.spent) / d, rules: Number(ub.rules), clearsAt: clearsAt(ub) }; }
   }
   const t = now ?? Math.floor(Date.now() / 1000);
   if (dec === undefined || p === undefined) notes.push('the oracle price could not be read now');
@@ -119,7 +123,9 @@ export async function validatePolicyRule(client, account, rule, { maxDailyLimitU
 export async function discoverApprovals(client, account, tokens, { lookbackLedgers = 120_000, timeBudgetMs = 60_000, concurrency = 3, signal } = {}) {
   const latest = (await client.server.getLatestLedger()).sequence;
   const topic = (n) => [xdr.ScVal.scvSymbol('approve').toXDR('base64'), addr(account).toXDR('base64'), ...Array(n - 2).fill('*')];
-  const filters = [{ type: 'contract', contractIds: tokens.slice(0, 5), topics: [topic(3), topic(4)] }];
+  // RPC allows up to 5 filters of up to 5 contracts each: chunk, so every token passed in is really searched.
+  if (tokens.length > 25) throw new Error('discoverApprovals: at most 25 tokens per search');
+  const filters = []; for (let k = 0; k < tokens.length; k += 5) filters.push({ type: 'contract', contractIds: tokens.slice(k, k + 5), topics: [topic(3), topic(4)] });
   const seen = new Map();
   const cursorLedger = (c) => { try { return Number(BigInt(String(c).split('-')[0]) >> 32n); } catch { return 0; } };
   const deadline = Date.now() + timeBudgetMs, WINDOW = 10_000;
@@ -133,19 +139,30 @@ export async function discoverApprovals(client, account, tokens, { lookbackLedge
   };
   // One window = [start, end). Returns true only if the whole window was searched.
   async function searchWindow(start0, end) {
-    let start = start0;
+    let start = start0, cur = null;
     while (start < end) {
       if (!live()) return false;
       let page;
-      try { page = await get({ startLedger: start, endLedger: end, filters, limit: 200 }); } catch { return false; } // before retention
+      // stellar-rpc refuses a cursor together with a ledger range, so the window end is applied here.
+      const q = cur ? { cursor: cur, filters, limit: 200 } : { startLedger: start, endLedger: end, filters, limit: 200 };
+      try { page = await get(q); } catch { return false; } // before retention
       if (!page) return false;
       for (const ev of page.events) {
+        if (ev.ledger >= end) continue; // the newer window covers it
         const [, , spender] = ev.topic.map((t) => scValToNative(t));
         seen.set(`${ev.contractId}|${spender}`, { token: String(ev.contractId), spender });
       }
       const c = cursorLedger(page.cursor);
-      if (!c || c >= end - 1) return true;
-      start = c + 1;
+      // Review B2-L2: complete only with a short page. Review round 4: a full page continues from the RPC's own
+      // cursor (event-exact), so 200+ events in one ledger neither skip events nor re-request the same page; a
+      // missing or repeated cursor fails closed.
+      if (c >= end || (page.events.length < 200 && (!c || c >= end - 1))) return true;
+      if (page.events.length >= 200) {
+        if (!page.cursor || page.cursor === cur) return false;
+        cur = page.cursor; continue;
+      }
+      if (!c || c < start) return false;
+      start = c + 1; cur = null;
     }
     return true;
   }
@@ -187,13 +204,32 @@ export function revokeApprovalStep({ account, token, spender, hybridRuleId, ledg
  * opts.onQuick(result): called with the quick result before the approval search starts (incremental display).
  * opts.signal: AbortSignal; opts.onProgress(message); opts.token: also read the balance; opts.maxDailyLimitUsd.
  */
+const STRKEY = /^[CG][A-Z2-7]{55}$/;
+const isBytes = (b) => b instanceof Uint8Array;
+/** The native (scValToNative) shape of an OZ ContextRule; anything else is refused. */
+export function validRuleShape(r) {
+  if (!r || typeof r !== 'object' || !Number.isInteger(r.id) || r.id < 0 || typeof r.name !== 'string' || r.name.length > 256) return false;
+  const ct = r.context_type;
+  if (!Array.isArray(ct) || !['Default', 'CallContract', 'CreateContract', 'CreateContractExternalRef'].includes(ct[0])) return false;
+  if (ct[0] === 'Default' ? ct.length !== 1 : ct[0] === 'CallContract' ? !(ct.length === 2 && STRKEY.test(ct[1])) : !(ct.length === 2 && (isBytes(ct[1]) || STRKEY.test(ct[1])))) return false;
+  if (!(r.valid_until == null || (Number.isInteger(r.valid_until) && r.valid_until >= 0))) return false;
+  if (!Array.isArray(r.signers) || !r.signers.every((g) => Array.isArray(g) && ((g[0] === 'External' && g.length === 3 && STRKEY.test(g[1]) && isBytes(g[2])) || (g[0] === 'Delegated' && g.length === 2 && STRKEY.test(g[1]))))) return false;
+  if (!Array.isArray(r.policies) || !r.policies.every((p) => typeof p === 'string' && STRKEY.test(p))) return false;
+  return true;
+}
+
 export async function inspectAccount(client, account, { token, mode, approvals = mode !== 'quick', maxDailyLimitUsd, onProgress = () => {}, onQuick, signal } = {}) {
   if (/^G[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Classic Stellar account (G…): cannot run contract policies. A wallet would first need to move funds to a smart account (C…).' };
   if (!/^C[A-Z2-7]{55}$/.test(account)) return { account, supported: false, compatibility: 'unsupported', reason: 'Not a Stellar contract address.' };
   const v = (c, fn, args) => client.view(c, fn, args, undefined, { signal });
   let count;
   try { count = Number(await v(account, 'get_context_rules_count')); }
-  catch (e) { if (signal?.aborted) throw e; return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
+  catch (e) {
+    if (signal?.aborted) throw e;
+    // Only a simulation answer says something about the contract. An RPC outage or a setup error says nothing.
+    if (!(e instanceof TxError)) return { account, supported: false, compatibility: 'unsupported', reason: `The account could not be read (${String(e?.message ?? e).slice(0, 160)}). Nothing is known about its authorization; try again.` };
+    return { account, supported: false, compatibility: 'unsupported', reason: 'Does not expose the OpenZeppelin stellar-accounts interface (get_context_rules_count); its authorization rules cannot be read.' }; }
+  if (!Number.isInteger(count) || count < 0 || count > 512) return { account, supported: false, compatibility: 'unsupported', reason: 'The contract returned an invalid rule count; its authorization rules cannot be assessed.' };
   onProgress(`reading ${count} authorization rule(s)…`);
   // Rules: read ids in parallel batches (bounded by the client); ids are not reused, so gaps are skipped.
   const rules = [];
@@ -204,7 +240,12 @@ export async function inspectAccount(client, account, { token, mode, approvals =
     const got = await Promise.all(Array.from({ length: B }, (_, k) => v(account, 'get_context_rule', [u32(id + k)]).catch((e) => { if (signal?.aborted) throw e; return null; })));
     got.forEach((r, k) => { if (r) { if (r.id !== id + k) mismatch = true; rules.push(r); miss = 0; } else miss++; });
   }
-  rules.splice(count); // a rule added during the read is caught by the count re-read below
+  // Review B-F1 (2026-12-18): rule data comes from an arbitrary contract. Anything that is not the OZ shape makes the
+  // account unsupported (and never reaches a renderer). B-F2: never truncate; more rules than the count
+  // (a rule added/removed during the parallel reads) marks the inspection inconsistent.
+  const bad = rules.find((r) => !validRuleShape(r));
+  if (bad) return { account, supported: false, compatibility: 'unsupported', reason: 'The contract returned authorization rules that do not have the OpenZeppelin stellar-accounts shape; they cannot be assessed.' };
+  if (rules.length !== count) mismatch = true;
   onProgress('checking account, verifier and policy code (Wasm hashes) and policy configuration…');
   const used = [...new Set(rules.flatMap(ruleContracts))].filter((c) => KNOWN_WASM[c]);
   const policyRules = rules.filter((x) => x.policies.some(isAllowancePolicy));
@@ -389,12 +430,14 @@ export function planUpgrade(inspection, { passkey, mldsa, token, policy, params,
 }
 
 /**
+ * OFF-CHAIN protection: the chain does not stop an admin from adding a second policy; these properties hold
+ * only when these steps are followed.
  * Plans the replacement of an existing classical-only allowance rule (e.g. USD tier v1) by a new one (e.g.
  * dual-limit v2) on an account that is already upgraded. Order is fail-safe: the old rule is removed FIRST,
  * so between the two steps the passkey alone can move nothing, and the two allowances never coexist.
  * Both steps need passkey + ML-DSA. Spending history does not carry over: the new policy starts empty.
  */
-export function planPolicyMigration(inspection, { passkey, mldsa, token, toPolicy, params }) {
+export function planPolicyMigration(inspection, { passkey, mldsa, token, toPolicy, params, resume = false, fromPolicy = USD_POLICY }) {
   if (!inspection.supported) throw new Error(`unsupported account: ${inspection.reason}`);
   if (inspection.rules.length < inspection.count || inspection.trust?.consistent === false) throw new Error('manual review needed: the inspection is incomplete; inspect again');
   if (inspection.scan.authorization === 'unprotected') throw new Error('the account is not upgraded yet: run planUpgrade first');
@@ -403,17 +446,174 @@ export function planPolicyMigration(inspection, { passkey, mldsa, token, toPolic
   const hybrid = active.find((r) => r.context_type[0] === 'Default' && !r.policies.length && r.valid_until == null && signersAre(r, [passkey, mldsa]));
   if (!hybrid) throw new Error('no durable passkey + ML-DSA admin rule found');
   const old = active.filter((r) => r.policies.some(isAllowancePolicy) && r.policies.every((p) => p !== toPolicy) && r.context_type[1] === token);
-  if (!old.length) throw new Error('no allowance rule to migrate for this token');
+  if (!old.length) {
+    // Resume after the removal step landed: only the new rule is missing.
+    const hasNew = active.some((r) => r.policies.includes(toPolicy) && r.context_type[1] === token);
+    if (!resume || hasNew) throw new Error(hasNew ? 'this token already uses the target policy' : 'no allowance rule to migrate for this token');
+    // Never resume into a mixed configuration: another allowance policy still active for ANY token would add up.
+    const mixed = active.filter((r) => r.policies.some((p) => isAllowancePolicy(p) && p !== toPolicy));
+    if (mixed.length) throw new Error(`manual review needed: rule(s) ${mixed.map((r) => r.id).join(', ')} still use another allowance policy; migrate or remove them first`);
+    return [{ step: 'migrate-add', guard: { noRecentSpends: fromPolicy }, contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn: inspection.fingerprint,
+      args: allowanceRuleArgs({ token, everydaySigner: passkey, policy: toPolicy, params }), note: 'Adds the new allowance rule (migration resumed).' }];
+  }
   // An allowance rule under another policy for ANOTHER token would stay, leaving v1 and v2 side by side (limits add up).
   const stray = active.filter((r) => r.policies.some((p) => isAllowancePolicy(p) && p !== toPolicy) && r.context_type[1] !== token);
   if (stray.length) throw new Error(`manual review needed: rule(s) ${stray.map((r) => r.id).join(', ')} use another allowance policy for other tokens; migrate them too (one token at a time leaves the policies mixed)`);
+  // The old policy's spending history is deleted with its last rule: migrating while it holds spends would give
+  // the classical signer a fresh full allowance within the same 24 h. Wait until the window is empty.
+  assertNoBudgetReset(inspection, old.map((r) => r.id));
   const basedOn = inspection.fingerprint;
   return [
-    ...old.map((r) => ({ step: 'migrate-remove', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn, args: [u32(r.id)],
+    ...old.map((r) => ({ step: 'migrate-remove', guard: { removes: [r.id] }, contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn, args: [u32(r.id)],
       note: `Removes allowance rule ${r.id} (policy v${ALLOWANCE_POLICIES[r.policies.find(isAllowancePolicy)]}) first: until the new rule exists, the passkey alone can move nothing.` })),
-    { step: 'migrate-add', contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn: null,
+    { step: 'migrate-add', guard: { noRecentSpends: old[0].policies.find(isAllowancePolicy) }, contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn: null,
       args: allowanceRuleArgs({ token, everydaySigner: passkey, policy: toPolicy, params }), note: 'Adds the new allowance rule. Re-inspect before sending (basedOn is set after the removal).' },
   ];
+}
+
+/**
+ * Spends recorded by an allowance policy for `account` in the last 24 h, read from the policy's own events
+ * (v1 `usd_spent`, v2 `dual_spent`; RPC retention is about 7 days, so 24 h is always covered). Used after a rule
+ * removal, when the policy's budget (and its history) no longer exists. Searches the last `ledgers` ledgers
+ * (24,000 ≈ 33 h at 5 s per ledger). Returns { complete, count, lastSpendAt }; complete = false means the search
+ * failed and the caller must fail closed.
+ */
+export async function recentPolicySpends(client, policy, account, { ledgers = 24_000, windowSeconds = WINDOW, now } = {}) {
+  const t = now ?? Math.floor(Date.now() / 1000);
+  const name = ALLOWANCE_POLICIES[policy] === 2 ? 'dual_spent' : 'usd_spent';
+  const topics = [[xdr.ScVal.scvSymbol(name).toXDR('base64'), addr(account).toXDR('base64')], [xdr.ScVal.scvSymbol(name).toXDR('base64'), addr(account).toXDR('base64'), '*']];
+  let latest; try { latest = (await client.server.getLatestLedger()).sequence; } catch { return { complete: false, count: 0, lastSpendAt: null }; }
+  let start = Math.max(1, latest - ledgers), count = 0, last = null;
+  const cursorLedger = (c) => { try { return Number(BigInt(String(c).split('-')[0]) >> 32n); } catch { return null; } };
+  // Review B-F3 (2026-12-18): the oldest searched ledger must be at least 24 h old, or the search proves nothing.
+  // Review B2-L1: without a readable close time of the oldest ledger the search proves nothing: fail closed.
+  if (!client.server.getLedgers) return { complete: false, count: 0, lastSpendAt: null };
+  try {
+    const l = await client.server.getLedgers({ startLedger: start, pagination: { limit: 1 } });
+    const ct = Number(l?.ledgers?.[0]?.ledgerCloseTime);
+    if (!Number.isFinite(ct) || ct > t - windowSeconds) return { complete: false, count: 0, lastSpendAt: null };
+  } catch { return { complete: false, count: 0, lastSpendAt: null }; }
+  // Walk bounded windows; a window counts as searched only when the RPC cursor reached its end with a short page.
+  while (start <= latest) {
+    const end = Math.min(start + 10_000, latest + 1);
+    let req = { startLedger: start, endLedger: end, filters: [{ type: 'contract', contractIds: [policy], topics }], limit: 200 }, prev = null;
+    for (;;) {
+      let page = null;
+      for (let k = 0; k < 4 && !page; k++) {
+        try { page = await client.server.getEvents(req); }
+        catch { await new Promise((r) => setTimeout(r, 800 * 2 ** k)); }
+      }
+      if (!page) return { complete: false, count, lastSpendAt: last };
+      for (const ev of page.events) {
+        if (ev.ledger >= end) continue; // counted by the next window
+        const ts = Math.floor(Date.parse(ev.ledgerClosedAt) / 1000);
+        if (!Number.isFinite(ts)) return { complete: false, count, lastSpendAt: last }; // B2-L1: unreadable time
+        if (ts > t - windowSeconds) { count++; last = Math.max(last ?? 0, ts); }
+      }
+      const c = cursorLedger(page.cursor);
+      if (c != null && (c >= end || (page.events.length < 200 && c >= end - 1))) break;
+      if (!page.cursor || page.cursor === prev) return { complete: false, count, lastSpendAt: last };
+      prev = page.cursor;
+      req = { cursor: page.cursor, filters: req.filters, limit: 200 }; // stellar-rpc refuses cursor + endLedger
+    }
+    start = end;
+  }
+  return { complete: true, count, lastSpendAt: last };
+}
+
+/** Throws (code BUDGET_RESET) when `policy` recorded a spend for `account` in the last 24 h, or the search failed. */
+export async function assertNoRecentSpends(client, policy, account, opts = {}) {
+  const r = await recentPolicySpends(client, policy, account, opts);
+  if (r.complete && !r.count) return r;
+  const err = new Error(r.complete
+    ? `refusing: policy ${policy} recorded ${r.count} spend(s) for this account in the last 24 h; a new allowance now would add to them. Retry after ${new Date((r.lastSpendAt + WINDOW + 1) * 1000).toISOString()}.`
+    : 'refusing: recent spends could not be read from RPC events; retry later (fail closed).');
+  err.code = 'BUDGET_RESET'; err.retryAfter = r.complete ? r.lastSpendAt + WINDOW + 1 : null;
+  throw err;
+}
+
+/**
+ * Budget-reset guard (OFF-CHAIN, SDK only). A policy deletes a budget and its spending history when the last
+ * rule using it is removed, so removing and re-adding allowance rules (a limit change, or a v1 -> v2 migration)
+ * would let the classical signer spend the full new limit again within the same 24 h. This lists every budget
+ * that removing `removeRuleIds` would delete while it still holds spends (or whose state is unknown).
+ * Returns [{ ruleId, policy, kind: 'usd' | 'units', token?, spent, clearsAt }]; empty = no reset.
+ */
+export function budgetResetRisks(inspection, removeRuleIds) {
+  const cfgs = inspection.trust?.policyConfigs ?? {};
+  const rules = inspection.rules.filter((r) => r.policies.some(isAllowancePolicy));
+  const removed = rules.filter((r) => removeRuleIds.includes(r.id));
+  const risks = [];
+  for (const policy of new Set(removed.map((r) => r.policies.find(isAllowancePolicy)))) {
+    const under = removed.filter((r) => r.policies.includes(policy));
+    const cfg = cfgs[under[0].id];
+    if (!cfg?.budget) { risks.push({ ruleId: under[0].id, policy, kind: 'usd', spent: null, clearsAt: null }); continue; }
+    if (cfg.budget.rules - under.length <= 0 && cfg.budget.spentUsd > 0) risks.push({ ruleId: under[0].id, policy, kind: 'usd', spent: cfg.budget.spentUsd, clearsAt: cfg.budget.clearsAt });
+    if (ALLOWANCE_POLICIES[policy] !== 2) continue;
+    for (const token of new Set(under.map((r) => r.context_type[1]))) {
+      const same = under.filter((r) => r.context_type[1] === token), c = cfgs[same[0].id];
+      if (!c?.units) { risks.push({ ruleId: same[0].id, policy, kind: 'units', token, spent: null, clearsAt: null }); continue; }
+      if (c.units.rules - same.length <= 0 && c.units.spent > 0) risks.push({ ruleId: same[0].id, policy, kind: 'units', token, spent: c.units.spent, clearsAt: c.units.clearsAt });
+    }
+  }
+  return risks;
+}
+
+/** Throws when removing `removeRuleIds` would reset a budget that still holds spends. See budgetResetRisks. */
+export function assertNoBudgetReset(inspection, removeRuleIds) {
+  const risks = budgetResetRisks(inspection, removeRuleIds);
+  if (!risks.length) return;
+  const when = Math.max(...risks.map((r) => r.clearsAt ?? 0));
+  const what = risks.map((r) => r.spent == null ? `rule ${r.ruleId}: budget unreadable` : `rule ${r.ruleId}: ${r.spent} ${r.kind === 'usd' ? 'USD' : 'token units'} spent in the last 24 h`).join('; ');
+  const err = new Error(`refusing: removing these rules would reset spending history and allow the classical signer a fresh full allowance (${what}). ${when ? `Retry after ${new Date(when * 1000).toISOString()}, when the window is empty.` : 'Inspect again.'}`);
+  err.code = 'BUDGET_RESET'; err.retryAfter = when || null; err.risks = risks;
+  throw err;
+}
+
+/**
+ * Plans setting the allowance of an upgraded account under ONE policy to `dailyLimitUsd` (shared) and, per token,
+ * `dailyLimitUnits` (v2 only). Rules already at these limits are kept; others under the same policy are removed
+ * FIRST (all of them: a policy refuses different limits side by side, #5104), then missing tokens are added.
+ * Refuses when a removal would reset a budget that still holds spends (assertNoBudgetReset), when another allowance
+ * policy is active (limits would add up: use planPolicyMigration), or without a durable passkey + ML-DSA rule.
+ * tokens: [{ token, dailyLimitUnits?, params }]. Resumable: re-plan after every step.
+ */
+export function planAllowanceChange(inspection, { passkey, mldsa, policy, dailyLimitUsd, tokens }) {
+  if (!inspection.supported) throw new Error(`unsupported account: ${inspection.reason}`);
+  if (inspection.rules.length < inspection.count || inspection.trust?.consistent === false) throw new Error('manual review needed: the inspection is incomplete; inspect again');
+  if (!isAllowancePolicy(policy)) throw new Error('unknown allowance policy');
+  const v = ALLOWANCE_POLICIES[policy], acct = inspection.account;
+  if (v === 1 && tokens.length !== 1) throw new Error('policy v1 supports one token per account');
+  const active = inspection.scan.results.filter((r) => r.level !== 'inactive').map((r) => r.rule);
+  const hybrid = active.find((r) => r.context_type[0] === 'Default' && !r.policies.length && r.valid_until == null && signersAre(r, [passkey, mldsa]));
+  if (!hybrid) throw new Error('no durable passkey + ML-DSA admin rule found: upgrade the account first');
+  const other = active.filter((r) => r.policies.some((p) => isAllowancePolicy(p) && p !== policy));
+  if (other.length) throw new Error(`rule(s) ${other.map((r) => r.id).join(', ')} use another allowance policy: use planPolicyMigration (limits would add up)`);
+  const mine = active.filter((r) => r.policies.includes(policy));
+  const cfgs = inspection.trust?.policyConfigs ?? {};
+  const want = new Map(tokens.map((t) => [t.token, t]));
+  const current = (r) => {
+    const c = cfgs[r.id], t = want.get(r.context_type[1]);
+    return !!(t && c?.ok && r.context_type[0] === 'CallContract' && signersAre(r, [passkey]) && r.policies.length === 1 && c.budget?.dailyLimitUsd === Number(dailyLimitUsd)
+      && (v === 1 || c.units?.limit === Number(t.dailyLimitUnits)));
+  };
+  const keep = mine.every(current) ? mine : [];
+  const remove = mine.filter((r) => !keep.includes(r));
+  assertNoBudgetReset(inspection, remove.map((r) => r.id));
+  const basedOn = inspection.fingerprint;
+  const steps = remove.map((r) => ({ step: 'limit-remove', contractId: acct, fn: 'remove_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn, args: [u32(r.id)],
+    guard: { removes: [r.id] }, note: `Removes allowance rule ${r.id} so the new limits can be installed (its budget holds no spends: nothing is reset).` }));
+  if (steps.length) return steps.slice(0, 1); // one at a time: re-inspect, the remaining budget counts change
+  for (const t of tokens) {
+    if (keep.some((r) => r.context_type[1] === t.token)) continue;
+    // No rule left under this policy: the add creates a fresh budget. Spends that landed between the last check
+    // and a removal would be forgotten: assertPlanCurrent re-reads the policy's spend events first.
+    const fresh = keep.length === 0 ? { noRecentSpends: policy } : undefined;
+    steps.push({ step: 'limit-add', guard: fresh, contractId: acct, fn: 'add_context_rule', ruleIds: [hybrid.id], signers: ['passkey', 'mldsa'], basedOn,
+      args: allowanceRuleArgs({ token: t.token, everydaySigner: passkey, policy, params: t.params }), note: `Adds the passkey-only allowance rule for ${SUPPORTED_ASSETS[t.token]?.symbol ?? t.token} (policy v${v}).` });
+    break;
+  }
+  return steps;
 }
 
 /**
@@ -424,6 +624,11 @@ export async function assertPlanCurrent(client, account, step, opts = {}) {
   const fresh = await inspectAccount(client, account, { approvals: false, ...opts });
   if (!fresh.supported || fresh.fingerprint !== step.basedOn)
     throw new Error(`the account's rules changed since this ${step.step} step was planned: inspect again and re-plan`);
+  // Budgets change with every payment, not only with rules: re-check the reset guard on fresh data.
+  if (step.guard?.removes) assertNoBudgetReset(fresh, step.guard.removes);
+  // After a removal the old budget is gone: its spend events are the only record left (closes the race between
+  // the last budget check and the removal landing).
+  if (step.guard?.noRecentSpends) await assertNoRecentSpends(client, step.guard.noRecentSpends, account);
   return fresh;
 }
 

@@ -12,8 +12,7 @@ export async function friendbot(...addrs) {
   for (const a of addrs) { const r = await fetch(`${TESTNET.friendbot}?addr=${a}`); if (!r.ok) throw new Error(`Friendbot failed for ${a}`); }
 }
 
-export function softwarePasskey(kind = 'passkey (software)') {
-  const secret = p256.utils.randomSecretKey();
+export function softwarePasskey(kind = 'passkey (software)', secret = p256.utils.randomSecretKey()) {
   const b64url = (u8) => Buffer.from(u8).toString('base64url');
   return webauthnSigner({ verifier: C.webauthnVerifier, publicKey: p256.getPublicKey(secret, false), kind,
     async getAssertion(challenge) {

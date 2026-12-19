@@ -108,7 +108,11 @@ export function scanAccount(rules, count, ledger, account, trust) {
   // Two different allowance policies (e.g. v1 and v2) keep separate budgets: the classical signer could
   // spend both, so the effective allowance is their sum. Report it; migration must remove the old rule.
   const allowancePolicies = new Set(active.filter((r) => r.level === 'capped').flatMap((r) => r.rule.policies.filter(isAllowancePolicy)));
-  const multi = allowancePolicies.size > 1;
+  // Limits add up only when no single policy bounds every capped rule. Two policies on ONE rule are both enforced
+  // (AND: stricter), so a policy shared by every capped rule bounds the total (review L4).
+  const capSets = active.filter((r) => r.level === 'capped').map((r) => new Set(r.rule.policies.filter(isAllowancePolicy)));
+  const common = [...allowancePolicies].filter((p) => capSets.every((set) => set.has(p)));
+  const multi = allowancePolicies.size > 1 && common.length === 0;
   if (multi) issues.push(`Classical-only rules use ${allowancePolicies.size} different allowance policies (${[...allowancePolicies].map((p) => `v${ALLOWANCE_POLICIES[p]}`).join(' + ')}): their budgets are separate, so the limits add up. Remove the old allowance rule after migrating.`);
   // OZ "Losing the last administrative rule": there must be a non-expiring admin rule that needs ML-DSA,
   // otherwise the protection (or the ability to manage the account at all) ends when a rule expires.
@@ -166,4 +170,49 @@ export function passkeyAloneCan(scan, account) {
     adminChange: open(anyScope),
     upgradeCode: open(anyScope),
   };
+}
+
+/**
+ * Authorization profile: what can act on this account and under which conditions, as separate categories.
+ * Descriptive only: no category (and no limit amount) makes an account "safe" in general. Limits are shown as
+ * configured on-chain; the caller decides whether they are acceptable. `agentPolicies`: addresses of agent
+ * policies this build understands (experimental; empty in v0.2).
+ */
+export function authorizationProfile(inspection, { agentPolicies = [] } = {}) {
+  const scan = inspection?.scan;
+  if (!inspection?.supported || !scan) return [{ key: 'unsupported', title: 'Unsupported or unreadable account', ruleIds: [],
+    details: [inspection?.reason ?? 'The account could not be inspected.'], risk: 'Nothing about its authorization could be verified.' }];
+  const active = scan.results.filter((r) => r.level !== 'inactive');
+  const cfgs = inspection.trust?.policyConfigs ?? {};
+  const out = [];
+  const add = (key, title, rs, details, risk) => rs.length && out.push({ key, title, ruleIds: rs.map((r) => r.rule.id), details, risk });
+  // "Enforced" only when the account code and the read are trusted (review B2-M3); otherwise the same rules are
+  // listed under "unverified" below.
+  const trusted = scan.authorization !== 'review' && inspection.trust?.consistent !== false && (inspection.trust?.accountWasm ?? 'tested') === 'tested';
+  const prot = active.filter((r) => r.level === 'protected');
+  if (trusted) add('hybrid', 'Hybrid authorization enforced (passkey + ML-DSA)', prot, prot.map((r) => `Rule ${r.rule.id}: ${r.reason}`),
+    'Needs both keys. Losing the ML-DSA key means losing admin access unless a recovery rule exists.');
+  const capped = active.filter((r) => r.level === 'capped');
+  add('passkey-limited', 'Passkey-only spending with configured limits', capped, capped.map((r) => {
+    const c = cfgs[r.rule.id];
+    const lim = c?.budget ? `${c.budget.dailyLimitUsd} USD per rolling 24 h${c.version === 2 ? ' (shared across tokens)' : ''}` : 'limit not readable';
+    const units = c?.units ? `; ${c.units.limit} units of this token per 24 h` : '';
+    return `Rule ${r.rule.id}: ${lim}${units}. Scope: ${r.rule.context_type[0] === 'CallContract' ? `transfers of ${r.rule.context_type[1]}` : r.rule.context_type[0]}.`;
+  }), 'Within these limits the passkey alone can pay: not post-quantum protected, and a stolen passkey can spend up to the limit every 24 h. Whether the amount is acceptable is your decision.');
+  const agent = active.filter((r) => r.rule.policies.some((p) => agentPolicies.includes(p)));
+  add('agent', 'Delegated agent spending (experimental)', agent, agent.map((r) => `Rule ${r.rule.id} "${r.rule.name}"${r.rule.valid_until != null ? `, valid until ledger ${r.rule.valid_until}` : ''}`),
+    'An agent key alone can pay within the limits of its agent policy (as configured on-chain); the owner can suspend or revoke.');
+  const ap = scan.approvals ?? {};
+  if ((ap.active?.length ?? 0) > 0 || ap.coverage !== 'complete')
+    out.push({ key: 'approvals', title: ap.active?.length ? 'Active token approvals' : 'Token approvals not fully checked', ruleIds: [],
+      details: ap.active?.length ? ap.active.map((a) => `${a.spender} may move ${a.amount} of ${a.token} without any signature from this account`) : [`Approval search coverage: ${ap.coverage ?? 'none'}.`],
+      risk: 'An approved spender can move tokens with no signature from this account, outside every policy.' });
+  const review = active.filter((r) => (r.level === 'review' && !agent.includes(r)) || (!trusted && r.level === 'protected'));
+  const untrusted = !trusted;
+  if (review.length || untrusted)
+    out.push({ key: 'unverified', title: 'Unsupported or incomplete verification', ruleIds: review.map((r) => r.rule.id),
+      details: [...review.map((r) => `Rule ${r.rule.id}: ${r.reason}`), ...(untrusted ? scan.issues : [])], risk: 'Could not be verified; treat as possibly unprotected.' });
+  add('unlimited-classical', 'Unlimited classical authorization', active.filter((r) => r.level === 'unprotected'),
+    active.filter((r) => r.level === 'unprotected').map((r) => `Rule ${r.rule.id}: ${r.reason}`), 'A classical key alone can act with no limit and no post-quantum protection.');
+  return out;
 }
