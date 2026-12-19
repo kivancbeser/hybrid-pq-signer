@@ -2,8 +2,8 @@
 
 > **Judges and reviewers: start with the [Judge guide](docs/JUDGE_GUIDE.md)** · [Live demo](https://hybrid-pq-signer-experimental.vercel.app/) · [Video](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · **Developers:** [Quick start](docs/v030/DEVELOPER_QUICKSTART.md)
 >
-> 🧪 **Experimental branch.** Latest published preview: [v0.3.0-alpha.4](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.4). Testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main) (v0.1.2).
-> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.4.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.4.md).
+> 🧪 **Experimental branch.** Latest published preview: [v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5). Testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main) (v0.1.2).
+> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.5.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.5.md).
 
 [![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
 [![live demo](https://img.shields.io/badge/live%20demo-testnet%20beta-2ea44f)](https://hybrid-pq-signer.vercel.app/)
@@ -15,13 +15,28 @@
 
 Contracts on Stellar enforce spending limits, approved recipients and shared budgets. Small payments need one key; larger ones and every change need a passkey plus a post-quantum ML-DSA signature; AI agents get their own restricted keys. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
 
-**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video, 1:49:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 [![Watch the demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
 
-> **v0.3.0-alpha.4 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold agent keys with Fystack's open-source MPC engine](integrations/fystack-mpc/README.md) and [a shop treasury on the Fystack Cloud sandbox](integrations/fystack-cloud/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
+## AI agents with a budget (v0.3, experimental)
+Each agent gets its own key and its own rule on the smart account. The contract checks every payment.
 
-> **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, stable testnet fallback, not yet on the stable site):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The stable site still runs v0.1.2 (v0.1.1 plus a security fix).
+| What you can do | State | Evidence |
+|---|---|---|
+| Give several agents their own limits and approved payees, plus one budget they share | Testnet | [40 of 40 scenarios](docs/v030/e2e-agent-testnet-2026-12-19T114218.json) |
+| Let an agent buy data over HTTP with x402 | Testnet | [x402/](x402/README.md) |
+| Let a real AI model choose what to buy. It never holds a key | One recorded testnet run with Claude. **A script stood in for the owner** | [run](docs/v030/agent-desk-model-run.json) |
+| Approve one payment above the limit with both owner keys | Testnet. In the live demo, you decide | [Playground](https://hybrid-pq-signer-experimental.vercel.app/) |
+| Add, replace, revoke and stop agents; read and download every decision | Testnet, in the Playground | [reviewer guide](docs/v030/REVIEWER_QUICKSTART.md) |
+| Pay in USDC | Circle's testnet USDC, software keys | [EVIDENCE 7.5](docs/EVIDENCE.md) |
+| Split an agent's key over three nodes ([Fystack's open-source engine](integrations/fystack-mpc/README.md)) | Testnet, local development cluster | [evidence](integrations/fystack-mpc/evidence.json) |
+| Keep a shop's revenue in a [Fystack Cloud](integrations/fystack-cloud/README.md) wallet | Sandbox. **Withdrawal requested, not completed** | [evidence](integrations/fystack-cloud/evidence.json) |
+
+The first owner key alone can stop all agents. Starting them again needs both keys. Payments inside an agent's limits are **not** post-quantum protected.
+An agent payment costs about 0.07 XLM in fees, its first one 0.55 XLM. An experimental contract (v8) lowers this; v7 stays the default ([measurements](docs/v030/BENCHMARKS.md)).
+
+> **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, stable testnet fallback, not yet on the stable site):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The stable site still runs v0.1.2 (v0.1.1 plus a security fix).
 
 > ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
@@ -131,12 +146,12 @@ Everything on Stellar testnet, with explorer links: **[docs/EVIDENCE.md](docs/EV
 | Same vectors on our verifier and **Manatee's deployed verifier** | identical (`docs/cross-verify-testnet-2026-12-17.txt`) |
 | USD tier policy (limit boundaries, rounding, rolling window, splitting, prices, non-transfer calls, history cap) | 18/18 `cargo test` |
 | Dual-limit policy v2 on testnet: within both limits, split payments, wrong low price vs unit cap, out-of-band / stale / missing prices fail closed, refused attempts consume nothing, concurrent overspend (one lands, one fails on-chain), two rules share one budget, v1 + v2 side by side flagged | 31 checks · [docs/v2-testnet-2026-12-18.json](docs/v2-testnet-2026-12-18.json) |
-| XLM + USDC under one shared USD budget (USDC spending deferred until testnet USDC is funded) | 7 pass · 5 deferred · [docs/multi-asset-testnet-2026-12-18.json](docs/multi-asset-testnet-2026-12-18.json) |
+| XLM + USDC under one shared USD budget, with real testnet USDC transfers (2026-12-19) | 19/19 · [usdc-dual-limit-testnet.json](docs/v030/usdc-dual-limit-testnet.json) |
 | Pre-upgrade token approval bypass reproduced, detected, revoked with passkey + ML-DSA (passkey alone refused) | 13/13 · [SECURITY_REVIEW_v0.1.2.md](docs/SECURITY_REVIEW_v0.1.2.md) |
 | Config change between upgrade stages, test-evidence misuse | 12/12 · [docs/stages-testnet-2026-12-18.json](docs/stages-testnet-2026-12-18.json) |
 | Interop: hybrid rule using **Manatee's deployed ML-DSA verifier**, full upgrade, scan protected | [docs/interop-manatee-testnet-2026-12-18.json](docs/interop-manatee-testnet-2026-12-18.json) |
-| Dual-limit policy v2 unit tests | 24/24 `cargo test` |
-| Scanner / planner / approval-discovery unit tests | 38 / 40 / 10 · `node scripts/test-*.mjs` |
+| Dual-limit policy v2 unit tests | 27/27 `cargo test` |
+| Scanner / planner / approval-discovery unit tests | 49 / 40 / 13 · `node scripts/test-*.mjs` |
 | SDK type declarations (`index.d.ts`) + TypeScript consumer example | `npm run typecheck` (TypeScript 5.9.3) · `npm run consumer` |
 
 Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 kB**; passkey + ML-DSA payment **5.6 kB / 0.0022 XLM**. The first payment under the policy costs more (~0.22 XLM), most likely because it creates the account's spending-history entry (storage rent).
@@ -148,7 +163,7 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 | ML-DSA verifier (Manatee source, unchanged) | `CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF` |
 | USD tier policy (v1) | `CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU` |
 | Dual-limit policy v2 (separate deployment, 2026-12-18) | `CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32` |
-| Circle testnet USDC (SAC, experimental) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
+| Circle testnet USDC (SAC) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | TEST-ONLY settable oracle (fixture for fail-closed tests; never trusted) | `CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F` |
 | WebAuthn verifier (OpenZeppelin) | `CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6` |
 | Reflector oracle (CEX/DEX, USD) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
@@ -164,7 +179,7 @@ Measured on testnet (signed envelope / fee charged): passkey-only payment **2.2 
 | Admin rules with threshold or other policies, delegated or unknown signers | ✅ flagged for review | ❌ refused by `planUpgrade` | needs manual review |
 | Any account with code, verifier, policy or oracle Wasm that differs from the reviewed hashes, an invalid policy configuration, an incomplete read or an active token approval | ✅ reported `review` | ❌ refused | since v0.1.2 (branch); see [COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 | Other contracts, classic `G…` accounts | ❌ unsupported | ❌ | classic accounts cannot run contract policies |
-| **Assets** | XLM tested (v1, v2). USDC (Circle testnet) with v2: install, shared budget and pricing tested; transfers **experimental** until verified. Other tokens unsupported. | | |
+| **Assets** | XLM tested (v1, v2). USDC (Circle testnet) with v2 and with the agent policy: transfers, caps and refusals tested on testnet. Other tokens unsupported. | | |
 | **Signers** | OZ WebAuthn verifier (P-256 passkeys); ML-DSA-44 via the Manatee verifier. | | |
 
 ## Try it
@@ -216,7 +231,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 | Consumer passkey wallets | Touch ID for daily spending; ML-DSA for large transfers and every admin change | **Implemented** (demo) |
 | Wallet infrastructure / developer tooling | Scanner, upgrade planner and policy for wallets already on OZ accounts | **Implemented** (SDK + contracts) |
 | Corporate treasuries | Staff pay small invoices with passkeys; large transfers need a separately held PQ key | Possible integration |
-| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Possible integration |
+| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | **Implemented** (v0.3 preview, testnet) |
 | DAO treasuries | Small grants within a budget, larger ones through the hybrid rule | Possible integration |
 | Escrow / milestones (e.g. Trustless Work) | A smart account as release signer | Investigated only — see Limitations |
 
@@ -230,7 +245,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 - The scanner checks that verifier, policy, oracle and account code match reviewed Wasm hashes, but it does not audit that code.
 - Demo key custody: the ML-DSA key lives in browser storage. **After tightening, losing it blocks admin changes** (see SECURITY.md).
 - At most 64 passkey-only spends per rolling 24 h; uninstalling the policy clears the history.
-- Tested with OZ `stellar-accounts` 0.8.0 and XLM only. Not yet tested: Rust integration tests against the real account, multiple operations per transaction, muxed recipients, state archival.
+- Tested with OZ `stellar-accounts` 0.8.0, XLM and Circle testnet USDC only. Not yet tested: Rust integration tests against the real account, multiple operations per transaction, muxed recipients, state archival.
 - Nested calls (tested on testnet, EVIDENCE §3): a transfer made inside another contract still reaches the account as a `transfer` context, so the policy prices and caps it; if the account must also authorize the outer call, only the hybrid rule matches. The SDK itself refuses to sign invocations with sub-invocations, so dApp flows that need them are not supported by the SDK yet.
 - Passkeys are bound to the website's domain: a passkey created on `localhost` cannot sign on the GitHub Pages demo, and vice versa.
 - **Trustless Work:** escrow roles are plain `Address`es, so a smart account can release funds under the hybrid rule, but deploying escrows needs a Trustless Work account and API key, and capping releases by their on-chain amount needs an escrow-aware policy. Out of scope for this submission.
@@ -238,8 +253,8 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 ## Roadmap
 
 0. ~~Real-device (Touch ID) run of the in-place upgrade on the public demo; demo video.~~ Done on 2026-12-18 (EVIDENCE §1.1; video in release v0.1.0-hackathon).
-1. ~~Native-unit cap next to the USD cap~~: dual-limit policy v2, deployed on testnet (2026-12-18). Next: verify USDC transfers, then the live demo. Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
-1b. AI-agent spending rules (v0.3.0, scoped, expiring, recipient-restricted, inside the shared limit): design and plan only, [AGENT_SPENDING_DESIGN.md](docs/AGENT_SPENDING_DESIGN.md), [PLAN_v0.3.0.md](docs/PLAN_v0.3.0.md). Starts after v0.2.0 passes its release gates.
+1. ~~Native-unit cap next to the USD cap~~: dual-limit policy v2, deployed on testnet (2026-12-18). USDC transfers verified on testnet (2026-12-19). Optional second oracle: designed in [ROADMAP.md](docs/ROADMAP.md).
+1b. ~~AI-agent spending rules~~: built as the v0.3 experimental preview (2026-12-19). Next: lower storage cost (agent-policy v8, experiment) and an independent review.
 2. Scanner and planner support for threshold / weighted policies, and OZ 0.9.
 3. Escrow-aware policy: cap `release_funds` by the escrow's on-chain amount.
 4. Rust integration tests against the real account; independent audit; npm package once the API settles.

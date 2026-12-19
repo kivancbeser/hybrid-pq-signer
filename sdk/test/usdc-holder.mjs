@@ -1,5 +1,6 @@
 // Testnet USDC holder (G account with a Circle testnet USDC trustline) for multi-asset tests.
 //   node test/usdc-holder.mjs setup   -> creates it once (Friendbot + trustline), key in macOS Keychain only
+//   node test/usdc-holder.mjs buy     -> buys 20 testnet USDC with the holder's own test XLM on the testnet exchange
 //   node test/usdc-holder.mjs status  -> prints its public address and USDC balance
 // The secret is written to and read from the macOS Keychain via stdin (never argv, never files).
 import { execFileSync } from 'node:child_process';
@@ -28,5 +29,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log('trustline tx', r.hash);
   }
   if (!kp) { console.log('no holder yet: run with "setup"'); process.exit(1); }
+  if (cmd === 'buy') {
+    const tx = new TransactionBuilder(await horizon.loadAccount(kp.publicKey()), { fee: '100000', networkPassphrase: Networks.TESTNET })
+      .addOperation(Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: '1000', destination: kp.publicKey(), destAsset: USDC, destAmount: '20', path: [] })).setTimeout(60).build();
+    tx.sign(kp); console.log('bought 20 testnet USDC', (await horizon.submitTransaction(tx)).hash);
+  }
   console.log('holder', kp.publicKey(), 'USDC balance', await usdcBalance(kp.publicKey()));
 }

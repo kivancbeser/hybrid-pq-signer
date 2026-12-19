@@ -2,13 +2,13 @@
 
 **Hybrid PQ Signer gives AI agents a budget without giving them control of the treasury.** Contracts on Stellar check every payment.
 
-Testnet only. Not audited. Latest published release: [v0.3.0-alpha.4](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.4).
+Testnet only. Not audited. Latest published release: [v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5).
 The banner on the demo shows the exact version and source commit it was built from.
 
 | | |
 |---|---|
 | **Live demo** | https://hybrid-pq-signer-experimental.vercel.app/ → **Start demo** |
-| **Video, 1:49** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
+| **Video** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
 | **Code** | branch `exp/v0.3.0` (this one). `main` is the older stable version, v0.1.2 |
 
 ## The 90-second walkthrough
@@ -24,6 +24,14 @@ Press **Start demo**. It takes about one minute and needs no login, wallet or fu
 | 6 | The shop's revenue in Fystack | **Recorded** sandbox run |
 
 If testnet is down, **See a recorded run** replays a real run from 19 December 2026 and sends nothing.
+
+## What else to open on that page
+| Look at | What it shows | Live or recorded |
+|---|---|---|
+| **A real AI model buys market data** | Claude got a task and four offers, bought one itself, asked the owner for a bigger one, left two, and wrote a report | Recorded. **A script stood in for the owner; no person decided** |
+| **Create treasury** | Two agents with different limits and payees and one shared budget. You can add, replace and revoke them | Live, you are the owner |
+| **Decision center** | Every payment in plain words: who authorized it, why it was refused, whether money moved. Download as text or JSON | Live |
+| **The same limits in USDC** | Payments and refusals with Circle's testnet USDC | Recorded |
 
 ## Architecture
 ```mermaid
@@ -45,7 +53,8 @@ flowchart LR
 | **x402** | Agents pay over HTTP 402 with the official library | TESTNET-VERIFIED. Agent payments need our own facilitator, because the public one has a lower fee ceiling | [x402/](../x402/README.md) | [evidence](../x402/evidence.json) |
 | **Fystack mpcium** (open source) | An agent key split over three nodes, two must sign | TESTNET-VERIFIED on a local development cluster | [fystack-mpc/](../integrations/fystack-mpc/README.md) | [evidence](../integrations/fystack-mpc/evidence.json) |
 | **Fystack Cloud** (hosted API) | The shop's treasury: deposit confirmed, withdrawal requested | API and settlement verified in the sandbox. **Withdrawal completion pending** | [fystack-cloud/](../integrations/fystack-cloud/README.md) | [evidence](../integrations/fystack-cloud/evidence.json) |
-| **MCP** | An AI client asks "may I pay this?" | Verified locally with a scripted client. The server holds no key | [server.mjs](../sdk/mcp/server.mjs) | [run](v030/research-agent-script.json) |
+| **Circle USDC** (testnet) | Agent payments, x402 and the USD allowance in USDC | TESTNET-VERIFIED with software keys | [usdc-testnet.mjs](../x402/usdc-testnet.mjs) | [EVIDENCE 7.5](EVIDENCE.md) |
+| **MCP** | An AI client asks "may I pay this?" | Verified locally: a scripted client, and one run where a real model planned the purchases. The server holds no key | [server.mjs](../sdk/mcp/server.mjs) | [script](v030/research-agent-script.json) · [model](v030/agent-desk-model-run.json) |
 | **Gaian** | – | **PROPOSED, not integrated** ([what we found](v030/GAIAN_FEASIBILITY.md)) | – | – |
 
 We are not partners of these projects and they have not endorsed us.
@@ -63,9 +72,13 @@ Stellar testnet is reset from time to time. After a reset, old links stop workin
 | What | Date | Transaction |
 |---|---|---|
 | Agent buys data over x402 | 2026-12-19 | [f64c8caa…](https://stellar.expert/explorer/testnet/tx/f64c8caa1bfb2d1dd935609b7e90ffd43f64f64137f9e0aa83625d808434f6b0) |
+| **AI model** (Claude) chooses and buys hourly prices, inside its limits | 2026-12-19 | [6f02e092…](https://stellar.expert/explorer/testnet/tx/6f02e092b7846109e6cf21971cd5dccf31335153681cfd980e779a4427b66458) |
+| The same model asked for the daily prices; a script approved as the owner | 2026-12-19 | [cefbe307…](https://stellar.expert/explorer/testnet/tx/cefbe307baaf2e7c4c7e4e7469736a3b725df12ade6531b13df9365cd04dc366) |
+| Agent pays 0.75 USDC | 2026-12-19 | [c8944a09…](https://stellar.expert/explorer/testnet/tx/c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8) |
+| Agent buys a report for 0.1 USDC over x402 | 2026-12-19 | [a6e696c2…](https://stellar.expert/explorer/testnet/tx/a6e696c26ce5fed10c6de8920563c329fb47e4f0bfee123fc3d9c279b1ce35aa) |
 | Agent pays with a 2-of-3 split key (mpcium) | 2026-12-19 | [9d9c56bb…](https://stellar.expert/explorer/testnet/tx/9d9c56bb2d34973e9e52427bb40b70041e7f8196e019cbb2c468eaa175b84424) |
 | Sale forwarded to the Fystack wallet | 2026-12-19 | [b70fe6bf…](https://stellar.expert/explorer/testnet/tx/b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f) |
-| Research agent buys a sample | 2026-12-19 | [f0948939…](https://stellar.expert/explorer/testnet/tx/f0948939ef37fef7a1956f487b7ccec1bbb92eed6d39262b4d298aa200044b72) |
+| Scripted research agent buys a sample | 2026-12-19 | [f0948939…](https://stellar.expert/explorer/testnet/tx/f0948939ef37fef7a1956f487b7ccec1bbb92eed6d39262b4d298aa200044b72) |
 | Owner approves the larger purchase | 2026-12-19 | [13722bc6…](https://stellar.expert/explorer/testnet/tx/13722bc667f4ea99a3f46a4f28b3d89814e4513e3584f1f2a62bb88d92c6d041) |
 | Account upgrade with a real Touch ID passkey (v0.1.x) | 2026-12-18 | [024bb88c…](https://stellar.expert/explorer/testnet/tx/024bb88c8b82edcdbad32150883601ccd49047bc4ef6207f559c3879494044f3) |
 
@@ -80,7 +93,9 @@ published on 19 December. The git history shows each step.
 - Not audited. AI tools helped to write and review the code; that is not a professional audit.
 - **Agent payments inside the limits are not post-quantum protected.** The ML-DSA key protects large payments and every change ([matrix](v030/AUTHORIZATION_MATRIX.md)).
 - An agent payment costs about 0.07 XLM in fees, its first one 0.55 XLM, mostly storage rent ([measurements](v030/BENCHMARKS.md)). Not suited to micropayments.
+  An experimental contract, v8, is cheaper for frequent payments. It is not used by the demo.
 - 16 payments per agent and 64 per account in 24 hours.
 - The automated runs use a software key. Touch ID was tested with v0.1.x, not yet with v0.3.
 - The demo keeps the ML-DSA key in the browser. A product needs real key custody ([design](v030/KEY_MANAGEMENT.md)).
-- Payments in USDC are untested. There are no users or customers yet.
+- USDC was tested on testnet only, with software keys. The real-model run is one recorded run.
+- There are no users or customers yet.

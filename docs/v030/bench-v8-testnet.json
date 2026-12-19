@@ -1,0 +1,1652 @@
+{
+ "started": "2026-12-19T18:38:31.406Z",
+ "finished": "2026-12-19T18:44:43.003Z",
+ "network": "Stellar testnet",
+ "source": {
+  "version": "0.3.0-alpha.4",
+  "commit": "41c5a1040e2097c6bdd4376712e019f7454be32e",
+  "modified": true
+ },
+ "unit": "stroops charged, read back from the ledger",
+ "contracts": {
+  "v7": "CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML",
+  "v8": "CDZ4AGRYPHIW2TQ766I5JRYM75CP7HXCSY57ZX2OEXMHCIYMQD6DFBBN",
+  "v8WasmHash": "7b50c4d2799fd75b73af8dd814639abc3b0840eca5cb00ee0f49012f26ed604e"
+ },
+ "amount": "0.1 XLM",
+ "ownerKeys": "software P-256 + ML-DSA-44 (not Touch ID)",
+ "notMeasured": "payments a day or more apart; mainnet",
+ "summary": {
+  "install-first-agent": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 2526594,
+    "feeMin": 2525190,
+    "feeMax": 2526594,
+    "rentMedian": 2484642
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 4036976,
+    "feeMin": 4034714,
+    "feeMax": 4036977,
+    "rentMedian": 3998436
+   }
+  },
+  "install-second-agent": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 1826181,
+    "feeMin": 1825172,
+    "feeMax": 1826181,
+    "rentMedian": 1785906
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 3431969,
+    "feeMin": 3430048,
+    "feeMax": 3431970,
+    "rentMedian": 3395107
+   }
+  },
+  "first-payment": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 5676711,
+    "feeMin": 5673510,
+    "feeMax": 5676711,
+    "rentMedian": 5658654
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 1808451,
+    "feeMin": 1807439,
+    "feeMax": 1808451,
+    "rentMedian": 1792305
+   }
+  },
+  "later-payment": {
+   "v7": {
+    "n": 33,
+    "accounts": 3,
+    "feeMedian": 726206,
+    "feeMin": 725194,
+    "feeMax": 726812,
+    "rentMedian": 707411
+   },
+   "v8": {
+    "n": 33,
+    "accounts": 3,
+    "feeMedian": 22037,
+    "feeMin": 21907,
+    "feeMax": 22451,
+    "rentMedian": 5733
+   }
+  },
+  "second-agent-first": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 5252055,
+    "feeMin": 5252055,
+    "feeMax": 5252055,
+    "rentMedian": 5233506
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 1369272,
+    "feeMin": 1369272,
+    "feeMax": 1369272,
+    "rentMedian": 1352860
+   }
+  },
+  "emergency-stop": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 852187,
+    "feeMin": 852185,
+    "feeMax": 852188,
+    "rentMedian": 843351
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 852187,
+    "feeMin": 852185,
+    "feeMax": 852187,
+    "rentMedian": 843351
+   }
+  },
+  "owner-resume": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 399681,
+    "feeMin": 399681,
+    "feeMax": 399681,
+    "rentMedian": 379224
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 399684,
+    "feeMin": 399684,
+    "feeMax": 399684,
+    "rentMedian": 379224
+   }
+  },
+  "payment-after-resume": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 726979,
+    "feeMin": 726979,
+    "feeMax": 726980,
+    "rentMedian": 707399
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 22174,
+    "feeMin": 22174,
+    "feeMax": 22174,
+    "rentMedian": 5732
+   }
+  },
+  "replace-agent-install": {
+   "v7": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 1518714,
+    "feeMin": 1518714,
+    "feeMax": 1518714,
+    "rentMedian": 1477916
+   },
+   "v8": {
+    "n": 3,
+    "accounts": 3,
+    "feeMedian": 3124005,
+    "feeMin": 3124003,
+    "feeMax": 3124007,
+    "rentMedian": 3087139
+   }
+  }
+ },
+ "checks": [
+  {
+   "version": "v7",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.14244 of shared 0.15431 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.14244 of shared 0.15431 USD"
+  },
+  {
+   "version": "v7",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v8",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v7",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v8",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v8",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v7",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v7",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.15431 -> 0.1661800 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.15431 -> 0.1661800 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.1426152 of shared 0.1544998 USD"
+  },
+  {
+   "version": "v7",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.1426152 of shared 0.1544998 USD"
+  },
+  {
+   "version": "v7",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v8",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v7",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v8",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v7",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v8",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v7",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.1544998 -> 0.1663844 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.1544998 -> 0.1663844 USD"
+  },
+  {
+   "version": "v7",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.1426152 of shared 0.1544998 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "name": "both agents count in the shared budget, one in its own",
+   "ok": true,
+   "detail": "own 0.1426152 of shared 0.1544998 USD"
+  },
+  {
+   "version": "v7",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v8",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "name": "unlisted recipient is refused",
+   "ok": true,
+   "detail": "RecipientNotAllowed"
+  },
+  {
+   "version": "v7",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v8",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "name": "above the limit per payment is refused",
+   "ok": true,
+   "detail": "PerTxUnitLimitExceeded"
+  },
+  {
+   "version": "v7",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v8",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "name": "a stopped agent is refused",
+   "ok": true,
+   "detail": "Suspended"
+  },
+  {
+   "version": "v7",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.1544998 -> 0.1663844 USD"
+  },
+  {
+   "version": "v8",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "name": "replacing an agent does not reset the shared budget",
+   "ok": true,
+   "detail": "0.1544998 -> 0.1663844 USD"
+  }
+ ],
+ "errors": [],
+ "rows": [
+  {
+   "version": "v7",
+   "kind": "install-first-agent",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "cf95ab37dd4fcc6ec3f77b9b94b57015cadc78c9b18c4fc568ae1cf6e1650ee6",
+   "fee": 2525190,
+   "rent": 2483238,
+   "nonRefundable": 38990,
+   "instructions": 12879788,
+   "writeBytes": 3052
+  },
+  {
+   "version": "v8",
+   "kind": "install-first-agent",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "55ea4cb56df2da54ea34d034dfc75c59d26f28fef11e7d60afe44b33ece7a061",
+   "fee": 4034714,
+   "rent": 3996174,
+   "nonRefundable": 35578,
+   "instructions": 12704955,
+   "writeBytes": 2488
+  },
+  {
+   "version": "v7",
+   "kind": "install-second-agent",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "5fbd0681f7e462b6800a2d276c400f3c7e4ef83e79d47f09b2100f876ed78ce0",
+   "fee": 1825172,
+   "rent": 1784897,
+   "nonRefundable": 37694,
+   "instructions": 12919961,
+   "writeBytes": 2916
+  },
+  {
+   "version": "v8",
+   "kind": "install-second-agent",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "166c774c3ec04f1f5719b313305b4b0996d5183e681d0eb1b98ee4b3cecfffaa",
+   "fee": 3430048,
+   "rent": 3393186,
+   "nonRefundable": 34281,
+   "instructions": 12741200,
+   "writeBytes": 2352
+  },
+  {
+   "version": "v7",
+   "kind": "first-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "031cb961691af983f8933a91664dc5e77f2777150e71887e6d92301aa990a42d",
+   "fee": 5673510,
+   "rent": 5655453,
+   "nonRefundable": 17488,
+   "instructions": 6599090,
+   "writeBytes": 1468
+  },
+  {
+   "version": "v8",
+   "kind": "first-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "59ff528c65db7609d0b358c189a5b8cc20d53d703b0f2a8a781af47762ee2c91",
+   "fee": 1807439,
+   "rent": 1791293,
+   "nonRefundable": 15577,
+   "instructions": 6531385,
+   "writeBytes": 844
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "fef8e0aaa669ccf4b625c915782cf000588312f762989e81ff36f7f4dced92fe",
+   "fee": 725194,
+   "rent": 707018,
+   "nonRefundable": 17607,
+   "instructions": 6653804,
+   "writeBytes": 1708
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "54513ffb92b8aba86e6aaa9c32d042bc045b8aee3d9c708d5a6ebc51682de720",
+   "fee": 21907,
+   "rent": 5730,
+   "nonRefundable": 15608,
+   "instructions": 6573598,
+   "writeBytes": 888
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "2076eaaf4bef8ea69c4e995a6886f7bf6613360770a287c4455917be0c35cd09",
+   "fee": 725316,
+   "rent": 707017,
+   "nonRefundable": 17730,
+   "instructions": 6722612,
+   "writeBytes": 1948
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "e46b18c4e3871d33bc418f493293eaeb0b0695ff640bb2ebfe7d39110924eef5",
+   "fee": 21928,
+   "rent": 5730,
+   "nonRefundable": 15629,
+   "instructions": 6580858,
+   "writeBytes": 932
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "d8e89fc3a5c7f500fc53b433b23523b3993c49ec9cb179e534afa88e4845fa7b",
+   "fee": 725439,
+   "rent": 707017,
+   "nonRefundable": 17853,
+   "instructions": 6791425,
+   "writeBytes": 2188
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "a6f8e836c2b52226e7ebfe59c2b574a4b53f259d4f70ac2ea69b73622d0c7a2f",
+   "fee": 21949,
+   "rent": 5730,
+   "nonRefundable": 15650,
+   "instructions": 6586679,
+   "writeBytes": 976
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "2c0540f3a3fc04fb28275e01928a878abfb6495107a48d71bf086bd88ebfccc8",
+   "fee": 725560,
+   "rent": 707014,
+   "nonRefundable": 17977,
+   "instructions": 6860244,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "421977880bb1bc7cce71772dd40d8eaeef0e65e72870ecd1d24e701ab7a9de59",
+   "fee": 22363,
+   "rent": 6122,
+   "nonRefundable": 15672,
+   "instructions": 6594448,
+   "writeBytes": 1024
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "0a451f285a2a33a61f265f0d6bd417dce52436c906be3cc8edf1bbc73409a154",
+   "fee": 21992,
+   "rent": 5730,
+   "nonRefundable": 15693,
+   "instructions": 6601438,
+   "writeBytes": 1068
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "49dd36677f841c237c0bb714197f2afce27be406af98810bbcb94765cd0870b3",
+   "fee": 725682,
+   "rent": 707014,
+   "nonRefundable": 18099,
+   "instructions": 6929071,
+   "writeBytes": 2668
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "01845676fd0da3c67dc494a71c4d72f0dca9f48df9d1d865a659bfe394cde02c",
+   "fee": 22013,
+   "rent": 5730,
+   "nonRefundable": 15714,
+   "instructions": 6608695,
+   "writeBytes": 1112
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "635f1639d782dcb0831730710ea256291fba497528d000ae02e02eb77d7196d2",
+   "fee": 725803,
+   "rent": 707011,
+   "nonRefundable": 18223,
+   "instructions": 6997904,
+   "writeBytes": 2908
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "bbe129a0072c21e3740f4b38b7d2ab2612dd8bc988dc1caf8ab3fd14fb643107",
+   "fee": 726326,
+   "rent": 707411,
+   "nonRefundable": 18346,
+   "instructions": 7066741,
+   "writeBytes": 3148
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "7b7ec4fe7808ad21b9d9c7faa31639dab8df1dfcb78707bf2c8f0ad313537073",
+   "fee": 22037,
+   "rent": 5733,
+   "nonRefundable": 15735,
+   "instructions": 6614524,
+   "writeBytes": 1156
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "3ef19cd17a5b64e790d873ad8ff8153bb8c860e0e1c274045a5f6618c870e2b9",
+   "fee": 726448,
+   "rent": 707411,
+   "nonRefundable": 18468,
+   "instructions": 7135587,
+   "writeBytes": 3388
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "9cbf616f6015b7d9cb5828f00a42a4d250acf4579514f9b847895a81c14116c6",
+   "fee": 22451,
+   "rent": 6125,
+   "nonRefundable": 15757,
+   "instructions": 6622287,
+   "writeBytes": 1204
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "5464c01f399754e718a0ebd4a30285974f9685042497e7ba42d171ccadff1e21",
+   "fee": 726569,
+   "rent": 707408,
+   "nonRefundable": 18592,
+   "instructions": 7204437,
+   "writeBytes": 3628
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "98ec70df487387b21cf512ddc0b8e588ea3713086c522e3f51cafb0eab1b7c8f",
+   "fee": 22080,
+   "rent": 5733,
+   "nonRefundable": 15778,
+   "instructions": 6629276,
+   "writeBytes": 1248
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "fc1dd0f8f5ca5e6656f008ae24fad05c44c7f0b6fd862a19ae7a8c001bdb46f9",
+   "fee": 22101,
+   "rent": 5733,
+   "nonRefundable": 15799,
+   "instructions": 6636536,
+   "writeBytes": 1292
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "5665923d10793ff88f262ffe93775ef4dfc7c274017d182c4bf650187962cebc",
+   "fee": 726691,
+   "rent": 707408,
+   "nonRefundable": 18714,
+   "instructions": 7273295,
+   "writeBytes": 3868
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "73bb7cff0115f2aedfa950c114ebb938a6ddeee8f508ae4b327f32360340f01e",
+   "fee": 726812,
+   "rent": 707405,
+   "nonRefundable": 18838,
+   "instructions": 7342158,
+   "writeBytes": 4108
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "5ccc15951170d54e03494b60da60cc244bf3c4eb656ac626597dbdf4eb79bc61",
+   "fee": 22122,
+   "rent": 5733,
+   "nonRefundable": 15820,
+   "instructions": 6642357,
+   "writeBytes": 1336
+  },
+  {
+   "version": "v7",
+   "kind": "second-agent-first",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "f7be6b86c83751547f66eccfb3916a52a910e3ac0ba00118c5c9379089f42bba",
+   "fee": 5252055,
+   "rent": 5233506,
+   "nonRefundable": 17980,
+   "instructions": 6872805,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "second-agent-first",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "a499f6ec8dfe59798b341987bff44f3c9e005fbb560cdb8925336494ea378de3",
+   "fee": 1369272,
+   "rent": 1352860,
+   "nonRefundable": 15843,
+   "instructions": 6651098,
+   "writeBytes": 1384
+  },
+  {
+   "version": "v8",
+   "kind": "emergency-stop",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "cfa8fac206396ca5ea64c2a638da93152b9b22d780179b0de433e47d611497e0",
+   "fee": 852185,
+   "rent": 843349,
+   "nonRefundable": 8355,
+   "instructions": 5555447,
+   "writeBytes": 204
+  },
+  {
+   "version": "v7",
+   "kind": "emergency-stop",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "92ad6045c1d54a957f02f0d16f821cbad06e6c9fb8606a2ecd7c936e8ee5d15b",
+   "fee": 852185,
+   "rent": 843349,
+   "nonRefundable": 8355,
+   "instructions": 5555447,
+   "writeBytes": 204
+  },
+  {
+   "version": "v8",
+   "kind": "owner-resume",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "555ed73c94effb82a9d43ce017cecbf7c64ac1178d9cddc44aa0c51f4106372f",
+   "fee": 399684,
+   "rent": 379224,
+   "nonRefundable": 19969,
+   "instructions": 8690876,
+   "writeBytes": 200
+  },
+  {
+   "version": "v7",
+   "kind": "owner-resume",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "274092ecaf5be78fa23401f117869b9e82b4b06786930c7487150d1f6cc6a773",
+   "fee": 399681,
+   "rent": 379224,
+   "nonRefundable": 19966,
+   "instructions": 8682372,
+   "writeBytes": 200
+  },
+  {
+   "version": "v8",
+   "kind": "payment-after-resume",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "0ab7726ab9bae3ae90a55389c7da504f225e1ad1d8f440edb960cd06ccb3bb18",
+   "fee": 22174,
+   "rent": 5732,
+   "nonRefundable": 15873,
+   "instructions": 6687801,
+   "writeBytes": 1428
+  },
+  {
+   "version": "v7",
+   "kind": "payment-after-resume",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "4bdad121d8cc8de836b42e79596de1a93cf4d0dd86aa91849ae126da60e6612c",
+   "fee": 726980,
+   "rent": 707400,
+   "nonRefundable": 19011,
+   "instructions": 7464817,
+   "writeBytes": 4428
+  },
+  {
+   "version": "v7",
+   "kind": "replace-agent-install",
+   "account": "CAKBQXWWXXBZ7U6IAKYV6QMOWOIIO55Q63ZDJQ23IQZD6ESAF7JAGEZS",
+   "hash": "f527b5543d30066cc8066cd27bec41ac1fb473b1c6fc0a8b6e619c5dc46456e8",
+   "fee": 1518714,
+   "rent": 1477916,
+   "nonRefundable": 38217,
+   "instructions": 13069373,
+   "writeBytes": 4036
+  },
+  {
+   "version": "v8",
+   "kind": "replace-agent-install",
+   "account": "CBH5H4EDBJSY6L2MDD5LM2HRZNCJ6C74BDZSMJCW2KAS72RGFFPJPX7S",
+   "hash": "ceff315b5c663511e3a47fb211357b73ba3202d8a79b41339a547f62c805a2f9",
+   "fee": 3124003,
+   "rent": 3087137,
+   "nonRefundable": 34285,
+   "instructions": 12755169,
+   "writeBytes": 2352
+  },
+  {
+   "version": "v7",
+   "kind": "install-first-agent",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "281cdba7d7f4506b99e5789bb53b3166d62961ac51171e79e7f4b7cbe1953d8a",
+   "fee": 2526594,
+   "rent": 2484642,
+   "nonRefundable": 38990,
+   "instructions": 12879486,
+   "writeBytes": 3052
+  },
+  {
+   "version": "v8",
+   "kind": "install-first-agent",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "aa0a0b0b995d10592a70ec658fa270949e2a9e7fcb3b1b19cb6194cdce74c626",
+   "fee": 4036976,
+   "rent": 3998436,
+   "nonRefundable": 35578,
+   "instructions": 12704059,
+   "writeBytes": 2488
+  },
+  {
+   "version": "v8",
+   "kind": "install-second-agent",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "f862b53c888501fdf6b89812ae5a7233d7759c6a9d8d8f6d3e9b076c29f605ad",
+   "fee": 3431969,
+   "rent": 3395107,
+   "nonRefundable": 34281,
+   "instructions": 12742094,
+   "writeBytes": 2352
+  },
+  {
+   "version": "v7",
+   "kind": "install-second-agent",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "cf86448a43563c3c30cb1dcdf5e68c75b370ed2784fdcad767093d20a908e31b",
+   "fee": 1826181,
+   "rent": 1785906,
+   "nonRefundable": 37694,
+   "instructions": 12917587,
+   "writeBytes": 2916
+  },
+  {
+   "version": "v8",
+   "kind": "first-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "f02aef06bb02e2c3b5584740fe155d42a122e86d43994ac72888409054a83bfe",
+   "fee": 1808451,
+   "rent": 1792305,
+   "nonRefundable": 15577,
+   "instructions": 6531385,
+   "writeBytes": 844
+  },
+  {
+   "version": "v7",
+   "kind": "first-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "c9dc95534bcca439732fafbdcd4d7a2333c72f9c7bbab03895ab35cd08ff44a6",
+   "fee": 5676711,
+   "rent": 5658654,
+   "nonRefundable": 17488,
+   "instructions": 6599090,
+   "writeBytes": 1468
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "eb2c2d7209ed8bfacaba0d47c1f1c627c4f1108a886e4fe9133df95b82be052c",
+   "fee": 725596,
+   "rent": 707420,
+   "nonRefundable": 17607,
+   "instructions": 6653804,
+   "writeBytes": 1708
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "3c4a6b0c3564dfcda4f56eb0b376a81a6a1504d1b7cbba4ca3d03328fa67b9cb",
+   "fee": 21911,
+   "rent": 5734,
+   "nonRefundable": 15608,
+   "instructions": 6573598,
+   "writeBytes": 888
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "b094b405d78e057205e7dc9edae8f6d23028053810aa4124e3f2979632c3015a",
+   "fee": 725716,
+   "rent": 707417,
+   "nonRefundable": 17730,
+   "instructions": 6722612,
+   "writeBytes": 1948
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "10e12371edcb50b994590d1ee63c1652a0556ed242dcb90386d8ef763c240ae0",
+   "fee": 21932,
+   "rent": 5734,
+   "nonRefundable": 15629,
+   "instructions": 6580858,
+   "writeBytes": 932
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "b4514c4eba054543d47970db14a60220215d2dede7f486ac95eeae384773f3b3",
+   "fee": 21953,
+   "rent": 5734,
+   "nonRefundable": 15650,
+   "instructions": 6586679,
+   "writeBytes": 976
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "1fd7487efbad09d243605c5118b2edc6f02f9243326a2164d90b4d1772929662",
+   "fee": 725839,
+   "rent": 707417,
+   "nonRefundable": 17853,
+   "instructions": 6791425,
+   "writeBytes": 2188
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "5b90b4652cd0aa14badeddbfb21019dfdfab5e61e9522e87a0cca37cdcc8f2cb",
+   "fee": 22367,
+   "rent": 6126,
+   "nonRefundable": 15672,
+   "instructions": 6594448,
+   "writeBytes": 1024
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "77e9b623efcd6e7e92d136d21d64b28ee91569aa9477a39e8db0a38c496ee2a3",
+   "fee": 725961,
+   "rent": 707415,
+   "nonRefundable": 17977,
+   "instructions": 6860244,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "df21f18b3b586008a51473a866e00cf31e520207cab2f6a9fb579500e2c1119b",
+   "fee": 21995,
+   "rent": 5733,
+   "nonRefundable": 15693,
+   "instructions": 6601438,
+   "writeBytes": 1068
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "7330ae23f735d1514946e87b9ea99a9141a5403c052f23bcac4a96f21380b9e7",
+   "fee": 726082,
+   "rent": 707414,
+   "nonRefundable": 18099,
+   "instructions": 6929071,
+   "writeBytes": 2668
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "3c2e872dc64b2c5be9048012b87a4eef77e631e583eb630561079a77363052a1",
+   "fee": 726206,
+   "rent": 707414,
+   "nonRefundable": 18223,
+   "instructions": 6997904,
+   "writeBytes": 2908
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "2f2f64c8ce1eeda7515c836b84d76f69dacc384424e99fa581e0e020fbbef830",
+   "fee": 22016,
+   "rent": 5733,
+   "nonRefundable": 15714,
+   "instructions": 6608695,
+   "writeBytes": 1112
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "9bd2fd9f1a308ffebd42a683a62bd65b7abc84129ea4a6efb1f655f9666ca7cb",
+   "fee": 22037,
+   "rent": 5733,
+   "nonRefundable": 15735,
+   "instructions": 6614524,
+   "writeBytes": 1156
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "47f2e689d95ec8b676525fcbada6dd610c7f7f92a23a3be377e803c32cc87c0f",
+   "fee": 726326,
+   "rent": 707411,
+   "nonRefundable": 18346,
+   "instructions": 7066741,
+   "writeBytes": 3148
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "d224a81c15852e931fd703b7cc81652a5f549a0cede369cae82fc07ed6ab9cff",
+   "fee": 22451,
+   "rent": 6125,
+   "nonRefundable": 15757,
+   "instructions": 6622287,
+   "writeBytes": 1204
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "0d7569453c0c2add76c4b828a6e9046b362c7c74f50b53285aff0e7f4a7e5e5a",
+   "fee": 726448,
+   "rent": 707411,
+   "nonRefundable": 18468,
+   "instructions": 7135587,
+   "writeBytes": 3388
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "ef8a322bbcbfd9541b6a052895f9c6171c54a871c79483fb7eb976dce46a34b5",
+   "fee": 22080,
+   "rent": 5733,
+   "nonRefundable": 15778,
+   "instructions": 6629276,
+   "writeBytes": 1248
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "b9f2989f086643ed9fb08a4d6c9f3e40b2298bf2afc9b9a9fa28294cf29e0365",
+   "fee": 726569,
+   "rent": 707408,
+   "nonRefundable": 18592,
+   "instructions": 7204437,
+   "writeBytes": 3628
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "6e33e70947436e213081836e5e13c2ea35128b7c833e9fe3be519f731569f1b5",
+   "fee": 726691,
+   "rent": 707408,
+   "nonRefundable": 18714,
+   "instructions": 7273295,
+   "writeBytes": 3868
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "76abd61dd465c77d39287415e7ee4efc52467b94aaa15565d00ea5de896ebffd",
+   "fee": 22101,
+   "rent": 5733,
+   "nonRefundable": 15799,
+   "instructions": 6636536,
+   "writeBytes": 1292
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "3315d62ebc56554ed3a44d7310e3db8bf36f69dc78736c15d85343e5d3c8bbb9",
+   "fee": 22122,
+   "rent": 5733,
+   "nonRefundable": 15820,
+   "instructions": 6642357,
+   "writeBytes": 1336
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "2aad54711d21d65a0c5bf2f9b7988173a72fc46338fa854b7dfa4fb80e18b490",
+   "fee": 726812,
+   "rent": 707405,
+   "nonRefundable": 18838,
+   "instructions": 7342158,
+   "writeBytes": 4108
+  },
+  {
+   "version": "v7",
+   "kind": "second-agent-first",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "acdcf853c5c3e0bc1bd7b3dd743f6702f27448888ed246cb7100be6d0ca1dbdb",
+   "fee": 5252055,
+   "rent": 5233506,
+   "nonRefundable": 17980,
+   "instructions": 6872805,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "second-agent-first",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "9604af487fd207a3dc6ff91d346d2131de4901e72aac9d0b49ef08ed09841aa0",
+   "fee": 1369272,
+   "rent": 1352860,
+   "nonRefundable": 15843,
+   "instructions": 6651098,
+   "writeBytes": 1384
+  },
+  {
+   "version": "v7",
+   "kind": "emergency-stop",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "659d775a539f10fdd62f758efc2e67385cee4096d62f44c778d52ea670c1e2b8",
+   "fee": 852187,
+   "rent": 843351,
+   "nonRefundable": 8355,
+   "instructions": 5555447,
+   "writeBytes": 204
+  },
+  {
+   "version": "v8",
+   "kind": "emergency-stop",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "337d7e53d629a6ae4432d1932612eb77b9e87683b31dc471aa8de263a94d3135",
+   "fee": 852187,
+   "rent": 843351,
+   "nonRefundable": 8355,
+   "instructions": 5555447,
+   "writeBytes": 204
+  },
+  {
+   "version": "v7",
+   "kind": "owner-resume",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "abe084186c573144bc92fd9f72ab494ceaa7054a2b7eecf8c398f317c5687145",
+   "fee": 399681,
+   "rent": 379224,
+   "nonRefundable": 19966,
+   "instructions": 8682038,
+   "writeBytes": 200
+  },
+  {
+   "version": "v8",
+   "kind": "owner-resume",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "00d0a6477bd42f283995bebf2a63d2ff3b24944e41c512aba3956611f8b51918",
+   "fee": 399684,
+   "rent": 379224,
+   "nonRefundable": 19969,
+   "instructions": 8691210,
+   "writeBytes": 200
+  },
+  {
+   "version": "v7",
+   "kind": "payment-after-resume",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "c4bcff951c739d4361edb7b9f2c4c2ef086f4a91793d2649d90085994bb5a123",
+   "fee": 726979,
+   "rent": 707399,
+   "nonRefundable": 19011,
+   "instructions": 7464817,
+   "writeBytes": 4428
+  },
+  {
+   "version": "v8",
+   "kind": "payment-after-resume",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "6f84c91f17533d5715f3cb1e33584ffb6293942df640eeccf9dbc0497ae5f4d9",
+   "fee": 22174,
+   "rent": 5732,
+   "nonRefundable": 15873,
+   "instructions": 6687801,
+   "writeBytes": 1428
+  },
+  {
+   "version": "v7",
+   "kind": "replace-agent-install",
+   "account": "CBLEFKVLJT7QH673AWE2QWGATOIXGBAMWXPCJ7FGERGMKX7LVAQXHPRN",
+   "hash": "e9f7c77636a951f303cafa98ab196d8ac708e3c0b2dc9bd040e6a62876534a0a",
+   "fee": 1518714,
+   "rent": 1477916,
+   "nonRefundable": 38217,
+   "instructions": 13066831,
+   "writeBytes": 4036
+  },
+  {
+   "version": "v8",
+   "kind": "replace-agent-install",
+   "account": "CABHMN2AWTNDFXERJUSITUPVD4EKTKNJMINX24WVBDIXTHSSKJZ2VRZU",
+   "hash": "0a52793301a8e57b2aedee597e4f3a6d7d267be0f4a4e0328b59c09575bf86a3",
+   "fee": 3124005,
+   "rent": 3087139,
+   "nonRefundable": 34285,
+   "instructions": 12756231,
+   "writeBytes": 2352
+  },
+  {
+   "version": "v8",
+   "kind": "install-first-agent",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "fc649103ab01e6b33e53186a82cad5de7f14ee93cd1f09dac889e228ea0bdd94",
+   "fee": 4036977,
+   "rent": 3998436,
+   "nonRefundable": 35579,
+   "instructions": 12706854,
+   "writeBytes": 2488
+  },
+  {
+   "version": "v7",
+   "kind": "install-first-agent",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "a8838413f22920b0ce6943a346660c946b7dede9102354dfe5269fe153316fbd",
+   "fee": 2526594,
+   "rent": 2484642,
+   "nonRefundable": 38990,
+   "instructions": 12878511,
+   "writeBytes": 3052
+  },
+  {
+   "version": "v8",
+   "kind": "install-second-agent",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "9905b7505e368effcd5d5cd9b1761869771fd680ed39477bf0af68708acb55e5",
+   "fee": 3431970,
+   "rent": 3395107,
+   "nonRefundable": 34282,
+   "instructions": 12745835,
+   "writeBytes": 2352
+  },
+  {
+   "version": "v7",
+   "kind": "install-second-agent",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "3abdf8a9d69067ae74cc81b5c5d1cd6a1f09d9992f998fd4061832537faa0ce5",
+   "fee": 1826181,
+   "rent": 1785906,
+   "nonRefundable": 37694,
+   "instructions": 12919323,
+   "writeBytes": 2916
+  },
+  {
+   "version": "v7",
+   "kind": "first-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "3e496e22903b6f2315ac64d24d310385a73fb4bf6fe2bdf2531a1ec3bcaf05a5",
+   "fee": 5676711,
+   "rent": 5658654,
+   "nonRefundable": 17488,
+   "instructions": 6599209,
+   "writeBytes": 1468
+  },
+  {
+   "version": "v8",
+   "kind": "first-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "4f919d1fc367b0d3a8f0d1b3a789fabf9754930e2d6ebaf45295206bde107fb2",
+   "fee": 1808451,
+   "rent": 1792305,
+   "nonRefundable": 15577,
+   "instructions": 6531882,
+   "writeBytes": 844
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "1743828e414e38b5558ce7c18cd1257817eef0f7f8622d439a7838419866132f",
+   "fee": 725596,
+   "rent": 707420,
+   "nonRefundable": 17607,
+   "instructions": 6653924,
+   "writeBytes": 1708
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "3d754725950d83df91154ff6c52e1f9d3ae8460a5e277bc2ae96abf779d25bf3",
+   "fee": 21911,
+   "rent": 5734,
+   "nonRefundable": 15608,
+   "instructions": 6574095,
+   "writeBytes": 888
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "e8ff2367d143b33b7a42dfd2a1f09e2bd1ad34322c4341a4bee56fe617f34229",
+   "fee": 725716,
+   "rent": 707417,
+   "nonRefundable": 17730,
+   "instructions": 6722731,
+   "writeBytes": 1948
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "dadb0a99cf9c33fafc790e5ded05c87ebc0b21ecb19c9236d3abaebba444618f",
+   "fee": 21932,
+   "rent": 5734,
+   "nonRefundable": 15629,
+   "instructions": 6581356,
+   "writeBytes": 932
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "0dbc20ca0deb4d87e7a9210a68c8ddfbdfc766c02b0d4734705681773ee8c80a",
+   "fee": 725839,
+   "rent": 707417,
+   "nonRefundable": 17853,
+   "instructions": 6791545,
+   "writeBytes": 2188
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "777e6cdb8a957246aa51faf0b9700093149aeb195f4ce21f6fd97f44e4a04c06",
+   "fee": 21953,
+   "rent": 5734,
+   "nonRefundable": 15650,
+   "instructions": 6587176,
+   "writeBytes": 976
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "fc2a6fb6ef3e96380f1d095eebd5d291916990461461849631eaa7c9e408dbb9",
+   "fee": 725961,
+   "rent": 707415,
+   "nonRefundable": 17977,
+   "instructions": 6860364,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "53cc2965589056b71d4a22752b859716f61955ddc97e51124e5a47372c8e7b8d",
+   "fee": 22367,
+   "rent": 6126,
+   "nonRefundable": 15672,
+   "instructions": 6594945,
+   "writeBytes": 1024
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "1f00dde461bc56a292b02eda10958796f016454c941a30a83dc9d026648dff73",
+   "fee": 726082,
+   "rent": 707414,
+   "nonRefundable": 18099,
+   "instructions": 6929191,
+   "writeBytes": 2668
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "7c6577b93a9fc281c5ca875ffc8b94e8aa687c90a50ed2d457e42d70b5207848",
+   "fee": 21995,
+   "rent": 5733,
+   "nonRefundable": 15693,
+   "instructions": 6601935,
+   "writeBytes": 1068
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "479f729a6d26c9df8a587ee2e6d016bb419bf0e6f0df806a86dd140c7b157eaa",
+   "fee": 22016,
+   "rent": 5733,
+   "nonRefundable": 15714,
+   "instructions": 6609192,
+   "writeBytes": 1112
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "b7c96acb4b2e31ecafaadfa23d568cba0de90b5f259b3156a1e78c5bb7a96aaa",
+   "fee": 726206,
+   "rent": 707414,
+   "nonRefundable": 18223,
+   "instructions": 6998023,
+   "writeBytes": 2908
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "2154726753cd06f5aaed6aacaff2cc6aefdf0f4d71a09b9755691695c510e7f0",
+   "fee": 22037,
+   "rent": 5733,
+   "nonRefundable": 15735,
+   "instructions": 6615021,
+   "writeBytes": 1156
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "e852a296054f58159daa3bb4318ef834f467fc5535a8be8f852da2b0a3ceb339",
+   "fee": 726326,
+   "rent": 707411,
+   "nonRefundable": 18346,
+   "instructions": 7066861,
+   "writeBytes": 3148
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "d0d740dc2cfcd69e9685f5274c4ce5c742ffba5ec9343b194859ff1861892249",
+   "fee": 726448,
+   "rent": 707411,
+   "nonRefundable": 18468,
+   "instructions": 7135707,
+   "writeBytes": 3388
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "9362181e4dbeb92d60133c1a9d1375e2c152dfa779de21c7efa36138b53a59eb",
+   "fee": 22451,
+   "rent": 6125,
+   "nonRefundable": 15757,
+   "instructions": 6622784,
+   "writeBytes": 1204
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "b8cb6194503c913e698d82fe49416ef4bcda1bf64484fc67a57695408df68b96",
+   "fee": 726569,
+   "rent": 707408,
+   "nonRefundable": 18592,
+   "instructions": 7204557,
+   "writeBytes": 3628
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "25ff5b776a91ddc70e335601c74cbdfd847469ddf61f3120d7e48a2c37d04697",
+   "fee": 22080,
+   "rent": 5733,
+   "nonRefundable": 15778,
+   "instructions": 6629773,
+   "writeBytes": 1248
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "6bd1c106f6e6756e0ede8c2d4e2d3bae1176331a9db0723f142d1b67e4cf4962",
+   "fee": 22102,
+   "rent": 5733,
+   "nonRefundable": 15800,
+   "instructions": 6637033,
+   "writeBytes": 1292
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "3347aecdc50a59418a74ab9b014dcc21625bca83c5f93c9e3642d58883a672bf",
+   "fee": 726692,
+   "rent": 707408,
+   "nonRefundable": 18715,
+   "instructions": 7273414,
+   "writeBytes": 3868
+  },
+  {
+   "version": "v7",
+   "kind": "later-payment",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "117a291dcdc3618a2409f16a64115d4f6a68f2900e35af3388519bf26c902dac",
+   "fee": 726812,
+   "rent": 707405,
+   "nonRefundable": 18838,
+   "instructions": 7342278,
+   "writeBytes": 4108
+  },
+  {
+   "version": "v8",
+   "kind": "later-payment",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "d2b997e65e53c19a49b8e11982733a0c588003322691fe2478c942786d23245e",
+   "fee": 22122,
+   "rent": 5733,
+   "nonRefundable": 15820,
+   "instructions": 6642854,
+   "writeBytes": 1336
+  },
+  {
+   "version": "v7",
+   "kind": "second-agent-first",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "f1ad45389bde986e7430e77897c1a1295a4cba371b942bb44c5a87a8e009065b",
+   "fee": 5252055,
+   "rent": 5233506,
+   "nonRefundable": 17980,
+   "instructions": 6872925,
+   "writeBytes": 2428
+  },
+  {
+   "version": "v8",
+   "kind": "second-agent-first",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "295e58d00a3ecda6f7c31cf20cb10e6058c0794d70b09d89770b167b0b4cba3b",
+   "fee": 1369272,
+   "rent": 1352860,
+   "nonRefundable": 15843,
+   "instructions": 6651595,
+   "writeBytes": 1384
+  },
+  {
+   "version": "v7",
+   "kind": "emergency-stop",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "cabb5a7d1d733925eb90c76052c64ba66531fd89baac57d1a4b88b9dbdde4269",
+   "fee": 852188,
+   "rent": 843351,
+   "nonRefundable": 8356,
+   "instructions": 5558109,
+   "writeBytes": 204
+  },
+  {
+   "version": "v8",
+   "kind": "emergency-stop",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "9d56a0a9f4a8876b984cebe86483b81f1dbae03bddd47bd6bcc1219149ec9c63",
+   "fee": 852187,
+   "rent": 843351,
+   "nonRefundable": 8355,
+   "instructions": 5554800,
+   "writeBytes": 204
+  },
+  {
+   "version": "v7",
+   "kind": "owner-resume",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "f4cfd3bb8134098e2753b8d544ae8603819ec187132d0ec9a67410822877846e",
+   "fee": 399681,
+   "rent": 379224,
+   "nonRefundable": 19966,
+   "instructions": 8680430,
+   "writeBytes": 200
+  },
+  {
+   "version": "v8",
+   "kind": "owner-resume",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "c71a8fcc7dbdd39edb9b1774fd1add217a9f07e2b0d3c49d32b7e5c93bd4c60a",
+   "fee": 399684,
+   "rent": 379224,
+   "nonRefundable": 19969,
+   "instructions": 8690115,
+   "writeBytes": 200
+  },
+  {
+   "version": "v7",
+   "kind": "payment-after-resume",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "9a2a76c5d539840d3a987304228741774cd909df9dba8ee73ad0882af9e7217b",
+   "fee": 726979,
+   "rent": 707399,
+   "nonRefundable": 19011,
+   "instructions": 7464936,
+   "writeBytes": 4428
+  },
+  {
+   "version": "v8",
+   "kind": "payment-after-resume",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "fca2b2cad195bed215cf6dfe7264829daa02ad1510071000e8be663d64d1c3dc",
+   "fee": 22174,
+   "rent": 5732,
+   "nonRefundable": 15873,
+   "instructions": 6688298,
+   "writeBytes": 1428
+  },
+  {
+   "version": "v7",
+   "kind": "replace-agent-install",
+   "account": "CDHVSKH3ARCSGFPKCKIVKNK75XKZQPCDIANPKIACAOA5XOXK5P2ASZUC",
+   "hash": "a5cb4b594f5c61fcdff4e261dfb111ef760c985c544a9dbee8f8b864a1d68986",
+   "fee": 1518714,
+   "rent": 1477916,
+   "nonRefundable": 38217,
+   "instructions": 13068786,
+   "writeBytes": 4036
+  },
+  {
+   "version": "v8",
+   "kind": "replace-agent-install",
+   "account": "CC6VS6J2LKWG3CP657HYFWVMIQNFX4G6466R3NO5NT4PTFXKI6IL724D",
+   "hash": "85a96e5d00d82b461848803da3fcbb835bce4b3f4ef0fc4c7597bfa131f85efb",
+   "fee": 3124007,
+   "rent": 3087139,
+   "nonRefundable": 34287,
+   "instructions": 12760024,
+   "writeBytes": 2352
+  }
+ ]
+}

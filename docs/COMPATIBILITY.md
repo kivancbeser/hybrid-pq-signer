@@ -40,7 +40,7 @@ so real accounts show at best **`partial`** ("rules protected · approvals not f
 | Asset | Token contract | v1 policy | v2 policy |
 |---|---|---|---|
 | XLM | native SAC `CDLZFC3S…GCYSC` | supported | supported, band 0.01–10 USD; tested on testnet (`docs/v2-testnet-2026-12-18.json`) |
-| USDC (Circle testnet issuer `GBBD47IF…FLA5`) | SAC `CBIELTK6…DAMA` | not supported | **experimental**: rule install, shared budget and oracle pricing tested on testnet; USDC transfers not yet verified (need testnet USDC, see [MULTI_ASSET.md](MULTI_ASSET.md)) |
+| USDC (Circle testnet issuer `GBBD47IF…FLA5`) | SAC `CBIELTK6…DAMA` | not supported | supported on testnet, band 0.95–1.05 USD; transfers, caps and refusals tested on 2026-12-19 ([19 checks](v030/usdc-dual-limit-testnet.json), see [MULTI_ASSET.md](MULTI_ASSET.md)) |
 | Anything else, including other tokens named USDC | — | unsupported | unsupported |
 
 ## Threat model

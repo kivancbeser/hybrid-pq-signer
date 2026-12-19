@@ -219,6 +219,19 @@ Concurrency (two payments prepared against the same state, submitted together): 
 **Rolling-window expiry on testnet:** verified on 2026-12-19. Both spends of account A, recorded at 2026-12-18T13:12:00Z, no longer count: spent 0 USD, remaining 1 of 1 USD (read-only check). See 7.4 for a payment after 24 h.
 **Archived storage:** not reproducible on testnet in a day (persistent TTLs are long); covered by the unit test `archival_does_not_reset_the_budgets` (CAP-0066 restores archived entries automatically, so the history is kept).
 
+### 7.5 USDC with real testnet transfers (2026-12-19)
+
+Circle's official testnet USDC, bought with test XLM on the testnet exchange. These runs complete the rows marked "deferred" in this section.
+Keys were software keys, never Touch ID. This is testnet money without value, not a production USDC test.
+
+| What was tested | Result | Report |
+|---|---|---|
+| Policy v2: shared USD budget across XLM and USDC, caps, overspend, 0.90 de-peg refused, hybrid payment | 19/19 | [usdc-dual-limit-testnet.json](v030/usdc-dual-limit-testnet.json) |
+| Policy v2 suite, including "the XLM rule cannot move USDC" (#3002) | 31/31 | [v2-policy-testnet-2026-12-19.json](v030/v2-policy-testnet-2026-12-19.json) |
+| Agent policy v7: an agent pays in USDC, is refused above its limits, for another payee and for another asset; the owner approves 1.5 USDC | as expected | [usdc-testnet.json](v030/usdc-testnet.json) |
+| x402: an agent buys a report for 0.1 USDC ([`a6e696c2…`](https://stellar.expert/explorer/testnet/tx/a6e696c26ce5fed10c6de8920563c329fb47e4f0bfee123fc3d9c279b1ce35aa)) | paid and delivered | same report |
+| Web app: USDC payment, refusal at the cap, hybrid payment, driven in Chrome with a virtual authenticator | 4/4 | [web-usdc-testnet.json](v030/web-usdc-testnet.json) |
+
 ### 7.1 XLM + USDC (`docs/multi-asset-testnet-2026-12-18.json`)
 
 Reflector during the run: XLM 0.1153 USD, USDC 0.99972 USD. USDC holder `GBZNNFC4MDZWWCBGGAL4WM5H7UKLDBX5IZKQM5KLSUUEJA4Z64GPWBT2` balance 0 → USDC transfers **deferred**, never counted as passed.

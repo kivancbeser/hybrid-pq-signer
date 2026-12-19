@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-19T18:02:20.735Z",
+  "network": "testnet",
+  "policyV2": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+  "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "signer": "software P-256 passkey (in-memory), not a device",
+  "steps": [
+    {
+      "label": "Reflector testnet prices USDC (not assumed 1 USD) inside the 0.95–1.05 band",
+      "pass": true,
+      "detail": "0.99985559559646"
+    },
+    {
+      "label": "Circle testnet USDC contract reports 7 decimals",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "M: install v2 XLM rule (shared 2 USD/24h, 20 XLM/24h, band 0.01–10)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "cf2cccfbd7e768bd332175bddb4d83d728976f24c51d02120f94631a43cc4aa1",
+      "feeChargedStroops": 1222999,
+      "envelopeBytes": 7816,
+      "pass": true
+    },
+    {
+      "label": "M: install v2 USDC rule (shared 2 USD/24h, 5 USDC/24h, band 0.95–1.05)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "10cca670072f84d3ac7451f397551ee53dfc4e9ff462d15a557401ba5bcf0f51",
+      "feeChargedStroops": 1103232,
+      "envelopeBytes": 7824,
+      "pass": true
+    },
+    {
+      "label": "M: one shared USD budget for both rules, separate unit budgets",
+      "pass": true,
+      "detail": "usd rules 2, XLM 20, USDC 5"
+    },
+    {
+      "label": "M: 1 USDC is charged at the oracle price, rounded up (not a fixed 1 USD)",
+      "pass": true,
+      "detail": "0.9998556 USD at 0.99985559559646"
+    },
+    {
+      "label": "M: scanner validates both rule configurations (USDC marked experimental)",
+      "pass": true,
+      "detail": "protected"
+    },
+    {
+      "label": "M: 1.2 USDC with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "48568fa6881992480dc7dada215d46f55021f8e4eff2cc44ffb98953ddc7215d",
+      "feeChargedStroops": 3978523,
+      "envelopeBytes": 2404,
+      "pass": true
+    },
+    {
+      "label": "M: 5 XLM (≈0.6 USD) with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "f23df61553c5d13c7dcfda7960abc35d51d6cb14b35d090f7cf11419cf78733e",
+      "feeChargedStroops": 2969876,
+      "envelopeBytes": 2360,
+      "pass": true
+    },
+    {
+      "label": "M: 0.5 USDC: shared USD budget is nearly used (≈1.8 + 0.5 > 2)",
+      "expect": "#5110",
+      "outcome": "rejected",
+      "error": "#5110",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "M: 4.2 XLM: the same shared budget refuses XLM too",
+      "expect": "#5110",
+      "outcome": "rejected",
+      "error": "#5110",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "M: 0.5 USDC with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "e5f05c120878bfeca520f460a7a17ce3c0214b949a56d16435d6884bdb342931",
+      "feeChargedStroops": 22421,
+      "envelopeBytes": 5792,
+      "pass": true
+    },
+    {
+      "label": "M: cross-asset spends recorded in one USD history",
+      "pass": true,
+      "detail": "spent 1.7937606 USD"
+    },
+    {
+      "label": "M: the USDC rule cannot move XLM with the passkey alone (rule scope)",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "#3002",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "S: install v2 XLM rule (shared 100 USD/24h, 20 XLM/24h, band 0.01–10)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "ccb142172eab6bcf48e16708a9cf3ce30dbf8fe705bea2682a0db2fc1e9ef567",
+      "feeChargedStroops": 1223026,
+      "envelopeBytes": 7900,
+      "pass": true
+    },
+    {
+      "label": "S: install v2 USDC rule (shared 100 USD/24h, 5 USDC/24h, band 0.95–1.05)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "858e005af92a1be3a0086db727d66968cd38ea759b01d238e2f5d4a24e5faba2",
+      "feeChargedStroops": 1103262,
+      "envelopeBytes": 7908,
+      "pass": true
+    },
+    {
+      "label": "S: USDC at 1.00: 0.3 USDC with the passkey alone",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "78b2b6b0985527caff42282221b6758cafe51398767dec2c96641221c6eedb39",
+      "feeChargedStroops": 3978554,
+      "envelopeBytes": 2488,
+      "pass": true
+    },
+    {
+      "label": "S: USDC de-pegged to 0.90 (outside 0.95–1.05): passkey-only payment refused",
+      "expect": "#5115",
+      "outcome": "rejected",
+      "error": "#5115",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "S: XLM is unaffected by the USDC de-peg",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "b4fb06180bb16ec3bcba47ca9176f011541d7452d78d18143eeab2d03f54045b",
+      "feeChargedStroops": 2969909,
+      "envelopeBytes": 2444,
+      "pass": true
+    }
+  ],
+  "reflector": {
+    "XLM": 0.11878675763456,
+    "USDC": 0.99985559559646
+  },
+  "usdcHolder": "GBZNNFC4MDZWWCBGGAL4WM5H7UKLDBX5IZKQM5KLSUUEJA4Z64GPWBT2",
+  "usdcHolderBalance": 13,
+  "M": {
+    "account": "CAK5VSOLOS2JPKOLID6BOXT3SAKTZXF57POCXZ7QOTNXA5WVH6GLVS4Z",
+    "rules": {
+      "XLM": 2,
+      "USDC": 3
+    }
+  },
+  "S": {
+    "account": "CCLNHNEB2J4XQRG3HXT2RST35QF6UPDJPH62UEPEL4XOC3NZZAYYT553",
+    "rules": {
+      "XLM": 2,
+      "USDC": 3
+    }
+  }
+}

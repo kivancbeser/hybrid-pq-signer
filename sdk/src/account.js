@@ -25,7 +25,7 @@ export const KNOWN_ORACLES = { CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYK
 /** Explicitly supported tokens: token contract -> how the oracle names it and its decimals. Anything else is unsupported. */
 export const SUPPORTED_ASSETS = {
   CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: { symbol: 'XLM', asset: ['Other', 'XLM'], decimals: 7, policyVersions: [1, 2], note: 'native XLM Stellar Asset Contract (testnet)' },
-  CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: { symbol: 'USDC', asset: ['Other', 'USDC'], decimals: 7, policyVersions: [2], experimental: true,
+  CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: { symbol: 'USDC', asset: ['Other', 'USDC'], decimals: 7, policyVersions: [2],
     issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', note: 'Circle testnet USDC (SAC); priced by Reflector, never assumed 1 USD' },
 };
 /** Recommended upper bound for max_price_age (the contract accepts up to 3600 s). */
@@ -70,7 +70,6 @@ export async function validatePolicyRule(client, account, rule, { maxDailyLimitU
   else {
     if (json(cfg.asset) !== json(sup.asset)) problems.push(`token is priced as ${json(cfg.asset)}, expected ${json(sup.asset)}`);
     if (!sup.policyVersions.includes(version)) problems.push(`${sup.symbol} is not supported by policy v${version}`);
-    if (sup.experimental) notes.push(`${sup.symbol} support is experimental`);
   }
   if (out.config.maxPriceAge > RECOMMENDED_MAX_PRICE_AGE) notes.push(`accepts prices up to ${out.config.maxPriceAge} s old (recommended ≤ ${RECOMMENDED_MAX_PRICE_AGE} s)`);
   const known = !!KNOWN_ORACLES[cfg.oracle];
@@ -303,7 +302,7 @@ export const POLICY_VERSIONS = {
 /** Testnet assets the v2 policy is designed for. USDC = Circle's testnet issuer, priced by Reflector, never assumed 1 USD. */
 export const V2_ASSETS = {
   XLM: { token: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC', asset: ['Other', 'XLM'], decimals: 7, band: [0.01, 10] },
-  USDC: { token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', asset: ['Other', 'USDC'], decimals: 7, band: [0.95, 1.05], experimental: true },
+  USDC: { token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', asset: ['Other', 'USDC'], decimals: 7, band: [0.95, 1.05] },
 };
 
 const toUnits = (x, decimals) => { const [i, f = ''] = String(x).split('.'); if (f.length > decimals) throw new Error(`${x} has more than ${decimals} decimals`); return BigInt(i + f.padEnd(decimals, '0')); };

@@ -13,6 +13,7 @@ cpSync(root + 'web', out, { recursive: true });
 cpSync(root + 'sdk/src', out + 'sdk/src', { recursive: true });
 copyFileSync(root + 'integrations/fystack-cloud/evidence.json', out + 'fystack-evidence.json');
 copyFileSync(root + 'docs/v030/research-agent-script.json', out + 'recorded-run.json');
+copyFileSync(root + 'docs/v030/agent-desk-model-run.json', out + 'agent-run.json');
 copyFileSync(root + 'LICENSE', out + 'LICENSE.txt');
 // The page states exactly which source it was built from (version.json + git commit).
 const info = buildInfo(), esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

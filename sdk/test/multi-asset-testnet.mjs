@@ -1,5 +1,5 @@
 // Testnet: XLM + Circle testnet USDC under ONE shared USD allowance (dual-limit v2), each with its own unit cap.
-// Parts that move USDC need a real testnet USDC balance (holder from test/usdc-holder.mjs, funded from
+// Parts that move USDC need a real testnet USDC balance (holder from test/usdc-holder.mjs: `buy`, or
 // https://faucet.circle.com). Without it they are recorded as DEFERRED, never as passed.
 //   node test/multi-asset-testnet.mjs      REPORT=path.json to save
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -47,8 +47,8 @@ async function account(name, oracle, usd, xlmCap, usdcCap) {
         params: dualLimitParams({ oracle, token: a.token, asset: sym, dailyLimitUsd: usd, dailyLimitUnits: cap, priceBandUsd: a.band, maxPriceAge: oracle === TORACLE ? 300 : 900 }) }) }));
     rules[sym] = r ? Number(scValToNative(r.result).id) : null;
   }
-  const pay = (label, sym, amount, { hybrid = false, expect = 'success' } = {}) => run(label, () => as({ contractId: V2_ASSETS[sym].token, fn: 'transfer',
-    signers: hybrid ? [passkey, mldsa] : [passkey], ruleIds: [hybrid ? 1 : rules[sym]], args: [new Address(account).toScVal(), new Address(feePayer.publicKey()).toScVal(), i128(units(amount))] }), expect);
+  const pay = (label, sym, amount, { hybrid = false, expect = 'success', rule = rules[sym] } = {}) => run(label, () => as({ contractId: V2_ASSETS[sym].token, fn: 'transfer',
+    signers: hybrid ? [passkey, mldsa] : [passkey], ruleIds: [hybrid ? 1 : rule], args: [new Address(account).toScVal(), new Address(sym === 'USDC' ? holder.publicKey() : feePayer.publicKey()).toScVal(), i128(units(amount))] }), expect); // the holder has a USDC trustline
   report[name] = { account, rules }; console.log(name, account, rules);
   return { account, rules, pay, as };
 }
@@ -58,11 +58,11 @@ const M = await account('M', C.reflector, 2, 20, 5);
 const usdB = await getAllowance(client, V2, M.account);
 const [ux, uu] = await Promise.all([getUnitAllowance(client, V2, M.account, C.xlm), getUnitAllowance(client, V2, M.account, C.usdc)]);
 check('M: one shared USD budget for both rules, separate unit budgets', usdB.rules === 2 && ux.rules === 1 && uu.rules === 1 && ux.limit === 20 && uu.limit === 5, `usd rules ${usdB.rules}, XLM ${ux.limit}, USDC ${uu.limit}`);
-const qU = Number(await client.view(V2, 'quote_usd', [new Address(M.account).toScVal(), u32(M.rules.USDC), i128(units(1))])) / 1e7;
-check('M: 1 USDC is charged at the oracle price, rounded up (not a fixed 1 USD)', Math.abs(qU - pUsdc) < 1e-6, `${qU} USD`);
+const quote = async () => Number(await client.view(V2, 'quote_usd', [new Address(M.account).toScVal(), u32(M.rules.USDC), i128(units(1))])) / 1e7;
+let qU, pNow; for (let i = 0; i < 4; i++) { pNow = await price(C.reflector, 'USDC'); qU = await quote(); if (pNow === await price(C.reflector, 'USDC')) break; } // same oracle round for both
+check('M: 1 USDC is charged at the oracle price, rounded up (not a fixed 1 USD)', qU >= pNow - 1e-12 && qU - pNow <= 1.000001e-7, `${qU} USD at ${pNow}`);
 const iM = await inspectAccount(client, M.account, { token: C.xlm, approvals: false });
-check('M: scanner validates both rule configurations (USDC marked experimental)', iM.scan.authorization === 'protected' && Object.values(iM.trust.policyConfigs).every((p) => p.ok)
-  && iM.trust.policyConfigs[M.rules.USDC].notes.some((n) => /experimental/.test(n)), iM.scan.authorization);
+check('M: scanner validates both rule configurations ', iM.scan.authorization === 'protected' && Object.values(iM.trust.policyConfigs).every((p) => p.ok), iM.scan.authorization);
 
 const xlmFor = (usd) => Math.floor((usd / pXlm) * 10) / 10;
 if (usdcAvail >= 5) {
@@ -74,7 +74,7 @@ if (usdcAvail >= 5) {
   await M.pay('M: 0.5 USDC with passkey + ML-DSA', 'USDC', 0.5, { hybrid: true });
   const b = await getAllowance(client, V2, M.account);
   check('M: cross-asset spends recorded in one USD history', b.spends.length === 2, `spent ${b.spentUsd} USD`);
-  await M.pay('M: the USDC rule cannot move XLM with the passkey alone (rule scope)', 'XLM', 0.1, { expect: 'rejected' }).catch(() => {});
+  await M.pay('M: the USDC rule cannot move XLM with the passkey alone (rule scope)', 'XLM', 0.1, { expect: 'rejected', rule: M.rules.USDC });
 } else ['M: USDC + XLM spends share one USD budget', 'M: cross-asset overspend refused (#5110)', 'M: hybrid USDC payment'].forEach(defer);
 
 // ---- S: TEST oracle, stablecoin de-peg

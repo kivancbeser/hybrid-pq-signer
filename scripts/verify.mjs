@@ -75,6 +75,7 @@ for (const s of ['test-security-regressions', 'test-scanner', 'test-planner', 't
   if (existsSync(`${ROOT}scripts/${s}.mjs`)) run(`sdk ${s}`, 'node', [`scripts/${s}.mjs`], { parse: nodeParse });
 
 const tapParse = (out) => ({ passed: Number(out.match(/pass (\d+)/)?.[1] ?? 0), failed: Number(out.match(/fail (\d+)/)?.[1] ?? 0) });
+run('activity report, agent replacement, v8 reader (offline)', 'node', ['--test', 'scripts/test-activity.mjs'], { parse: tapParse, category: 'mock' });
 run('Fystack Cloud adapter (mock API)', 'node', ['--test', 'integrations/fystack-cloud/test.mjs'], { parse: tapParse, category: 'mock' });
 if (existsSync(`${ROOT}x402/node_modules`)) run('x402 client and merchant (offline)', 'node', ['--test', 'x402/test.mjs'], { parse: tapParse, category: 'mock' });
 else skip('x402 client and merchant (offline)', 'run `npm ci --prefix x402 --ignore-scripts` first');
@@ -165,7 +166,12 @@ if (args.has('--testnet-write')) {
   else run('testnet write: agent E2E (fresh disposable account)', 'node', ['e2e-agent-testnet.mjs'], { cwd: `${ROOT}scripts`, category: 'testnet-write' });
 } else skip('testnet write: agent E2E', 'opt-in: --testnet-write with E2E_TESTNET_WRITE=1 (sends testnet transactions)', 'skipped', 'testnet-write');
 
-skip('v0.2.0 USDC tests (6)', 'pending: the test holder has 0 USDC (needs a human to fund it on testnet)', 'pending', 'testnet-write');
+for (const [name, f, ok] of [['dual-limit policy v2 with real testnet USDC', 'usdc-dual-limit-testnet.json', (x) => x.steps.length === 19 && x.steps.every((s) => s.pass === true)], ['agent policy v7 and x402 with real testnet USDC', 'usdc-testnet.json', (x) => x.steps.length === 15],
+  ['USDC in the web app (virtual authenticator)', 'web-usdc-testnet.json', (x) => x.steps.length === 4 && x.steps.every((s) => s.pass)], ['policy v2 suite with USDC scope', 'v2-policy-testnet-2026-12-19.json', (x) => x.steps.length >= 31 && x.steps.every((s) => s.pass === true)],
+  ['real AI model buys data within its limits', 'agent-desk-model-run.json', (x) => x.planner.kind === 'model-driven' && x.payments.length === 2 && x.transcript.at(-1).name === 'RecipientNotAllowed']]) {
+  const file = `${ROOT}docs/v030/${f}`; if (!existsSync(file)) { skip(`evidence: ${name}`, 'no recorded result', 'pending', 'testnet-write'); continue; }
+  const x = JSON.parse(readFileSync(file)); check(`evidence: ${name} (recorded)`, ok(x), `${x.date.slice(0, 10)}, docs/v030/${f}`);
+}
 {
   const rw = JSON.parse(readFileSync(`${ROOT}docs/v2-rolling-window-2026-12-18.json`, 'utf8')).verify;
   if (rw?.result) check('evidence: v0.2.0 rolling 24 h window after a real day (recorded)', rw.result === 'PASS', `${rw.date}, see docs/EVIDENCE.md 7.4`);

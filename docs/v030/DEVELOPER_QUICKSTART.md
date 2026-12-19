@@ -91,7 +91,7 @@ purchases a day, not thousands of micropayments.
 
 ## Not supported
 - Mainnet or real funds. Nothing here is audited.
-- Classic `G…` accounts, OpenZeppelin account versions other than 0.8.0, tokens other than XLM (USDC is experimental and unfunded in our tests).
+- Classic `G…` accounts, OpenZeppelin account versions other than 0.8.0, tokens other than XLM and Circle's testnet USDC (tested on testnet, see [EVIDENCE 7.5](../EVIDENCE.md)).
 - x402 schemes other than `exact`; agent payments through the public x402.org facilitator (fee ceiling).
 - Direct payments from a smart account to a Fystack Cloud wallet.
 - An npm package. Use the repository; the SDK's API may change between alphas.

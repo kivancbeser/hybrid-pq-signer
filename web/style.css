@@ -322,3 +322,11 @@ ol.demo li { padding: 4px 0; }
 .integ { margin: 0 0 1.2rem; } .integ ul { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem 1.4rem; }
 .integ li b { display: block; margin-bottom: .3rem; } .integ li p { margin: .4rem 0 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
 .banner a { color: inherit; }
+
+/* Playground: agent management, decision center, recorded model run */
+.agentacts { align-content: start; justify-content: end; margin: 0; } .agentform { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line2); border-radius: 10px; } .agentform[hidden] { display: none; } .agentform h3 { margin: 0; }
+.agentform fieldset { border: 0; padding: 0; margin: 0; } .agentform legend { font-size: .85rem; color: var(--muted); padding: 0; margin-bottom: .3rem; } .agentform .chk { display: flex; gap: .5rem; align-items: center; } .formerr { color: var(--red); margin: 0; } .formerr:empty { display: none; }
+.affects { margin-top: 1rem; font-size: .88rem; } .affects summary, #pg-model summary { cursor: pointer; } .filters { margin: .6rem 0; } .filters .on { border-color: var(--em); color: var(--em2); } .filters .push { flex: 1; }
+.goal { margin: .8rem 0; padding: .2rem 0 .2rem 1rem; border-left: 3px solid var(--line2); white-space: pre-line; } .why { padding-left: 1.2rem; line-height: 1.6; } .report { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+.note2 { margin: .9rem 0 .4rem; padding: .7rem .9rem; border: 1px solid var(--line2); border-radius: 10px; line-height: 1.5; }
+.agentform .chk input { width: auto; flex: none; } .agentform p.formerr { color: var(--red); }

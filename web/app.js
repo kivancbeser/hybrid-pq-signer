@@ -21,7 +21,7 @@ const CONTRACT_ROWS = [
   ['WebAuthn verifier (OpenZeppelin)', C.p256Verifier, 'contract'],
   ['Dual-limit policy v2 (shared USD + per-token caps)', C.dualLimitPolicy, 'contract'],
   ['USD tier policy v1', C.policy, 'contract'],
-  ['USDC (Circle testnet SAC · experimental)', C.usdc, 'contract'],
+  ['USDC (Circle testnet token contract)', C.usdc, 'contract'],
   ['Reflector oracle (CEX/DEX, USD)', C.reflector, 'contract'],
   ['XLM (Stellar Asset Contract)', C.xlm, 'contract'],
   ['Smart account Wasm (OZ multisig example v0.8.0)', C.accountWasm, null],
@@ -187,10 +187,10 @@ function renderPolicyDetails() {
   // per-token caps
   const rows = [C.xlm, C.usdc].map((t) => {
     const c = cfgOf(t), sym = SYMOF[t];
-    if (!c) return `<div class="tl"><span>${sym}${t === C.usdc ? ' <span class="pill warn">exp.</span>' : ''}</span><span class="fine">${st.rules?.[t] == null ? 'no passkey-only rule: every payment needs ML-DSA' : 'reading…'}</span><b></b></div>`;
+    if (!c) return `<div class="tl"><span>${sym}</span><span class="fine">${st.rules?.[t] == null ? 'no passkey-only rule: every payment needs ML-DSA' : 'reading…'}</span><b></b></div>`;
     if (!c.units) return `<div class="tl"><span>${sym}</span><span class="fine">v1: no token cap, USD allowance only</span><b></b></div>`;
     const pct = Math.min(100, (c.units.spent / c.units.limit) * 100);
-    return `<div class="tl"><span>${sym} cap${t === C.usdc ? ' <span class="pill warn">exp.</span>' : ''}</span><div class="meter" role="progressbar" aria-label="${sym} cap used" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><div class="${pct > 80 ? 'hi' : ''}" data-w="${pct}"></div></div><b>${(c.units.limit - c.units.spent).toLocaleString()} / ${c.units.limit} ${sym} left</b></div>`;
+    return `<div class="tl"><span>${sym} cap</span><div class="meter" role="progressbar" aria-label="${sym} cap used" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><div class="${pct > 80 ? 'hi' : ''}" data-w="${pct}"></div></div><b>${(c.units.limit - c.units.spent).toLocaleString()} / ${c.units.limit} ${sym} left</b></div>`;
   }).join('');
   $('tok-limits').innerHTML = st.account ? rows : '';
   // oracle health, from the policy's own configuration (age limit, band) when installed
@@ -254,7 +254,7 @@ function renderPreview() {
   const enabled = ready() && !!q && !noUsdc;
   $('btn-send').disabled = !enabled; $('btn-force-pk').disabled = !enabled;
   if (!ready()) { $('pv-body').textContent = st.account ? 'Enable the security policy to see how this payment would be authorized.' : 'Create an account and enable the policy to see how this payment would be authorized.'; return; }
-  if (noUsdc) { $('pv-body').innerHTML = '<span class="mode hy">USDC · experimental</span><br>This account holds no testnet USDC. USDC transfers have not been verified on testnet yet.'; return; }
+  if (noUsdc) { $('pv-body').innerHTML = '<span class="mode hy">USDC</span><br>This account holds no testnet USDC. Send Circle testnet USDC to its address first; the recipient needs a USDC trustline too.'; return; }
   if (!q) { $('pv-body').textContent = 'Enter an amount.'; return; }
   const why = q.rule == null ? `there is no passkey-only rule for ${q.sym}`
     : q.stale ? 'the oracle price is stale or outside the policy band (the policy fails closed)'
@@ -452,7 +452,7 @@ document.addEventListener('click', async (e) => {
 });
 
 // ------------------------------------------------------------------ scan & upgrade (SDK)
-const KNOWN = { [C.mldsaVerifier]: 'ML-DSA-44 (post-quantum)', [C.p256Verifier]: 'passkey (WebAuthn P-256)', [C.policy]: 'USD tier policy v1 (this project)', [C.dualLimitPolicy]: 'dual-limit policy v2 (this project)', [C.xlm]: 'XLM token', [C.usdc]: 'USDC token (Circle testnet, experimental)', [C.reflector]: 'Reflector oracle', [C.testOracle]: 'TEST-ONLY settable oracle (untrusted)' };
+const KNOWN = { [C.mldsaVerifier]: 'ML-DSA-44 (post-quantum)', [C.p256Verifier]: 'passkey (WebAuthn P-256)', [C.policy]: 'USD tier policy v1 (this project)', [C.dualLimitPolicy]: 'dual-limit policy v2 (this project)', [C.xlm]: 'XLM token', [C.usdc]: 'USDC token (Circle testnet)', [C.reflector]: 'Reflector oracle', [C.testOracle]: 'TEST-ONLY settable oracle (untrusted)' };
 const name = (a) => KNOWN[a] ?? short(a);
 const ctxLabel = (t, acct) => t[0] === 'Default' ? 'Default · any action, incl. admin' : t[0] === 'CallContract' ? (t[1] === acct ? 'calls to the account itself · admin' : `calls to ${name(t[1])}`) : 'contract creation';
 const LEVEL = { protected: ['good', 'Needs ML-DSA'], capped: ['good', 'Limited by allowance'], unprotected: ['bad', 'Unprotected'], review: ['warn', 'Needs review'], inactive: ['', 'Expired'] };

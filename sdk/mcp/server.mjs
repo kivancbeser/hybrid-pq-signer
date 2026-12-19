@@ -14,7 +14,7 @@ import { createInterface } from 'node:readline';
 import { StrKey } from '@stellar/stellar-sdk';
 import { createClient, inspectAccount, simulateAgentPayment, readAgentState, AGENT_AUTH_MATRIX, AGENT_TESTNET, SESSION_TESTNET, TESTNET_CONTRACTS, readPaymentRequired, agentCapacity } from '../src/index.js';
 
-const VERSION = '0.3.0-alpha.4';
+const VERSION = '0.3.0-alpha.5';
 const READ_SOURCE = process.env.HPQ_READ_SOURCE ?? 'GDZDQR3Q2BORVFMMROYK7GGN4CJUPU6XNNL7PY2777DS5ONPNG5GFV5J';
 const AGENT_POLICY = process.env.HPQ_AGENT_POLICY ?? AGENT_TESTNET.agentPolicy;
 let client;

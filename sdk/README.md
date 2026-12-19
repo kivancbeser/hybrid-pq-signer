@@ -63,7 +63,7 @@ for (;;) {
 | Testnet address | `CBS5S3WD…ALTU` (since v0.1.0) | `CCUHZWDI…ZG32` (2026-12-18, separate deployment) |
 | Limits | shared rolling-24 h USD | shared rolling-24 h USD **and** per-token rolling-24 h units **and** price sanity band |
 | Wrong low oracle price | can let more tokens through the USD limit | unit cap still holds; band refuses out-of-range prices |
-| Assets | XLM tested | XLM tested; USDC (Circle testnet) installed and priced on testnet, **spending experimental** until USDC transfers are verified |
+| Assets | XLM tested | XLM tested; USDC (Circle testnet) tested with real testnet transfers (policy v2, software key); testnet only |
 | Existing v1 accounts | keep working, unchanged | not migrated automatically: use `planPolicyMigration`, only once the v1 24-hour window is empty (a policy forgets its history with its last rule) |
 
 Never run v1 and v2 allowance rules side by side: their budgets are separate, so the classical signer's limits add

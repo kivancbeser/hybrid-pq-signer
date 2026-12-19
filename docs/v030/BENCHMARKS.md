@@ -35,11 +35,84 @@ signature) costs about 18,000 stroops, less than the owner's payment with ML-DSA
 ### Options, not implemented
 | Option | Idea | Trade-off |
 |---|---|---|
-| Shorter lifetime for histories | Spend records matter for 24 hours. Keeping them 2 to 3 days instead of 30 should cut most of the rent | Expired persistent entries need a restore; must never read as "nothing spent" |
+| Shorter lifetime for histories | Persistent entries have a minimum life set by the network: about 7 days on testnet, about 120 days on mainnet (read 2026-12-19). Below 30 days this helps on testnet only | Does not solve the cost on mainnet |
 | Fixed number of time slots | 24 hourly totals instead of one record per payment: no growth and no limit of 16 | Slightly stricter or looser window edge; new accounting to review |
-| Temporary storage | Cheaper entries | Data disappears when it expires. Dangerous for budgets unless proven safe |
+| Temporary storage | Half the rent rate and a much shorter minimum life | Expired data is gone for good. Tried as agent-policy v8, below |
 
-Each changes the accounting that the limits depend on, so each needs its own design, tests and review before a new deployment. Nothing was changed now.
+### Experiment: agent-policy v8 (separate testnet contract, unaudited, not the default)
+`contracts/agent-policy-v8` keeps v7's rules, limits and error codes. It stores one 45-byte record per payment in temporary storage instead of three
+persistent ones. The time of the last spend stays in persistent storage: if the records are missing while that time is less than 24 hours old, every agent
+payment is refused (#5229), so a lost record never means "nothing spent". The owner pays the long-lived entries' rent at install.
+
+**Measured on testnet, 2026-12-19.** Six fresh accounts, three per version, running at the same time with the same steps: 12 payments by one agent, one by a second
+agent, two refusals, a stop, a resume, one more payment and one replaced agent. Every fee is read back from the ledger. Raw data: [bench-v8-testnet.json](bench-v8-testnet.json).
+Contract: [`CDZ4AGRY…`](https://stellar.expert/explorer/testnet/contract/CDZ4AGRYPHIW2TQ766I5JRYM75CP7HXCSY57ZX2OEXMHCIYMQD6DFBBN).
+
+| Fee charged, stroops (median) | n per version | v7 | v8 | Change |
+|---|---|---|---|---|
+| **Later payments, a few seconds apart** | 33 | 726,206 | **22,037** | −97% |
+| First payment of the account | 3 | 5,676,711 | 1,808,451 | −68% |
+| A second agent's first payment | 3 | 5,252,055 | 1,369,272 | −74% |
+| Owner adds the first agent | 3 | 2,526,594 | 4,036,976 | **+60%** |
+| Owner adds a second agent | 3 | 1,826,181 | 3,431,969 | **+88%** |
+| Owner replaces an agent, adding the new rule | 3 | 1,518,714 | 3,124,005 | **+106%** |
+| Emergency stop | 3 | 852,187 | 852,187 | 0 |
+| Owner resumes the agents | 3 | 399,681 | 399,684 | 0 |
+
+Adding one agent and making its first payment costs 0.82 XLM with v7 and 0.58 XLM with v8, so v8 is already cheaper after one payment in this setup.
+The 30 behaviour checks of this run (15 per version) passed: shared and own budgets, two refusals, stop, and no budget reset after replacing an agent.
+v7 cost about 3% more here than in the earlier run above (726,206 against 707,002); testnet's rent price moves.
+A v8 payment is below the 50,000 stroops that the public x402.org facilitator accepts. Settling one there has **not** been tried.
+**Not measured on testnet:** payments a day apart, and anything on mainnet. The local table below covers those cases as estimates only.
+
+#### What to know before using v8
+| Topic | What happens |
+|---|---|
+| **Budget reset when moving** | v8 is another contract with its own shared budget. An account that has v7 and v8 agents can spend both budgets in one day. Remove the v7 agents first and wait 24 hours, or start v8 with a smaller budget. No contract enforces this |
+| No automatic migration | Every agent is removed and added again with both owner keys. Spending history does not move |
+| Records can expire early | They live 48 hours after a write and at least 36 hours at 5 seconds per ledger. If ledgers closed faster than one in 3.34 seconds, agent payments would stop (#5229) until 24 hours after the last one. The owner can still pay, remove and stop |
+| The owner pays more at the start | See the table. Short-lived agents that pay once or twice gain little |
+| Mainnet | Persistent entries live much longer there. In the local estimate an agent that pays once a day pays slightly more with v8 |
+| Removing during a payment | If an agent pays while its removal is being signed, the removal can fail once and must be prepared again |
+| Recognised by our tools | The SDK can read v8 when given its address. The scanner does not know v8 and reports it for review |
+
+#### Status of the review findings
+A read-only AI review (not an audit) found no way to overspend and four medium findings. We broke each fixed part on purpose to see that a test fails.
+
+| Finding | Fix | Checked by |
+|---|---|---|
+| Stop, revoke and resume entries could live only a week on testnet | Extended to 30 days at each owner action, as in v7 | Test fails when the extension is shortened |
+| Views failed while records were missing | They answer, report the budget as used up and set `history_available: false` | Two tests fail when missing records count as zero |
+| The comparison with v7 was too narrow | Four agents, two tokens, every budget error must occur, lost records, full histories | 7,935 random payments, same answers |
+| (low) The records' lifetime had a thin margin | 48 hours after a write, at least 36 hours | Test fails when the minimum is cut to 24 hours |
+| The cost table hid the dearer cases | Install, replacement and next-day costs are shown | Tables here |
+
+The fixes themselves have not been reviewed by a second person.
+
+**Local measurements, not testnet transactions** ([bench-v8-local.json](bench-v8-local.json), `contracts/agent-policy-compare`). Same steps, same test host, testnet fee rates.
+Transaction size and inclusion fee are left out for both.
+
+| Fee in stroops (median) | n | v7, local | v8, local | v7, real testnet |
+|---|---|---|---|---|
+| **Testnet entry lifetimes** | | | | |
+| Later payments, a few seconds apart | 33 | 708,462 | **19,001** | 707,002 |
+| A payment every 7 hours (highest rent of one payment) | 24 | 510,562 (686,836) | 18,302 (208,611) | not measured |
+| First payment of the account | 3 | 5,523,725 | 1,759,487 | 5,523,061 |
+| First payment of the next day | 3 | 373,162 | 193,679 | not measured |
+| Owner installs the policy for one agent | 3 | 1,575,302 | **3,129,732** | not measured |
+| **Mainnet entry lifetimes, testnet fee rates** | | | | |
+| Later payments, a few seconds apart | 33 | 2,776,658 | 22,299 | – |
+| A payment every 7 hours (highest rent of one payment) | 24 | 19,320 (2,755,032) | 21,600 (16,435) | – |
+| First payment of the next day | 3 | 19,052 | **26,573** | – |
+| Owner installs the policy for one agent | 3 | 16,741,993 | 10,632,194 | – |
+
+Read it honestly: v8 makes payments that follow each other much cheaper. On testnet the owner pays about twice as much to install, because v8 pays 30 days of rent
+there. An agent that pays once a day saves little, and with mainnet lifetimes it pays slightly more. The runs are deterministic, so n counts payments, not independent samples.
+The rent rate was derived from v7's later payments on testnet. The local model said 19,001 for a later v8 payment; testnet charged 22,037, which includes the size and inclusion fee that the model leaves out.
+
+Same decisions: all 65 v7 tests pass unchanged on v8. In 60 random sequences with four agents and two tokens (7,935 payments: 5,468 accepted, 2,467 refused for eight different
+reasons, 518 owner changes) both versions gave the same answers and budgets. Differences: while records are missing, #5229 comes before the budget errors and the views
+report the budgets as used up (`history_available: false`).
 
 ---
 

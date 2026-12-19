@@ -180,6 +180,7 @@ export function simulateAgentPayment(state: AgentSimState, payment: { token: str
 export interface AgentPlan { experimental: true; steps: { kind: string; fn: string; args: xdr.ScVal[]; authorizedBy: string }[] }
 export function planAgentDelegation(o: { agentPolicy: string; agentSigner: { verifier: string; keyData: Uint8Array }; config: AgentConfig & { oracle: string }; validUntilLedger: number; name?: string; now?: number }): AgentPlan;
 /** Change an agent: remove the whole rule, then add a new one. Never detach the policy (remove_policy). */
+export function planAgentRemove(o: { ruleId: number }): { kind: 'agent-remove'; fn: string; args: unknown[]; authorizedBy: string };
 export function planAgentReplace(o: { oldRuleId: number; agentPolicy: string; agentSigner: { verifier: string; keyData: Uint8Array }; config: AgentConfig & { oracle: string }; validUntilLedger: number; name?: string; now?: number }): AgentPlan;
 export function planEmergencyRule(o: { /** v5: the emergency rule targets agent-brake, no policy. fn-guard form refused (EMERGENCY_CONFIG_UNSUPPORTED). */ agentBrake: string; passkeySigner: { verifier: string; keyData: Uint8Array }; name?: string }): AgentPlan;
 export const AGENT_AUTH_MATRIX: { action: string; agent: string; passkey: string; hybrid: string; enforcedBy: string }[];
@@ -217,7 +218,7 @@ export function agentSigner(o: { verifier: string; keyData: Uint8Array; ruleId: 
 
 // ------------------------------------------------------------------ agent sessions and x402 (experimental, testnet)
 export const SESSION_TESTNET: { accountWasm: string; mldsaVerifier: string; p256Verifier: string; reflector: string; tokens: Record<string, { token: string; decimals: number; band: [string, string] }> };
-export interface AgentLimits { symbols: string[]; maxPerTxUnits: number | string; dailyUnits?: number | string; maxPerTxUsd: number | string; dailyLimitUsd: number | string; poolLimitUsd: number | string; recipients: string[]; lifetimeSeconds: number }
+export interface AgentLimits { symbols: string[]; maxPerTxUnits: number | string; dailyUnits?: number | string; maxPerTxUsd: number | string; dailyLimitUsd: number | string; poolLimitUsd: number | string; recipients: string[]; lifetimeSeconds: number; /** shown in reports only, not on-chain */ purpose?: string }
 /** An agent key held outside the session (HSM, MPC cluster). `sign` returns a 64-byte ed25519 signature over the digest. */
 export interface ExternalAgentKey { publicKey: Uint8Array; sign(digest: Uint8Array): Promise<Uint8Array>; label?: string }
 export interface AgentDecision { outcome: 'confirmed' | 'refused' | 'failed-on-chain'; hash: string | null; ruleId: number; code?: number | null; name?: string | null; message?: string }
@@ -229,6 +230,11 @@ export class AgentSession {
   create(o?: { ownerKind?: 'software' | 'passkey'; passkey?: unknown; startXlm?: number }): Promise<{ account: string; deployHash: string; fundHash: string }>;
   enableEmergency(): Promise<{ hash: string; ruleId: number }>;
   addAgent(name: string, limits: AgentLimits, external?: ExternalAgentKey | null): Promise<{ name: string; ruleId: number; publicKey: string; hash: string }>;
+  /** Removes the agent's whole rule, then adds a new one with a new key. The shared budget keeps its history. */
+  replaceAgent(ruleId: number, name: string, limits: AgentLimits, external?: ExternalAgentKey | null): Promise<{ name: string; ruleId: number; publicKey: string; hash: string; removedRuleId: number; removedHash: string }>;
+  removeAgent(ruleId: number): Promise<{ outcome: 'confirmed'; hash: string; ruleId: number }>;
+  /** Moves tokens held by the fee payer itself into a smart account. */
+  fundToken(p: { symbol?: string; to?: string; amount: string }): Promise<{ outcome: 'confirmed'; hash: string }>;
   agentPay(ruleId: number, p: { symbol?: string; to: string; amount: string }): Promise<AgentDecision>;
   explain(ruleId: number, p: { symbol?: string; to: string; amount: string }): Promise<{ state: unknown; sim: unknown }>;
   readAgent(ruleId: number): Promise<Record<string, unknown>>;

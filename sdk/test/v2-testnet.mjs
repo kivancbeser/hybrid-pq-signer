@@ -58,7 +58,7 @@ async function hybridAccount(name, fund = 60n) {
     },
     pay: (label, amount, ruleId, { hybrid = false, expect = 'success', token = C.xlm, fp } = {}) => run(label, () => as({ contractId: token, fn: 'transfer',
       signers: hybrid ? [passkey, mldsa] : [passkey], ruleIds: [hybrid ? 1 : ruleId],
-      args: [new Address(account).toScVal(), new Address(feePayer.publicKey()).toScVal(), i128(amount)] }, fp), expect),
+      args: [new Address(account).toScVal(), new Address(token === C.usdc ? loadHolder().publicKey() : feePayer.publicKey()).toScVal(), i128(amount)] }, fp), expect),
   };
   return A;
 }

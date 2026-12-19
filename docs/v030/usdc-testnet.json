@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-19T16:47:47.466Z",
+  "network": "Stellar testnet",
+  "asset": {
+    "code": "USDC",
+    "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  },
+  "account": "CADM2Q3EZPLSZGAYBNSAPGGUDLY4DHSZWSQN2P2ZETGKA2KXF22UI7EV",
+  "limits": {
+    "symbols": [
+      "USDC"
+    ],
+    "maxPerTxUnits": 1,
+    "dailyUnits": 2,
+    "maxPerTxUsd": "1.05",
+    "dailyLimitUsd": "2",
+    "poolLimitUsd": "3",
+    "recipients": [
+      "GAAE63C7RHBHBY7LFLM7GQRIPZMY2YIWWQBVOXFVFSZ2VOBNXL2N43CF"
+    ],
+    "lifetimeSeconds": 3600
+  },
+  "steps": [
+    {
+      "what": "asset check: the contract address is derived from Circle's testnet issuer",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+    },
+    {
+      "what": "bought 10 USDC on the testnet exchange with test XLM",
+      "hash": "a3e540e52aaa56f9feefd8ce9f475a385481ae1e946496d15894b627d3228e12"
+    },
+    {
+      "what": "moved 10 USDC into the smart account",
+      "hash": "a322f023c15506e468a4eaf039dcffb734392307ac288e318bc54392c79b74c9"
+    },
+    {
+      "what": "agent created: at most 1 USDC per payment, 2 USDC a day, one payee",
+      "hash": "e6459baff9d72ce9216653e687506fdb35bd78cffe6ba22379d654f07b46cd0d"
+    },
+    {
+      "what": "agent paid 0.7500001 USDC",
+      "outcome": "confirmed",
+      "hash": "c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8",
+      "ruleId": 2,
+      "feeStroops": 5646888
+    },
+    {
+      "what": "the USD budget counted it at the oracle price",
+      "spentUsd": "0.7498858",
+      "oraclePrice": 0.99984759846257
+    },
+    {
+      "what": "refused: above the limit per payment",
+      "name": "PerTxUnitLimitExceeded",
+      "code": 5224
+    },
+    {
+      "what": "refused: to an address that is not allowed",
+      "name": "RecipientNotAllowed",
+      "code": 5212
+    },
+    {
+      "what": "refused: in an asset that is not allowed (XLM)",
+      "name": "TokenNotAllowed",
+      "code": 5211
+    },
+    {
+      "what": "refusals moved nothing"
+    },
+    {
+      "what": "agent bought a network health report over x402 for 0.1 USDC",
+      "hash": "a6e696c26ce5fed10c6de8920563c329fb47e4f0bfee123fc3d9c279b1ce35aa",
+      "receipt": "the ledger shows exactly this transfer",
+      "facilitator": "self-hosted (official @x402/stellar)",
+      "delivered": {
+        "status": "healthy",
+        "averageLedgerSeconds": 5
+      }
+    },
+    {
+      "what": "owner approved exactly 1.5 USDC (disposable software keys, not a passkey)",
+      "hash": "db36a52e7e5abc531eb9aa8acf73a1c6a014f60460c1417fcde74ebf171cba2a"
+    },
+    {
+      "what": "the owner's payment did not use the agent budget",
+      "agentSpentUsd": "0.8498706"
+    },
+    {
+      "what": "agent paid 1 USDC more",
+      "outcome": "confirmed",
+      "hash": "1769e9c27ec86a1f931121d0ca9226b2803c61fb0fd877bab4a6bb0724fdf2a4",
+      "ruleId": 2,
+      "feeStroops": 719126
+    },
+    {
+      "what": "refused: above 2 USDC in 24 hours",
+      "name": "AgentUnitLimitExceeded",
+      "code": 5215
+    }
+  ]
+}

@@ -119,7 +119,7 @@ t('planAgentDelegation builds a Default rule with valid_until and refuses bad co
   assert.throws(() => planEmergencyRule({ fnGuardPolicy: contract, agentPolicy: contract, passkeySigner: signer }), (e) => e.code === 'EMERGENCY_CONFIG_UNSUPPORTED');
 });
 t('error table and authorization matrix are complete', () => {
-  assert.equal(Object.keys(AGENT_ERRORS).length, 29);
+  assert.equal(Object.keys(AGENT_ERRORS).length, 30);
   assert.ok(AGENT_AUTH_MATRIX.every((r) => r.agent && r.passkey && r.hybrid && r.enforcedBy));
   assert.ok(AGENT_AUTH_MATRIX.find((r) => r.action.startsWith('Resume')).passkey.startsWith('no'));
 });

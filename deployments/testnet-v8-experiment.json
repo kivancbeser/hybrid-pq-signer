@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "status": "EXPERIMENT for fee measurement only. Unaudited. Not used by the SDK defaults, the Playground or the demo; agent-policy v7 stays the default.",
+  "agentPolicyV8": {
+    "address": "CDZ4AGRYPHIW2TQ766I5JRYM75CP7HXCSY57ZX2OEXMHCIYMQD6DFBBN",
+    "wasmHash": "7b50c4d2799fd75b73af8dd814639abc3b0840eca5cb00ee0f49012f26ed604e",
+    "wasmBytes": 38826,
+    "uploadTx": "65b3e196ac295b8f41ee8c078cfd59a19c1fdbc6345573e2767625629827a67f",
+    "deployTx": "7306c8313bd5cae4bc4b39b771a7e8df177fc7f268eb60e41bfb3f9517762ec9",
+    "uploadFeeStroops": 176961910,
+    "deployFeeStroops": 125817,
+    "agentBrake": "CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y",
+    "source": "contracts/agent-policy-v8",
+    "date": "2026-12-19T18:38:31.397Z"
+  }
+}

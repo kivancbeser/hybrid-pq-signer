@@ -6,8 +6,8 @@ Status (2026-12-18, updated after the approved testnet deployment):
   account was migrated.
 - XLM under v2: verified on testnet (31 checks, [EVIDENCE §7](EVIDENCE.md)).
 - USDC under v2: rule install, shared USD budget, separate unit budget, Reflector pricing (0.9997 USD, not a
-  fixed 1 USD) and scanner validation verified on testnet. **USDC transfers are not yet verified**, so USDC
-  stays **experimental**.
+  fixed 1 USD) and scanner validation verified on testnet on 2026-12-18. **USDC transfers verified on 2026-12-19** with
+  Circle's testnet USDC: [19 of 19 checks](v030/usdc-dual-limit-testnet.json). Scope: testnet, software keys.
 - The SDK (`dualLimitParams`, `V2_ASSETS`, `getUnitAllowance`, `planPolicyMigration`) and the web scanner read v2.
 
 ## Why two limits

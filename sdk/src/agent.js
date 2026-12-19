@@ -12,12 +12,12 @@ export const AGENT_ERRORS = {
   5205: 'NotAllowed', 5206: 'MissingSigner', 5207: 'PriceUnavailable', 5208: 'InvalidPrice', 5209: 'StalePrice',
   5210: 'PriceOutOfBounds', 5211: 'TokenNotAllowed', 5212: 'RecipientNotAllowed', 5213: 'PerTxLimitExceeded',
   5214: 'AgentDailyLimitExceeded', 5215: 'AgentUnitLimitExceeded', 5216: 'PoolLimitExceeded', 5217: 'HistoryFull',
-  5218: 'Overflow', 5219: 'NegativeAmount', 5220: 'Expired', 5221: 'Revoked', 5222: 'Suspended', 5223: 'MissingValidUntil', 5224: 'PerTxUnitLimitExceeded', 5225: 'UnboundSigner', 5226: 'InvalidKeyData', 5228: 'WrongRule', 5227: 'TooManyAgents',
+  5218: 'Overflow', 5219: 'NegativeAmount', 5220: 'Expired', 5221: 'Revoked', 5222: 'Suspended', 5223: 'MissingValidUntil', 5224: 'PerTxUnitLimitExceeded', 5225: 'UnboundSigner', 5226: 'InvalidKeyData', 5228: 'WrongRule', 5229: 'HistoryUnavailable', 5227: 'TooManyAgents',
 };
 const CODE = Object.fromEntries(Object.entries(AGENT_ERRORS).map(([k, v]) => [v, Number(k)]));
 
 /** Refusals the owner can still authorize with the hybrid rule (human escalation). */
-const ESCALATE = new Set(['TokenNotAllowed', 'RecipientNotAllowed', 'PerTxLimitExceeded', 'PerTxUnitLimitExceeded', 'AgentDailyLimitExceeded', 'AgentUnitLimitExceeded', 'PoolLimitExceeded', 'HistoryFull']);
+const ESCALATE = new Set(['TokenNotAllowed', 'RecipientNotAllowed', 'PerTxLimitExceeded', 'PerTxUnitLimitExceeded', 'AgentDailyLimitExceeded', 'AgentUnitLimitExceeded', 'PoolLimitExceeded', 'HistoryFull', 'HistoryUnavailable']);
 
 const toUnits = (x, decimals) => {
   const s = String(x);
@@ -167,6 +167,7 @@ export function simulateAgentPayment(state, payment) {
   if (usd === null) return result();
   const usdN = fromUnits(usd, 7);
   check('per-transaction USD cap', usd <= toUnits(a.maxPerTxUsd, 7), `${usdN} of max ${a.maxPerTxUsd} USD`, 'PerTxLimitExceeded');
+  if (state.historyAvailable === false) { check('spending record', false, 'missing; refused until 24 h after the last payment', 'HistoryUnavailable'); return result({ usd: usdN }); } // v8 only
   const uSpent = toUnits(t.spentUnits24h ?? 0, t.decimals);
   check('agent 24 h units', uSpent + units <= toUnits(t.dailyUnits, t.decimals), `${fromUnits(uSpent + units, t.decimals)} of ${t.dailyUnits}`, 'AgentUnitLimitExceeded');
   const aSpent = toUnits(a.spentUsd24h ?? 0, 7);
@@ -311,10 +312,12 @@ export function planAgentDelegation({ agentPolicy, agentSigner, config, validUnt
 export function planAgentReplace({ oldRuleId, ...add }) {
   if (!Number.isInteger(oldRuleId) || oldRuleId < 0) throw new Error('oldRuleId required');
   const addPlan = planAgentDelegation(add);
-  return { experimental: true, steps: [
-    { kind: 'agent-remove', fn: 'remove_context_rule', args: [u32(oldRuleId)], authorizedBy: 'admin rule (passkey + ML-DSA)' },
-    ...addPlan.steps,
-  ] };
+  return { experimental: true, steps: [planAgentRemove({ ruleId: oldRuleId }), ...addPlan.steps] };
+}
+/** Removing an agent always means removing its whole rule. */
+export function planAgentRemove({ ruleId }) {
+  if (!Number.isInteger(ruleId) || ruleId < 0) throw new Error('ruleId required');
+  return { kind: 'agent-remove', fn: 'remove_context_rule', args: [u32(ruleId)], authorizedBy: 'admin rule (passkey + ML-DSA)' };
 }
 
 /**
@@ -417,9 +420,18 @@ export async function readAgentState(client, agentPolicy, account, contextRuleId
     const [usd, ...units] = await Promise.all([entry('AgentUsd', addr(account), u32(contextRuleId)), ...p.tokens.map((t) => entry('AgentUnits', addr(account), u32(contextRuleId), addr(String(t.token))))]);
     usdNow = liveHistory(usd.history, now);
     p.tokens.forEach((t, i) => { const h = liveHistory(units[i].history, now); Object.assign(tokens[String(t.token)], { spentUnits24h: dec(h.spent, Number(t.decimals)), historyLen: h.count }); });
-  } catch { exact = false; for (const t of Object.values(tokens)) { t.spentUnits24h = '0'; t.historyLen = 0; } }
+  } catch {
+    // agent-policy v8 (experimental, not deployed) keeps one shared list instead and has a view for it
+    try {
+      const all = (await client.view(agentPolicy, 'get_spends', [addr(account)])).filter((x) => Number(x.context_rule_id) === contextRuleId);
+      usdNow = liveHistory(all.map((x) => ({ timestamp: x.timestamp, value: x.usd })), now);
+      p.tokens.forEach((t, i) => { const h = liveHistory(all.filter((x) => Number(x.token_index) === i).map((x) => ({ timestamp: x.timestamp, value: x.units })), now); Object.assign(tokens[String(t.token)], { spentUnits24h: dec(h.spent, Number(t.decimals)), historyLen: h.count }); });
+    } catch { exact = false; usdNow = null; }
+  }
+  if (!exact) { for (const t of Object.values(tokens)) { t.spentUnits24h = '0'; t.historyLen = 0; } }
+  if (st.history_available === false) { exact = false; usdNow = null; } // v8: the chain refuses every agent payment until the missing records cannot matter
   return {
-    now, suspended: st.suspended, maxPriceAge: Number(p.max_price_age), oracleDecimals,
+    now, historyAvailable: st.history_available !== false, suspended: st.suspended, maxPriceAge: Number(p.max_price_age), oracleDecimals,
     agent: { revoked: st.revoked, expiresAt: Number(p.expires_at), maxPerTxUsd: dec(p.max_per_tx_usd, 7), dailyLimitUsd: dec(p.daily_limit_usd, 7),
       spentUsd24h: dec(st.spent_usd_24h, 7), recipients: p.recipients.map(String), historyLen: usdNow?.count ?? null, nextFreeAt: usdNow?.nextFreeAt ?? null, tokens },
     pool: { limitUsd: dec(pool.limit, 7), spentUsd24h: dec(pool.spent, 7), historyLen: poolNow.count, nextFreeAt: poolNow.nextFreeAt, agents: Number(pool.agents) },

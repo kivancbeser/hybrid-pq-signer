@@ -9,7 +9,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { xdr, Address, Keypair, Operation, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { addr, u32, hex, unhex, concat, signerScVal, webauthnSigner, mldsa44Signer, TxError } from './core.js';
 import { createClient, TESTNET } from './client.js';
-import { AGENT_ERRORS, AGENT_TESTNET, agentSigner, boundAgentKeyData, nextContextRuleId, planAgentDelegation, planEmergencyCall, planEmergencyRule, planResumeAgents, readAgentState, simulateAgentPayment } from './agent.js';
+import { AGENT_ERRORS, AGENT_TESTNET, agentSigner, boundAgentKeyData, nextContextRuleId, planAgentDelegation, planAgentRemove, planEmergencyCall, planEmergencyRule, planResumeAgents, readAgentState, simulateAgentPayment } from './agent.js';
 
 export const SESSION_TESTNET = {
   accountWasm: '223a4d56afb6c75f251e559d973e6f0b7893b300d3a67337714c4ee06cf71c2c',
@@ -60,7 +60,7 @@ const HUMAN = {
   RecipientNotAllowed: 'This recipient is not on the agent\'s allow-list.', TokenNotAllowed: 'This asset is not allowed for the agent.',
   PerTxLimitExceeded: 'The amount is above the agent\'s limit per payment.', PerTxUnitLimitExceeded: 'The amount is above the agent\'s limit per payment.',
   AgentDailyLimitExceeded: 'The payment would exceed the agent\'s own 24-hour budget.', AgentUnitLimitExceeded: 'The payment would exceed the agent\'s own 24-hour budget.',
-  PoolLimitExceeded: 'The payment would exceed the budget all agents share.', HistoryFull: 'The agent reached its maximum number of payments in 24 hours.',
+  PoolLimitExceeded: 'The payment would exceed the budget all agents share.', HistoryUnavailable: 'The record of recent spending is missing, so the contract refuses until 24 hours after the last payment.', HistoryFull: 'The agent reached its maximum number of payments in 24 hours.',
 };
 const FINAL = {
   Suspended: 'The owner suspended all agents.', Revoked: 'The owner revoked this agent.', Expired: 'This permission has expired.', SignatureInvalid: 'The agent\'s rule no longer exists for this key (revoked or expired).', RuleNotSatisfied: 'The rule no longer accepts this key (revoked or expired).',
@@ -137,6 +137,15 @@ export class AgentSession {
     const publicKey = external ? Uint8Array.from(external.publicKey) : new Uint8Array(key.rawPublicKey());
     const ruleId = await nextContextRuleId(this.client, this.account, this.feePayer.publicKey());
     const { sequence } = await this.client.server.getLatestLedger();
+    const { plan, config } = this.#delegation(name, limits, publicKey, ruleId, sequence);
+    const r = await this.#call({ contractId: this.account, fn: plan.steps[0].fn, args: plan.steps[0].args, signers: this.owner, ruleIds: [this.state.adminRuleId] });
+    if (external) this.#external.set(ruleId, external);
+    const agent = { name, ruleId, secret: key?.secret(), publicKey: hex(publicKey), custody: external?.label ?? 'this session', purpose: limits.purpose, expiresAt: config.expiresAt, symbols: limits.symbols, recipients: limits.recipients, createdHash: r.hash };
+    this.state.agents.push(agent);
+    return { ...agent, secret: undefined, hash: r.hash };
+  }
+  /** Builds and validates the delegation call. Throws on a bad name or bad limits before anything is signed. */
+  #delegation(name, limits, publicKey, ruleId, sequence) {
     const ledgerTime = Math.floor(Date.now() / 1000);
     const config = {
       oracle: this.contracts.reflector, maxPriceAge: 900,
@@ -147,11 +156,26 @@ export class AgentSession {
     const keyData = boundAgentKeyData({ publicKey, ruleId, account: this.account });
     const plan = planAgentDelegation({ agentPolicy: this.contracts.agentPolicy, agentSigner: { verifier: this.contracts.agentPolicy, keyData }, config, account: this.account, ruleId, name,
       validUntilLedger: sequence + Math.ceil(limits.lifetimeSeconds / 4) + 720 });
-    const r = await this.#call({ contractId: this.account, fn: plan.steps[0].fn, args: plan.steps[0].args, signers: this.owner, ruleIds: [this.state.adminRuleId] });
-    if (external) this.#external.set(ruleId, external);
-    const agent = { name, ruleId, secret: key?.secret(), publicKey: hex(publicKey), custody: external?.label ?? 'this session', expiresAt: config.expiresAt, symbols: limits.symbols, recipients: limits.recipients, createdHash: r.hash };
-    this.state.agents.push(agent);
-    return { ...agent, secret: undefined, hash: r.hash };
+    return { plan, config };
+  }
+
+  /**
+   * Changes an agent: removes its whole rule, then adds a new one with a new key (both keys sign twice). The shared
+   * budget keeps its history, so replacing an agent never resets what was already spent. If the second step fails the
+   * agent is gone, not unrestricted: `addAgent` can be called again.
+   */
+  async replaceAgent(ruleId, name, limits, external = null) {
+    this.agent(ruleId);
+    this.#delegation(name, limits, new Uint8Array(32).fill(1), ruleId, 1); // a bad name or limit must fail before the old rule is removed
+    const gone = await this.removeAgent(ruleId);
+    return { ...await this.addAgent(name, limits, external), removedRuleId: ruleId, removedHash: gone.hash };
+  }
+  /** Removes an agent's rule from the account (both keys). Also frees its place: an account has at most 4 agents. */
+  async removeAgent(ruleId) {
+    const a = this.agent(ruleId), call = planAgentRemove({ ruleId });
+    const r = await this.#call({ contractId: this.account, fn: call.fn, args: call.args, signers: this.owner, ruleIds: [this.state.adminRuleId] });
+    this.state.agents = this.state.agents.filter((x) => x !== a); this.#external.delete(ruleId);
+    return { outcome: 'confirmed', hash: r.hash, ruleId: this.state.adminRuleId };
   }
 
   agent(ruleId) { const a = this.state.agents.find((x) => x.ruleId === ruleId); if (!a) throw new Error(`no agent with rule ${ruleId}`); return a; }
@@ -214,6 +238,11 @@ export class AgentSession {
   async resume() {
     const p = planResumeAgents({ agentPolicy: this.contracts.agentPolicy, account: this.account, adminRuleId: this.state.adminRuleId });
     const r = await this.#call({ contractId: p.contractId, fn: p.fn, args: p.args, signers: this.owner, ruleIds: p.ruleIds });
+    return { outcome: 'confirmed', hash: r.hash };
+  }
+  /** Moves tokens the fee payer holds itself into a smart account (setting up a treasury). Signed by the fee payer only. */
+  async fundToken({ symbol = 'XLM', to = this.account, amount }) {
+    const t = this.#token(symbol), r = await this.client.sendOp(this.feePayer, Operation.invokeContractFunction({ contract: t.token, function: 'transfer', args: [addr(this.feePayer.publicKey()), addr(to), i128(parseAmount(amount, t.decimals))] }));
     return { outcome: 'confirmed', hash: r.hash };
   }
   async balance(symbol = 'XLM') { return formatAmount(await this.client.view(this.#token(symbol).token, 'balance', [addr(this.account)])); }

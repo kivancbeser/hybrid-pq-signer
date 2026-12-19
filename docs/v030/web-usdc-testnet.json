@@ -1,0 +1,29 @@
+{
+ "date": "2026-12-19T18:40:12.572Z",
+ "network": "Stellar testnet",
+ "authenticator": "Chrome virtual authenticator (software), not Touch ID",
+ "account": "CBIPKZJUZF2W2SR3W6ANE7TTRL4TNXKE7JD3FWE5NAQYAB6K5KTW25MX",
+ "fundTx": "201ae31466d77c0f3f7fbf657ba224fc389fac964a0e506a41d98bc1f0123c98",
+ "steps": [
+  {
+   "label": "account with XLM and USDC rules created in the browser",
+   "pass": true,
+   "detail": "CBIPKZJUZF2W2SR3W6ANE7TTRL4TNXKE7JD3FWE5NAQYAB6K5KTW25MX"
+  },
+  {
+   "label": "0.5 USDC with the passkey alone",
+   "pass": true,
+   "detail": "Submitted and confirmed with the passkey alone 0.5 USDC ≈ $0.50 · 33d72e834669… ↗ · 2.4 kB · fee 0.3978 XLM 33d72e834669a93adbe93c2d93ed609728335548bac8788af9e48e7db669a82a"
+  },
+  {
+   "label": "0.8 USDC more with the passkey alone is refused (cap 1 USDC)",
+   "pass": true,
+   "detail": "Rejected by the contracts in simulation — not submitted, no fee #5114 — This payment would exceed the token's own 24-hour cap (dual-limit v2). It needs passkey + ML-DSA."
+  },
+  {
+   "label": "the same 0.8 USDC with passkey + ML-DSA",
+   "pass": true,
+   "detail": "Submitted and confirmed with passkey + ML-DSA 0.8 USDC ≈ $0.80 · 1eb2bf77f203… ↗ · 5.7 kB · fee 0.0022 XLM 1eb2bf77f203be6097e1951786391f1e9ba11ae161bc95cc7706349f43bf4883"
+  }
+ ]
+}

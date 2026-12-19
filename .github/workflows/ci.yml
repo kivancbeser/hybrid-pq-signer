@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        contract: [ml-dsa-verifier, usd-tier-policy, dual-limit-policy, agent-policy, agent-brake]
+        contract: [ml-dsa-verifier, usd-tier-policy, dual-limit-policy, agent-policy, agent-brake, agent-policy-v8, agent-policy-compare]
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
