@@ -12,6 +12,16 @@ Please open a private report through GitHub's "Report a vulnerability" (Security
 |---|---|---|---|
 | 2026-12-19 | v0.1.0-hackathon, v0.1.1 (web demo) | HTML injection (stored XSS) through malformed on-chain rule data shown by "Scan any account". Found in an AI-assisted code review and reproduced locally only; no evidence of use. Precautions for demo users: [release notes](docs/RELEASE_NOTES_v0.1.2.md) | v0.1.2 |
 
+## Dependency advisories (checked 2026-12-19 against OSV)
+
+`npm audit`: 0 vulnerabilities. The locked Rust crates have RustSec advisories that come in through `soroban-sdk` and
+`stellar-accounts`:
+
+- `curve25519-dalek`, `crypto-bigint`, `chrono`, `paste`: used only when running tests on a computer; not in the contracts' Wasm dependency tree.
+- `heapless` 0.8.0 (nine unsoundness notices about `IndexMap`, `Deque`, `Spsc`, sorted lists, pools and `FindMut`): is in the
+  Wasm dependency tree of the policy contracts. The crates that use it there use only `heapless::String` and `heapless::Vec`, so
+  we found no affected code path. It will go away with an upstream update; changing it now would change the deployed Wasm.
+
 ## What the contracts enforce
 
 - Rule 0 (`Default`) has no policy, so OpenZeppelin requires **every** signer: passkey **and** ML-DSA-44. It covers everything, including signer, rule and policy changes and code upgrades.
