@@ -134,3 +134,19 @@ published v0.1.2 hotfix. The reviewer ran nothing; fixes below were tested local
 Test-quality notes, acted on 2026-12-19 morning: a direct `verify` test asserts the exact `WrongRule` code for ten cases
 (other rule, forged ids, mixed rules, too few, none, more than 8, tampered payload, another account, two positive controls); the
 brake test has a positive control; the oracle-decimals test asserts `PriceOutOfBounds`. `cargo test`: 64 pass.
+
+## Round 5 (2026-12-19, alpha.2) — AI-assisted self-review by the same assistant that wrote the code, not an audit
+Scope: agent-policy v7 diff, `agent-session.js`, `x402.js`, the x402 merchant and facilitator, the playground, the Fystack adapters.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Medium | The agent-key binding check always failed in browsers (`Buffer` is Node-only, and the error was swallowed) | **Fixed**, with a source test; verified by a live browser run |
+| 2 | Low | v7 no longer emits `AgentSpent`, so indexers must use the token's `transfer` events | Accepted, documented |
+| 3 | Low | The public merchant has no rate limit. Its facilitator pays fees with Friendbot money created in memory | Accepted for a testnet demo; a real deployment needs limits |
+| 4 | Low | mpcium drops a leading zero byte of the digest | Handled: such digests are refused and retried, and every signature is verified before use |
+| 5 | Info | Playground keys live in `sessionStorage`; any script on the origin could read them | Accepted: worthless keys, strict CSP, separate from the Dashboard account |
+| 6 | Info | The client trusts the RPC node for the receipt check and for simulation results | Accepted |
+
+Checked: x402 terms are validated before signing; an owner approval is bound to URL, payee, amount and asset; merchant
+text is escaped before display; the merchant delivers only after settlement; a used payment header is refused on testnet.
+No known critical issue is open. An independent review has not been done.

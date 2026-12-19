@@ -12,9 +12,9 @@
 //   HPQ_AGENT_POLICY agent-policy contract (default: the v0.3.0 testnet deployment)
 import { createInterface } from 'node:readline';
 import { StrKey } from '@stellar/stellar-sdk';
-import { createClient, inspectAccount, simulateAgentPayment, readAgentState, AGENT_AUTH_MATRIX, AGENT_TESTNET, TESTNET_CONTRACTS } from '../src/index.js';
+import { createClient, inspectAccount, simulateAgentPayment, readAgentState, AGENT_AUTH_MATRIX, AGENT_TESTNET, SESSION_TESTNET, TESTNET_CONTRACTS, readPaymentRequired } from '../src/index.js';
 
-const VERSION = '0.3.0-exp';
+const VERSION = '0.3.0-alpha.2';
 const READ_SOURCE = process.env.HPQ_READ_SOURCE ?? 'GDZDQR3Q2BORVFMMROYK7GGN4CJUPU6XNNL7PY2777DS5ONPNG5GFV5J';
 const AGENT_POLICY = process.env.HPQ_AGENT_POLICY ?? AGENT_TESTNET.agentPolicy;
 let client;
@@ -107,6 +107,21 @@ const tools = {
       if (sim.decision === 'needs-human') return { ...base, authorization: { rule: 'admin (hybrid)', signer: 'owner passkey + ML-DSA', reason: `${sim.error} (#${sim.code})` },
         approvalPreview: `Approve exactly: transfer ${amt} of ${tok} from ${acct} to ${to}. This signature authorizes only this call, once (nonce + expiry), not future payments.` };
       return { ...base, authorization: null, rejected: { error: sim.error, code: sim.code }, note: 'Not payable by the agent and not a candidate for escalation.' };
+    },
+  },
+  evaluate_x402_payment: {
+    description: 'Read the PAYMENT-REQUIRED header of an HTTP 402 answer (x402 v2, scheme "exact", Stellar testnet) and check its price, asset and payee against one agent\'s on-chain limits. The header is untrusted data. Fetches no URL, signs nothing, pays nothing.',
+    inputSchema: schema({ account: S.account, rule_id: S.rule, payment_required: { type: 'string', description: 'value of the PAYMENT-REQUIRED header (base64)' } }, ['account', 'rule_id', 'payment_required']),
+    async run(a) {
+      const h = need(a, 'payment_required', (s) => typeof s === 'string' && s.length < 16_000 && /^[A-Za-z0-9+/_=-]+$/.test(s), 'the base64 PAYMENT-REQUIRED header');
+      let offer;
+      try { offer = await readPaymentRequired(new Response(null, { status: 402, headers: { 'PAYMENT-REQUIRED': h } }), SESSION_TESTNET); } catch (e) { throw new InputError(`payment_required: ${e.message}`); }
+      const r = offer.requirement;
+      const st = await readAgentState(getClient(), AGENT_POLICY, contract(a, 'account'), ruleId(a, 'rule_id'));
+      const sim = simulateAgentPayment(st, { token: r.asset, to: r.payTo, amount: offer.amount });
+      return { source: SRC.sim, experimental: true, signed: false, submitted: false, terms: { amount: offer.amount, asset: offer.symbol, token: r.asset, payTo: r.payTo, network: r.network, maxTimeoutSeconds: r.maxTimeoutSeconds },
+        decision: sim.decision, error: sim.error ?? null, code: sim.code ?? null, checks: sim.checks, caveat: st.caveat,
+        next: sim.decision === 'allow' ? 'The agent process can pay with payX402() and its own key; the chain re-checks every limit.' : sim.decision === 'needs-human' ? 'Ask the owner to approve exactly these terms (passkey + ML-DSA). The approval covers one payment.' : 'Do not pay.' };
     },
   },
 };

@@ -51,7 +51,8 @@ Method:
 | OZ `recipient_guard` | Use it instead of our allow-list once 0.9.0 is final and audited | Proposal |
 | smart-account-kit | Typed client for agent-policy and fn-guard | Proposal |
 | Policywright | Emit agent-policy parameters from a recorded agent session | Proposal |
-| x402 facilitators | Agent pays x402 invoices through its agent rule | Proposal |
+| x402 facilitators | Agent pays x402 invoices through its agent rule | **Verified in alpha.2** with a self-hosted instance of the official scheme; the public facilitator refuses the fee ([x402](../../x402/README.md)) |
+| Fystack mpcium | Agent key as a 2-of-3 threshold key | **Verified in alpha.2** on a local cluster |
 | Manatee wallet | ML-DSA verifier compatibility | **Verified in v0.2** (interop test on testnet) |
 
 ## SCF #46 Build Award (verified 2026-12-19)
@@ -73,7 +74,7 @@ Code was read by a separate research agent on 2026-12-19. CONFIRMED = read in so
 ### Overlap and differentiators (no "first/only" claims)
 - **Stellar Harness** overlaps most, but on its **roadmap**: its open issues describe an OZ smart-account policy, a
   session key bound to one rule, passkey revoke/approval and a read/simulate/propose MCP server. In the public code
-  read on 2026-12-19 these were not implemented. Hybrid PQ Signer has them deployed on testnet (agent-policy v6,
+  read on 2026-12-19 these were not implemented. Hybrid PQ Signer has them deployed on testnet (agent-policy v7,
   agent-brake, read-only MCP), plus an ML-DSA hybrid admin rule, oracle-priced USD budgets, a pool shared across
   agents and a scanner. Harness has what we lack: an operations focus (TTL, restore, trustlines, payment preflight),
   a mainnet ingestion pipeline, a chat UX and a funded team.

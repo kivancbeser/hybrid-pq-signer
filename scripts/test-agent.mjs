@@ -209,5 +209,15 @@ t('planAgentDelegation refuses a plan without (account, ruleId) binding', () => 
   assert.throws(() => planAgentDelegation({ agentPolicy: c, agentSigner: boundSigner(c), config: {}, validUntilLedger: 9, now: NOW }), (e) => e.code === 'AGENT_BINDING_REQUIRED');
 });
 
+{
+  // Browsers have no global Buffer: a bare `Buffer.from` in the SDK made the agent-key binding check fail silently
+  // in the playground (found before alpha.2). Only `globalThis.Buffer` with a fallback is allowed.
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../sdk/src/', import.meta.url);
+  t('SDK sources never use a bare Node Buffer', () => {
+    const bad = readdirSync(dir).filter((f) => f.endsWith('.js') && /(?<!globalThis\.)\bBuffer\.(from|alloc|concat)/.test(readFileSync(new URL(f, dir), 'utf8')));
+    if (bad.length) throw new Error(bad.join(', '));
+  });
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

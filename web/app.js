@@ -502,11 +502,11 @@ function previewAuth(i, token, amount) {
 }
 
 /** What can act on this account, by category, with the configured limits (descriptive, never a safety verdict). */
-const AGENT_POLICY_V4 = 'CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF'; // agent-policy v6 (name kept)
+const AGENT_POLICIES = ['CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML', 'CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF']; // agent-policy v7, v6
 const AGENT_BRAKE = 'CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y';
 const PROFILE_CLS = { hybrid: 'good', 'passkey-limited': 'warn', agent: 'warn', approvals: 'warn', unverified: 'warn', inert: 'warn', emergency: 'warn', 'unlimited-classical': 'bad', unsupported: 'bad' };
 function profileHtml(i) {
-  const p = authorizationProfile(i, { agentPolicies: [AGENT_POLICY_V4], ruleBoundAgentPolicies: [AGENT_POLICY_V4], agentBrakes: [AGENT_BRAKE] });
+  const p = authorizationProfile(i, { agentPolicies: AGENT_POLICIES, ruleBoundAgentPolicies: AGENT_POLICIES, agentBrakes: [AGENT_BRAKE] });
   return `<div class="profile"><h3>Who can act on this account</h3><ul>${p.map((c) => `<li><span class="pill ${PROFILE_CLS[c.key] ?? ''}">${esc(c.title)}</span>
     <ul class="fine">${c.details.map((d) => `<li>${esc(d).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(name(x)))}</li>`).join('')}<li><b>Risk:</b> ${esc(c.risk)}</li></ul></li>`).join('')}</ul>
     <p class="fine">Limits are shown as configured on-chain. No amount makes an account safe in general: decide whether these limits fit your use.</p></div>`;

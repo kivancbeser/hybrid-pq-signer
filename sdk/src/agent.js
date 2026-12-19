@@ -4,7 +4,7 @@
 import { xdr, nativeToScVal, Address } from '@stellar/stellar-sdk';
 import { addr, u32, struct, signerScVal } from './core.js';
 
-export const AGENT_POLICY_VERSION = 6;
+export const AGENT_POLICY_VERSION = 7;
 export const AGENT_LIMITS = { maxTokens: 4, maxRecipients: 16, maxDelegationSeconds: 30 * 86_400, maxPriceAge: 3600, maxHistory: 64, maxAgentSpends: 16, windowSeconds: 86_400 };
 
 export const AGENT_ERRORS = {
@@ -202,7 +202,7 @@ export function parseBoundAgentKeyData(keyData) {
   const b = Uint8Array.from(keyData ?? []);
   if (b.length < 44) return null;
   try {
-    const account = Address.fromScVal(xdr.ScVal.fromXDR(Buffer.from(b.slice(36)))).toString();
+    const account = Address.fromScVal(xdr.ScVal.fromXDR(btoa(String.fromCharCode(...b.slice(36))), 'base64')).toString();
     return { publicKey: b.slice(0, 32), ruleId: new DataView(b.buffer, b.byteOffset).getUint32(32, false), account };
   } catch { return null; }
 }
@@ -255,7 +255,7 @@ export async function nextContextRuleId(client, account, probeAddress = 'GDZDQR3
  * which accepts plain transfers only. `validUntilLedger` is required by the policy.
  */
 /**
- * agent-policy v6 signature: `ed25519 sig (64) || signature_payload (32) || context_rule_ids (u32 BE)`.
+ * agent-policy signature (v6 and later): `ed25519 sig (64) || signature_payload (32) || context_rule_ids (u32 BE)`.
  * The contract recomputes the OpenZeppelin auth digest from these and requires every rule id to be the key's
  * own bound rule, so a copy of the key on another rule never verifies. Pass `sign(digest)` from the agent's key.
  */
@@ -275,7 +275,7 @@ export function agentSignature(sig64, signaturePayload, ruleIds) {
  */
 export function agentSigner({ verifier, keyData, ruleId, sign }) {
   return { kind: 'agent', ruleId, verifier, keyData, async sign(digest, ctx) {
-    if (!ctx?.signaturePayload || !ctx?.ruleIds?.length) throw new Error('agent-policy v6 needs the signature payload and rule ids');
+    if (!ctx?.signaturePayload || !ctx?.ruleIds?.length) throw new Error('agent-policy needs the signature payload and rule ids');
     if (ctx.ruleIds.some((r) => r !== ruleId)) throw Object.assign(new Error(`agent key is bound to rule ${ruleId}; refusing to sign for rules ${ctx.ruleIds.join(',')}`), { code: 'AGENT_WRONG_RULE' });
     return agentSignature(await sign(digest), ctx.signaturePayload, ctx.ruleIds);
   } };
@@ -340,8 +340,8 @@ export function planEmergencyRule({ agentBrake, passkeySigner, name = 'emergency
 export const AGENT_AUTH_MATRIX = [
   { action: 'Pay within agent limits to an allowed recipient', agent: 'yes', passkey: 'no agent rule (a dual-limit everyday rule may allow small payments)', hybrid: 'yes', enforcedBy: 'on-chain: agent-policy (experimental testnet deployment, unaudited)' },
   { action: 'Pay above limits / new recipient / other token', agent: 'no', passkey: 'no', hybrid: 'yes (human escalation)', enforcedBy: 'on-chain: agent-policy (experimental testnet deployment, unaudited)' },
-  { action: 'Suspend all agents', agent: 'no', passkey: 'yes, via emergency rule (agent-brake)', hybrid: 'yes', enforcedBy: 'on-chain: agent-brake + agent-policy v6 (experimental testnet deployment, unaudited)' },
-  { action: 'Revoke one agent', agent: 'no', passkey: 'yes, via emergency rule (agent-brake)', hybrid: 'yes', enforcedBy: 'on-chain: agent-brake + agent-policy v6 (experimental testnet deployment, unaudited)' },
+  { action: 'Suspend all agents', agent: 'no', passkey: 'yes, via emergency rule (agent-brake)', hybrid: 'yes', enforcedBy: 'on-chain: agent-brake + agent-policy v7 (experimental testnet deployment, unaudited)' },
+  { action: 'Revoke one agent', agent: 'no', passkey: 'yes, via emergency rule (agent-brake)', hybrid: 'yes', enforcedBy: 'on-chain: agent-brake + agent-policy v7 (experimental testnet deployment, unaudited)' },
   { action: 'Resume agents', agent: 'no', passkey: 'no', hybrid: 'yes', enforcedBy: 'on-chain: the emergency rule only reaches agent-brake, which has no resume; resume is on agent-policy and needs the admin rule (experimental testnet deployment, unaudited)' },
   { action: 'Add / remove agent, change limits, extend expiry', agent: 'no', passkey: 'no', hybrid: 'yes', enforcedBy: 'on-chain (OZ admin rule, deployed in v0.2)' },
   { action: 'Detach agent-policy from an agent rule (remove_policy)', agent: 'no', passkey: 'no', hybrid: 'allowed but pointless: replace the whole rule instead (planAgentReplace)', enforcedBy: 'on-chain (agent-policy v4+, experimental testnet deployment, unaudited): every agent key is bound to its rule and stops verifying once the policy is detached; install refuses unbound keys' },
@@ -359,13 +359,16 @@ export async function readAgentStatus(client, agentPolicy, account, contextRuleI
 /** Testnet deployment of the EXPERIMENTAL v0.3.0 contracts (new addresses; see deployments/testnet-v030-exp.json). */
 export const AGENT_TESTNET = {
   network: 'testnet',
-  // agent-policy v6: its own agent-key verifier (N1) whose signatures are bound to the key's own rule (v6),
+  // agent-policy v7: its own agent-key verifier (N1) whose signatures are bound to the key's own rule (v6),
+  // no extra contract event on payments, so x402 facilitators accept them (v7),
   // obeys agent-brake (N3), max 4 agents (N4).
   // Experimental testnet deployment, unaudited.
-  agentPolicy: 'CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF',
+  agentPolicy: 'CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML',
   agentBrake: 'CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y',
+  // Earlier version that is still recognised when scanning accounts created with v0.3.0-alpha.1 (same checks).
+  agentPolicyV6: 'CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF',
   fnGuardPolicy: 'CBKGOHKHP73RYSM454KJH4QEYSK7CX6WOFZA22KSYHVDP22W32KALM2O',
-  note: 'fnGuardPolicy kept deployed but its emergency form is unsupported (N3). Superseded: agent-policy v5 CAQFHQ3C…, v4 CAC3EH72…, v3 CD7CY6U5…, agent-verifier CAMWX6LD… (deployments/testnet-v030-exp.json)',
+  note: 'fnGuardPolicy kept deployed but its emergency form is unsupported (N3). Superseded: agent-policy v6 CCVIARDN…, v5 CAQFHQ3C…, v4 CAC3EH72…, v3 CD7CY6U5…, agent-verifier CAMWX6LD… (deployments/testnet-v030-exp.json)',
 };
 
 const dec = (v, d) => { const s = BigInt(v).toString().padStart(d + 1, '0'); return `${s.slice(0, -d)}.${s.slice(-d)}`.replace(/^(-?)0+(\d)/, '$1$2'); };

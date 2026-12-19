@@ -1,6 +1,6 @@
 // Example 3 · AI-agent delegated spending (EXPERIMENTAL, offline).
 //   node examples/agent-delegation.mjs
-// Uses the experimental testnet deployment (agent-policy v6 + agent-brake, AGENT_TESTNET). Offline: builds the
+// Uses the experimental testnet deployment (agent-policy v7 + agent-brake, AGENT_TESTNET). Offline: builds the
 // add_context_rule arguments an owner would sign with passkey + ML-DSA, and runs the read-only simulator on a few
 // payments. No network, no owner keys. With a client, get the rule id from nextContextRuleId(client, account).
 import { Keypair, StrKey } from '@stellar/stellar-sdk';

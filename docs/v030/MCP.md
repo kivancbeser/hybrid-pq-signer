@@ -14,6 +14,7 @@
 | `inspect_agent_permissions` | on-chain read | agent-policy limits, recipients, tokens, expiry, revoke and suspend state, pool |
 | `get_remaining_budget` | on-chain read | Agent and pool USD budget left in the rolling 24 h |
 | `simulate_payment` | simulation on live state | Returns allow, needs-human or reject, with each check. Unit spend per token is not readable from a view; the chain still enforces it |
+| `evaluate_x402_payment` | simulation on live state | Reads the `PAYMENT-REQUIRED` header of an HTTP 402 answer and checks price, asset and payee against one agent's limits. Fetches no URL, pays nothing |
 | `explain_authorization` | static | Which signatures each action needs and what enforces it |
 | `prepare_payment_request` | unsigned description | One exact transfer plus the authorization it needs. For an escalation, a human approval preview bound to that call only |
 
@@ -72,7 +73,10 @@ A fixed script plays the agent: it reads its permissions and budget over MCP, th
 intents. Each is one of: **pay** with its own key, **ask a human** (passkey + ML-DSA, with the exact approval
 text), or **refuse**. It prints unsigned calls only. The recorded run is in `docs/v030/mcp-deterministic-run.txt`.
 
+## Paying over x402
+
+The MCP server only evaluates. The process that holds the agent's key pays with `payX402()` from the SDK: see [x402/README.md](../../x402/README.md). The owner's keys stay outside both.
+
 ## Proposals (not implemented)
 
-- **x402 payment flows.** An x402 client would call `prepare_payment_request`, and the agent would sign with its delegated key. This is not built or tested.
 - **Stellar AI Agent Kit / other agent frameworks.** The same split applies: the framework holds only the agent key, and policy limits stay on-chain. Not tested.

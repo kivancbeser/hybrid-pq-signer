@@ -1,0 +1,29 @@
+# Local TESTNET cluster: 3 nodes of Fystack's open-source MPC engine (github.com/fystack/mpcium, Apache-2.0).
+# All keys and shares are generated on this computer by setup.sh into .state/ (git-ignored) and Docker volumes.
+# Only NATS is published, and only on 127.0.0.1. Not a production deployment: no TLS, one host, dev-mode Consul.
+name: hpq-fystack-mpc
+services:
+  consul:
+    image: consul:1.15.4
+    command: "agent -server -node=server-1 -bootstrap-expect=1 -client=0.0.0.0"
+    healthcheck: { test: ["CMD", "consul", "operator", "raft", "list-peers"], interval: 3s, timeout: 3s, retries: 20 }
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-m", "8222"]
+    ports: ["127.0.0.1:4322:4222"]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"], interval: 3s, timeout: 3s, retries: 20 }
+  node0: &node
+    image: docker.io/fystacklabs/mpcium:0.4.1
+    user: "0:0"
+    command: ["start", "-n", "node0", "--peers", "/app/peers.json"]
+    volumes: ["./.state/config.yaml:/app/config.yaml:ro", "./.state/node0/identity:/app/identity:ro", "./.state/node0/peers.json:/app/peers.json:ro", "node0_db:/app/db"]
+    depends_on: { consul: { condition: service_healthy }, nats: { condition: service_healthy } }
+  node1:
+    <<: *node
+    command: ["start", "-n", "node1", "--peers", "/app/peers.json"]
+    volumes: ["./.state/config.yaml:/app/config.yaml:ro", "./.state/node1/identity:/app/identity:ro", "./.state/node1/peers.json:/app/peers.json:ro", "node1_db:/app/db"]
+  node2:
+    <<: *node
+    command: ["start", "-n", "node2", "--peers", "/app/peers.json"]
+    volumes: ["./.state/config.yaml:/app/config.yaml:ro", "./.state/node2/identity:/app/identity:ro", "./.state/node2/peers.json:/app/peers.json:ro", "node2_db:/app/db"]
+volumes: { node0_db: {}, node1_db: {}, node2_db: {} }

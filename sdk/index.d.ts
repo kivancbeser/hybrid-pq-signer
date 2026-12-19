@@ -205,9 +205,42 @@ export function planEmergencyCall(o: { agentBrake: string; agentPolicy?: string;
 /** Resume after suspend: needs passkey + ML-DSA (hybrid admin rule). */
 export function planResumeAgents(o: { agentPolicy: string; account: string; adminRuleId?: number }): { contractId: string; fn: 'resume'; args: unknown[]; ruleIds: number[]; signers: ['passkey', 'ml-dsa']; experimental: true };
 export function readAgentState(client: Client, agentPolicy: string, account: string, ruleId: number): Promise<Record<string, unknown>>;
-export const AGENT_TESTNET: { network: 'testnet'; agentPolicy: string; agentBrake: string; fnGuardPolicy: string; note: string };
+export const AGENT_TESTNET: { network: 'testnet'; agentPolicy: string; agentPolicyV6: string; agentBrake: string; fnGuardPolicy: string; note: string };
 export function authorizationProfile(inspection: unknown, o?: { agentPolicies?: string[]; ruleBoundAgentPolicies?: string[]; agentBrakes?: string[] }): { key: 'hybrid' | 'passkey-limited' | 'agent' | 'inert' | 'emergency' | 'approvals' | 'unverified' | 'unlimited-classical' | 'unsupported'; title: string; ruleIds: number[]; details: string[]; risk: string }[];
-/** agent-policy v6 signature bytes: sig(64) ‖ signature_payload(32) ‖ rule ids (u32 BE, 1..8). */
+/** agent-policy (v6 and later) signature bytes: sig(64) ‖ signature_payload(32) ‖ rule ids (u32 BE, 1..8). */
 export function agentSignature(sig64: Uint8Array, signaturePayload: Uint8Array, ruleIds: number[]): Uint8Array;
 /** Agent signer for the SDK client; refuses to sign for any rule but its bound one (code AGENT_WRONG_RULE). */
 export function agentSigner(o: { verifier: string; keyData: Uint8Array; ruleId: number; sign: (digest: Uint8Array) => Uint8Array | Promise<Uint8Array> }): { kind: 'agent'; ruleId: number; verifier: string; keyData: Uint8Array; sign(digest: Uint8Array, ctx?: { signaturePayload: Uint8Array; ruleIds: number[] }): Promise<Uint8Array> };
+
+// ------------------------------------------------------------------ agent sessions and x402 (experimental, testnet)
+export const SESSION_TESTNET: { accountWasm: string; mldsaVerifier: string; p256Verifier: string; reflector: string; tokens: Record<string, { token: string; decimals: number; band: [string, string] }> };
+export interface AgentLimits { symbols: string[]; maxPerTxUnits: number | string; dailyUnits?: number | string; maxPerTxUsd: number | string; dailyLimitUsd: number | string; poolLimitUsd: number | string; recipients: string[]; lifetimeSeconds: number }
+/** An agent key held outside the session (HSM, MPC cluster). `sign` returns a 64-byte ed25519 signature over the digest. */
+export interface ExternalAgentKey { publicKey: Uint8Array; sign(digest: Uint8Array): Promise<Uint8Array>; label?: string }
+export interface AgentDecision { outcome: 'confirmed' | 'refused' | 'failed-on-chain'; hash: string | null; ruleId: number; code?: number | null; name?: string | null; message?: string }
+export interface ApprovalRequest { readonly id: string; readonly ruleId: number; readonly agent: string; readonly account: string; readonly symbol: string; readonly token: string; readonly to: string; readonly amount: string; readonly units: string; readonly reason?: string; readonly x402: string | null; readonly createdAt: number }
+export class AgentSession {
+  constructor(o?: { client?: Client; state?: Record<string, unknown>; contracts?: Record<string, unknown>; passkeySigner?: unknown; fetchImpl?: typeof fetch; onStep?: (text: string) => void });
+  readonly account: string;
+  toJSON(): Record<string, unknown>;
+  create(o?: { ownerKind?: 'software' | 'passkey'; passkey?: unknown; startXlm?: number }): Promise<{ account: string; deployHash: string; fundHash: string }>;
+  enableEmergency(): Promise<{ hash: string; ruleId: number }>;
+  addAgent(name: string, limits: AgentLimits, external?: ExternalAgentKey | null): Promise<{ name: string; ruleId: number; publicKey: string; hash: string }>;
+  agentPay(ruleId: number, p: { symbol?: string; to: string; amount: string }): Promise<AgentDecision>;
+  explain(ruleId: number, p: { symbol?: string; to: string; amount: string }): Promise<{ state: unknown; sim: unknown }>;
+  readAgent(ruleId: number): Promise<Record<string, unknown>>;
+  requestApproval(p: { ruleId: number; symbol?: string; to: string; amount: string; reason?: string; x402?: string | null }): ApprovalRequest;
+  approve(r: ApprovalRequest): Promise<{ outcome: 'confirmed'; hash: string; ruleId: number }>;
+  suspend(): Promise<{ hash: string }>;
+  revoke(ruleId: number): Promise<{ hash: string }>;
+  resume(): Promise<{ hash: string }>;
+  balance(symbol?: string): Promise<string>;
+}
+export function agentRefusalAdvice(name: string | null | undefined): { human: boolean; text: string };
+export function explainRefusal(codes?: number[]): { code: number | null; name: string | null };
+export function parseAmount(x: string | number, decimals?: number): bigint;
+export function formatAmount(v: bigint | string | number, decimals?: number): string;
+export interface X402Offer { resource: unknown; requirement: { scheme: 'exact'; network: string; amount: string; asset: string; payTo: string; maxTimeoutSeconds: number }; symbol: string; amount: string; error?: string }
+export function readPaymentRequired(res: Response, o: { tokens: Record<string, { token: string; decimals: number }> }): Promise<X402Offer>;
+/** One x402 purchase by an agent rule, or by the owner for one previously approved request. Verifies the receipt on the ledger. */
+export function payX402(session: AgentSession, url: string, o: { by: number | 'owner'; approved?: ApprovalRequest | null; fetchImpl?: typeof fetch; onStep?: (kind: string, text: string, offer?: X402Offer) => void }): Promise<{ outcome: 'paid' | 'refused' | 'declined' | 'unverified-receipt'; hash?: string | null; offer: X402Offer; code?: number | null; name?: string | null; data?: unknown }>;

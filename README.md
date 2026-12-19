@@ -1,7 +1,7 @@
 # Hybrid PQ Signer
 
-> 🧪 **Experimental branch, v0.3.0-alpha.1.** Testnet only, unaudited, never merged into the stable app. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main).
-> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.1.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.1.md).
+> 🧪 **Testnet preview, v0.3.0-alpha.2.** Our main demonstration: testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main).
+> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.2.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.2.md).
 
 [![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
 [![live demo](https://img.shields.io/badge/live%20demo-testnet%20beta-2ea44f)](https://hybrid-pq-signer.vercel.app/)
@@ -9,13 +9,13 @@
 [![status](https://img.shields.io/badge/status-unaudited-red)](SECURITY.md)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Upgrade security. Keep your account.**
+**Adaptive authorization infrastructure for Stellar. One security layer for wallets, treasuries and AI agents.**
 
-Adaptive post-quantum security infrastructure for Stellar smart accounts: an open-source policy contract, account scanner, upgrade planner and SDK for wallet developers. Status: **Testnet Beta / Developer Preview**.
+The risk of a payment decides which signatures it needs: one key inside a USD budget, passkey + post-quantum ML-DSA above it, and restricted keys for AI agents. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
 
 **Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
-> **v0.3.0-alpha.1 (experimental, separate testnet addresses, unaudited; not on the live demo):** delegated AI-agent spending. Each agent has its own key, bound on-chain to one account and one rule (agent-policy v6), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
+> **v0.3.0-alpha.2 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold (MPC) agent keys](integrations/fystack-mpc/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
 
 > **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, not yet on the live demo):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The live demo still runs v0.1.2 (v0.1.1 plus a security fix).
 
@@ -33,7 +33,7 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 | Stellar wallet developers | Policy contract, scanner, upgrade planner, SDK with TypeScript types | npm package, OZ 0.9 support |
 | Individual smart account users | Passkey for daily spending, ML-DSA above the allowance (via the web demo) | Separate-device ML-DSA custody and recovery |
 | Treasury platforms, payment providers, DAOs | Same policy contract, configurable USD allowance | Threshold/weighted policies, per-operator budgets |
-| AI agent payment systems | — | Agent keys spending within a USD budget, hybrid human approval above it |
+| AI agent payment systems | Agent keys with budgets, recipients and expiry; human approval above them; x402 purchases (v0.3 preview) | Hosted facilitator, more payment schemes |
 
 It is not a new wallet. It is infrastructure that wallet teams can add to the OZ smart accounts their users already have: a policy contract, a small JavaScript SDK (TypeScript declarations included), and a web demo that runs on that SDK.
 

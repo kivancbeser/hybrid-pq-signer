@@ -72,6 +72,22 @@
       "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
       "date": "2026-12-19T00:09:26.304Z",
       "note": "v5: verify() did not see the rule in use (review v0.3 #1). Superseded by v6 on 2026-12-19; left deployed."
+    },
+    "agentPolicy_v6": {
+      "address": "CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF",
+      "wasmHash": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
+      "wasmSha256": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
+      "wasmBytes": 34111,
+      "uploadTx": "898e75744a8dd87e1dd5ff463aef0431acca839aa456ec67fe05490d7ca650ae",
+      "deployTx": "4bd25da595dcde7c3bd02874a6097f1e6922deb56bd3421cdaab4276289b8d3a",
+      "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+      "date": "2026-12-19T00:44:16.538Z",
+      "note": "v6: emitted an AgentSpent event on every payment, which the official x402 exact scheme on Stellar refuses. Superseded by v7 (same checks, no event) on 2026-12-19; left deployed."
+    },
+    "lastE2E_v6": {
+      "report": "docs/v030/e2e-agent-testnet-2026-12-19T004928.json",
+      "date": "2026-12-19T00:49:28.228Z",
+      "account": "CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326"
     }
   },
   "agentBrake": {
@@ -89,19 +105,19 @@
     "date": "2026-12-19T00:14:34.127Z",
     "account": "CBONX4AF7Z5YCG4RZORQ3X4TGYCZM36LWWLA65RU7RKLCFGJOYJN6D3H"
   },
-  "agentPolicy": {
-    "address": "CCVIARDN7RA7IUEIQOZLEYPYDZC4RVXCRXNMI7KL2M2YULSQOCX2NKXF",
-    "wasmHash": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
-    "wasmSha256": "dd583e84a304a80b0c2296d685f57fdbc0f0a9e815f39627e0ce53da710a49f9",
-    "wasmBytes": 34111,
-    "uploadTx": "898e75744a8dd87e1dd5ff463aef0431acca839aa456ec67fe05490d7ca650ae",
-    "deployTx": "4bd25da595dcde7c3bd02874a6097f1e6922deb56bd3421cdaab4276289b8d3a",
-    "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
-    "date": "2026-12-19T00:44:16.538Z"
-  },
   "lastE2E": {
-    "report": "docs/v030/e2e-agent-testnet-2026-12-19T004928.json",
-    "date": "2026-12-19T00:49:28.228Z",
-    "account": "CCOAY3OEL6WWURVDYUVXRUNXVOYMLKXIZQJZSWWXCEVQXUU4MJONY326"
+    "report": "docs/v030/e2e-agent-testnet-2026-12-19T114218.json",
+    "date": "2026-12-19T11:42:18.597Z",
+    "account": "CA3P3KJXH7RL26XQGQ3OX4ZAKHJJMAZTAPJTESTM2KWTBBL2JNO5CW7G"
+  },
+  "agentPolicy": {
+    "address": "CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML",
+    "wasmHash": "18965535de154c3c7e854c08bc80df892bef0412a88ae4f986d7a29d4048132a",
+    "wasmSha256": "18965535de154c3c7e854c08bc80df892bef0412a88ae4f986d7a29d4048132a",
+    "wasmBytes": 33442,
+    "uploadTx": "f7c05abe497191980ad3b3bca29643c6adadf587448a2d32f43f65c2db3d7589",
+    "deployTx": "77cd0c2f96fe318c472c8a418a899ecc44ab7e4ceeecff8af2b4676cc9e828f8",
+    "source": "contracts/agent-policy (0.3.0-exp), built with: stellar contract build (stellar-cli 30.0.1, soroban-sdk 28.0.0, stellar-accounts 0.8.0)",
+    "date": "2026-12-19T11:37:06.604Z"
   }
 }

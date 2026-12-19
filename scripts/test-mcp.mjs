@@ -22,9 +22,9 @@ await t('initialize advertises tools and says it holds no keys', async () => {
   assert.equal(r.serverInfo.name, 'hybrid-pq-signer'); assert.ok(r.capabilities.tools); assert.match(r.instructions, /no keys/);
   srv.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 });
-await t('tools/list: seven tools, none can sign or submit', async () => {
+await t('tools/list: eight tools, none can sign or submit', async () => {
   const r = (await call('tools/list', {})).result;
-  assert.deepEqual(r.tools.map((x) => x.name).sort(), ['explain_authorization', 'get_oracle_health', 'get_remaining_budget', 'inspect_account_security', 'inspect_agent_permissions', 'prepare_payment_request', 'simulate_payment']);
+  assert.deepEqual(r.tools.map((x) => x.name).sort(), ['evaluate_x402_payment', 'explain_authorization', 'get_oracle_health', 'get_remaining_budget', 'inspect_account_security', 'inspect_agent_permissions', 'prepare_payment_request', 'simulate_payment']);
   for (const x of r.tools) { assert.equal(x.inputSchema.additionalProperties, false); assert.doesNotMatch(x.name, /sign|submit|send|execute/); }
 });
 await t('explain_authorization returns the matrix with the "never detach" row', async () => {
@@ -40,6 +40,9 @@ await t('input validation: bad account, muxed recipient, bad amount, extra args,
   assert.match((await tool('simulate_payment', { account: ok, rule_id: 1, token: 'XLM', to: 'GDE3KBWJVLDUR6BJ46ENC3HLIY2AS2V37QTH7WPH6S7XJ32MFELMJI3X', amount: '1e9' })).content[0].text, /invalid input: amount/);
   assert.match((await tool('get_remaining_budget', { account: ok, rule_id: -1 })).content[0].text, /invalid input: rule_id/);
   assert.match((await tool('get_oracle_health', { asset: 'XLM', secret: 'S...' })).content[0].text, /unexpected argument/);
+  const hdr = (o) => Buffer.from(JSON.stringify(o)).toString('base64'), x = (v) => tool('evaluate_x402_payment', { account: ok, rule_id: 1, payment_required: v });
+  assert.match((await x('not a header!')).content[0].text, /invalid input: payment_required/);
+  assert.match((await x(hdr({ x402Version: 2, accepts: [{ scheme: 'exact', network: 'stellar:pubnet', amount: '1', asset: 'X', payTo: 'G' }] }))).content[0].text, /no supported payment option/);
   assert.equal((await call('tools/call', { name: 'sign_transaction', arguments: {} })).error.code, -32602);
   assert.equal((await call('no/such', {})).error.code, -32601);
 });

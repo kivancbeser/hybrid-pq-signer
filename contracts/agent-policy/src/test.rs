@@ -481,3 +481,14 @@ fn oracle_decimals_changing_after_install_never_widens_the_budget() {
     f.oracle.set_decimals(&14);
     assert_eq!(pay(&f, &f.xlm, UNIT), Ok(()), "positive control");
 }
+
+/// v7: the x402 `exact` scheme on Stellar refuses a payment that emits any contract event besides the token's own
+/// `transfer`, so an accepted agent payment must not add one. The budgets are still recorded.
+#[test]
+fn accepted_payment_emits_no_policy_event() {
+    use soroban_sdk::testutils::Events;
+    let f = setup();
+    assert_eq!(pay(&f, &f.xlm, UNIT), Ok(()));
+    assert_eq!(f.e.events().all().filter_by_contract(&f.policy.address).events().len(), 0);
+    assert!(f.policy.get_pool(&f.account).spent > 0, "the spend is recorded in the shared pool");
+}

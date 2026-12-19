@@ -1,0 +1,10 @@
+{
+  "name": "hpq-fystack-mpc-agent",
+  "version": "0.3.0-alpha.2",
+  "private": true,
+  "description": "Agent credential held by a local Fystack mpcium cluster (2-of-3 threshold Ed25519). Testnet only.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": { "@fystack/mpcium-ts": "0.3.2", "nats": "2.29.3" }
+}

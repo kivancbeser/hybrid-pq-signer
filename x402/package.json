@@ -1,0 +1,14 @@
+{
+  "name": "hybrid-pq-signer-x402",
+  "version": "0.3.0-alpha.2",
+  "private": true,
+  "description": "Testnet x402 merchant and facilitator built on the official @x402 packages (unmodified).",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "@x402/core": "2.34.0",
+    "@x402/stellar": "2.34.0"
+  }
+}

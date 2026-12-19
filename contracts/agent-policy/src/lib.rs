@@ -69,7 +69,7 @@ mod test;
 #[cfg(test)]
 mod test_account;
 
-pub const POLICY_VERSION: u32 = 6;
+pub const POLICY_VERSION: u32 = 7;
 /// Most context rule ids an agent signature may cover (one per authorized context).
 pub const MAX_SIG_CONTEXTS: u32 = 8;
 pub const USD_DECIMALS: u32 = 7;
@@ -264,21 +264,6 @@ pub enum AgentError {
 
 #[contractevent]
 #[derive(Clone, Debug)]
-pub struct AgentSpent {
-    #[topic]
-    pub smart_account: Address,
-    #[topic]
-    pub context_rule_id: u32,
-    pub token: Address,
-    pub to: Address,
-    pub amount: i128,
-    pub usd: i128,
-    pub agent_spent_usd_24h: i128,
-    pub pool_spent_usd_24h: i128,
-}
-
-#[contractevent]
-#[derive(Clone, Debug)]
 pub struct AgentsSuspended {
     #[topic]
     pub smart_account: Address,
@@ -396,17 +381,9 @@ impl Policy for AgentPolicy {
         e.storage().persistent().set(&akey, &abud);
         e.storage().persistent().set(&pkey, &pool);
 
-        AgentSpent {
-            smart_account,
-            context_rule_id: context_rule.id,
-            token: tl.token,
-            to,
-            amount,
-            usd,
-            agent_spent_usd_24h: agent_total,
-            pool_spent_usd_24h: pool_total,
-        }
-        .publish(e);
+        // v7: no event here. The x402 `exact` scheme on Stellar only settles transactions whose sole contract
+        // event is the token's own `transfer`. That event is the record of the payment; `get_pool` and `status`
+        // expose the budgets.
     }
 
     fn install(e: &Env, p: AgentParams, context_rule: ContextRule, smart_account: Address) {

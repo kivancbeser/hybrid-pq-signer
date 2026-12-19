@@ -52,6 +52,11 @@ const nodeParse = (out) => {
 for (const s of ['test-security-regressions', 'test-scanner', 'test-planner', 'test-discovery', 'test-agent', 'test-approval-index', 'test-mcp'])
   if (existsSync(`${ROOT}scripts/${s}.mjs`)) run(`sdk ${s}`, 'node', [`scripts/${s}.mjs`], { parse: nodeParse });
 
+const tapParse = (out) => ({ passed: Number(out.match(/pass (\d+)/)?.[1] ?? 0), failed: Number(out.match(/fail (\d+)/)?.[1] ?? 0) });
+run('Fystack Cloud adapter (mock API)', 'node', ['--test', 'integrations/fystack-cloud/test.mjs'], { parse: tapParse });
+if (existsSync(`${ROOT}x402/node_modules`)) run('x402 client and merchant (offline)', 'node', ['--test', 'x402/test.mjs'], { parse: tapParse });
+else skip('x402 client and merchant (offline)', 'run `npm ci --prefix x402 --ignore-scripts` first');
+
 // ---- 2a. every script parses (the opt-in testnet scripts are not run by default, so a syntax error there would stay hidden)
 {
   const js = spawnSync('git', ['-C', ROOT, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).stdout.split('\n').filter((f) => /\.(mjs|js)$/.test(f) && !f.includes('/vendor/'));

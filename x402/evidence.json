@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-19T11:46:12.832Z",
+  "network": "testnet",
+  "packages": {
+    "@x402/core": "2.34.0",
+    "@x402/stellar": "2.34.0"
+  },
+  "asset": "XLM (Stellar Asset Contract)",
+  "ownerFirstFactor": "software P-256 key (not Touch ID)",
+  "account": "CDM2QLTGSAEYJQEY5FQ3U5MWIVZFFQM3LJWZDPWUDOMCLXZQYQLBUVZY",
+  "agentRule": 2,
+  "agentPolicy": "CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML",
+  "payee": "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA",
+  "steps": [
+    {
+      "name": "GET without payment answers HTTP 402",
+      "ok": true,
+      "status": 402
+    },
+    {
+      "name": "agent buys the sample within its limits",
+      "ok": true,
+      "outcome": "paid",
+      "hash": "f64c8caa1bfb2d1dd935609b7e90ffd43f64f64137f9e0aa83625d808434f6b0",
+      "facilitator": "self-hosted (official @x402/stellar)",
+      "publicFacilitator": "invalid_exact_stellar_payload_fee_exceeds_maximum",
+      "rows": 14,
+      "receipt": "the ledger shows exactly this transfer"
+    },
+    {
+      "name": "the same payment header cannot be used twice",
+      "ok": true,
+      "status": 402,
+      "message": "payment refused: invalid_exact_stellar_payload_simulation_failed"
+    },
+    {
+      "name": "untrusted merchant names another payee: refused on-chain rules, nothing sent",
+      "ok": true,
+      "outcome": "refused",
+      "code": 5212,
+      "error": "RecipientNotAllowed",
+      "hash": null,
+      "message": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "premium price exceeds the agent cap: needs a human",
+      "ok": true,
+      "outcome": "refused",
+      "code": 5224,
+      "error": "PerTxUnitLimitExceeded",
+      "hash": null,
+      "message": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "human approves exactly that purchase (P-256 + ML-DSA)",
+      "ok": true,
+      "outcome": "paid",
+      "hash": "4a7972f94b325d9566d4a60598a8ff43faf58f1191d99df379a1f5aed1454b2b",
+      "facilitator": "x402.org (public)",
+      "publicFacilitator": "accepted",
+      "rows": 60,
+      "receipt": "the ledger shows exactly this transfer"
+    },
+    {
+      "name": "terms that differ from the approval are not signed",
+      "ok": true,
+      "message": "The merchant's terms differ from the payment you approved. Nothing was signed."
+    },
+    {
+      "name": "the approval gave the agent nothing: it is still refused",
+      "ok": true,
+      "outcome": "refused",
+      "code": 5224,
+      "error": "PerTxUnitLimitExceeded",
+      "hash": null,
+      "message": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "altered price in the payment header is refused",
+      "ok": true,
+      "status": 402,
+      "message": "The payment does not match this resource"
+    },
+    {
+      "name": "revoked agent cannot buy",
+      "ok": true,
+      "outcome": "refused",
+      "code": 3003,
+      "error": "SignatureInvalid",
+      "hash": null,
+      "message": "HostError: Error(Auth, InvalidAction)",
+      "revokeHash": "a12d1be89c8ba4aeb8eca86766a516505a55369064a60ca1daa40dd5353c01b4"
+    }
+  ]
+}

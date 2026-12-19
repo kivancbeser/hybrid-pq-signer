@@ -3,7 +3,7 @@
 // the app publishes under 'pq-demo-account'. Three kinds of data, always labelled:
 //   ON-CHAIN  read from Stellar testnet just now (account rules, budgets, oracle, events)
 //   SIMULATED computed in this browser by the SDK simulator (sandbox agents are a local model)
-//   EXPERIMENTAL agent-policy v6 / agent-brake: experimental testnet deployment, unaudited
+//   EXPERIMENTAL agent-policy v7 / agent-brake: experimental testnet deployment, unaudited
 import { createClient, inspectAccount, simulateAgentPayment, validateAgentConfig, readAgentState, authorizationProfile, AGENT_AUTH_MATRIX, AGENT_ERRORS, AGENT_TESTNET } from '../sdk/src/index.js';
 
 const S = window.StellarSdk;
@@ -112,9 +112,10 @@ function levelPill(level) {
   return `<span class="pill ${cls}">${esc(level)}</span>`;
 }
 
+const AGENT_POLICIES = [AGENT_TESTNET.agentPolicy, AGENT_TESTNET.agentPolicyV6];
 const PROFILE_CLS = { hybrid: 'on', 'passkey-limited': 'warn', agent: 'warn', approvals: 'warn', unverified: 'warn', inert: 'warn', emergency: 'warn', 'unlimited-classical': 'bad', unsupported: 'bad' };
 function profileList(i) {
-  const p = authorizationProfile(i, { agentPolicies: [AGENT_TESTNET.agentPolicy], ruleBoundAgentPolicies: [AGENT_TESTNET.agentPolicy], agentBrakes: [AGENT_TESTNET.agentBrake] });
+  const p = authorizationProfile(i, { agentPolicies: AGENT_POLICIES, ruleBoundAgentPolicies: AGENT_POLICIES, agentBrakes: [AGENT_TESTNET.agentBrake] });
   return `<h3>Who can act on this account</h3><ul class="profile-list">${p.map((c) => `<li><span class="pill ${PROFILE_CLS[c.key] ?? ''}">${esc(c.title)}</span>
     <div class="fine">${c.details.map((d) => esc(d).replace(/\b[CG][A-Z2-7]{55}\b/g, (x) => esc(short(x)))).join('<br>')}<br><b>Risk:</b> ${esc(c.risk)}</div></li>`).join('')}</ul>`;
 }
@@ -219,14 +220,14 @@ function renderSimResult(r, a, p) {
 }
 
 // ------------------------------------------------------------------ main
-/** Agent rules of the scanned account that use agent-policy v6: their on-chain limits and budgets. */
+/** Agent rules of the scanned account that use agent-policy v7 (or v6, from alpha.1): their on-chain limits and budgets. */
 async function renderLiveAgents(i) {
   if (!i?.supported) return '<p class="fine">No readable account.</p>';
-  const rules = i.rules.filter((r) => r.policies.includes(AGENT_TESTNET.agentPolicy));
-  if (!rules.length) return `<p class="fine">No agent rules using agent-policy v6 (${esc(short(AGENT_TESTNET.agentPolicy))}) on this account.</p>`;
+  const rules = i.rules.filter((r) => r.policies.some((p) => AGENT_POLICIES.includes(p)));
+  if (!rules.length) return `<p class="fine">No agent rules using agent-policy v7 (${esc(short(AGENT_TESTNET.agentPolicy))}) on this account.</p>`;
   const rows = await Promise.all(rules.map(async (r) => {
     try {
-      const st = await readAgentState(client, AGENT_TESTNET.agentPolicy, i.account, r.id);
+      const st = await readAgentState(client, r.policies.find((p) => AGENT_POLICIES.includes(p)), i.account, r.id);
       const a = st.agent, left = a.expiresAt - st.now;
       const state = a.revoked ? '<span class="pill bad">revoked</span>' : st.suspended ? '<span class="pill warn">suspended</span>' : left <= 0 ? '<span class="pill">expired</span>' : '<span class="pill on">active</span>';
       const toks = Object.values(a.tokens).map((t) => `${esc(t.symbol)} ≤ ${fmt(Number(t.maxPerTxUnits), 4)} per payment, ${fmt(Number(t.dailyUnits), 4)} per 24 h`).join(' · ');

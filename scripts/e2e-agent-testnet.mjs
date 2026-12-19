@@ -57,7 +57,7 @@ function deployOnce(key, crate, ctorArgs = []) {
 
 const src = deployer();
 const AGENT_BRAKE = deployOnce('agentBrake', 'agent-brake');
-const AGENT_POLICY = deployOnce('agentPolicy', 'agent-policy', ['--brake', AGENT_BRAKE]); // v6
+const AGENT_POLICY = deployOnce('agentPolicy', 'agent-policy', ['--brake', AGENT_BRAKE]); // v7
 const FN_GUARD = deployOnce('fnGuardPolicy', 'fn-guard-policy'); // kept only as a contract address that is not a trustline token (test-asset recipient)
 const AGENT_VERIFIER = AGENT_POLICY; // v4+: agent-policy is also the agent-key verifier (review N1)
 const net = await server.getNetwork();
@@ -272,7 +272,7 @@ const balShop = scValToNative(await view(src, XLM_SAC, 'balance', [addr(SHOP)]))
 const date = new Date().toISOString();
 const report = {
   date, network: 'testnet', protocolVersion: net.protocolVersion, durationSeconds: Math.round((Date.now() - t0) / 1000),
-  stand_ins: 'passkey = software P-256 WebAuthn assertions (not Touch ID); ML-DSA-44 real; agent keys ephemeral ed25519 bound to (account, rule), verified by agent-policy v6 (signature bound to the key\'s own rule)',
+  stand_ins: 'passkey = software P-256 WebAuthn assertions (not Touch ID); ML-DSA-44 real; agent keys ephemeral ed25519 bound to (account, rule), verified by agent-policy v7 (signature bound to the key\'s own rule)',
   contracts: { agentPolicy: AGENT_POLICY, agentKeyVerifier: AGENT_VERIFIER, agentBrake: AGENT_BRAKE, reflector: REFLECTOR, xlm: XLM_SAC, p256Verifier: P256_VERIFIER, mldsaVerifier: MLDSA_VERIFIER },
   testAsset: { code: TEST_CODE, sac: TEST_TOKEN, mintTx: MINT_TX }, account: ACCOUNT, accountDeployTx: deployed.hashes.at(-1) ?? null, fundingTx: fund.hashes.at(-1) ?? null, merchant: SHOP, stranger: STRANGER,
   rules: { admin: ADMIN, agentA: A.ruleId, agentB: B.ruleId, agentC: C.ruleId, emergency: EMERGENCY },

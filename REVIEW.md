@@ -20,7 +20,7 @@ never run by default (`--testnet-write` needs `E2E_TESTNET_WRITE=1`).
 | Smart account, context rules, policy/verifier interfaces, WebAuthn verifier | OpenZeppelin `stellar-accounts` 0.8.0 (unmodified, pinned) |
 | ML-DSA-44 verifier contract | Manatee Wallet's source, unchanged (MIT; see THIRD_PARTY_NOTICES), calling Stellar's CAP-0087 host functions |
 | `usd-tier-policy` (v1), `dual-limit-policy` (v2) | this project |
-| `agent-policy` v6 (policy **and** agent-key verifier), `agent-brake`; `fn-guard-policy` (superseded, unsupported) | this project, v0.3 experimental |
+| `agent-policy` v7 (policy **and** agent-key verifier), `agent-brake`; `fn-guard-policy` (superseded, unsupported) | this project, v0.3 experimental |
 | SDK scanner / upgrade planner / approval index / agent helpers, MCP server, web app and console | this project |
 | Price oracle | Reflector (testnet), read-only |
 
@@ -55,4 +55,4 @@ See `docs/v030/REVIEW_v0.3.0.md` (all findings and status). Notably:
 
 ## Supported vs experimental
 - Supported (v0.2 scope, testnet): scanner, hybrid admin, v1/v2 allowance policies, upgrade planner.
-- Experimental (v0.3): agent-policy v6, agent-brake, emergency rule, MCP server, console.
+- Experimental (v0.3): agent-policy v7, agent-brake, emergency rule, MCP server, console, playground, x402 client and merchant, MPC agent keys, Fystack Cloud adapter (mock-tested only).

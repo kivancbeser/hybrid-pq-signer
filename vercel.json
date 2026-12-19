@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci --prefix x402 --ignore-scripts --no-audit --no-fund",
   "buildCommand": "node scripts/build-site.mjs",
   "outputDirectory": "dist",
   "cleanUrls": false,
@@ -36,5 +36,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/x402.mjs": {
+      "maxDuration": 60
+    }
+  }
 }

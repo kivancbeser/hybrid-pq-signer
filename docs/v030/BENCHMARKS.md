@@ -32,7 +32,7 @@ here because they write less new state (no policy spend history).
 Source: `cpuInsns` in the two 2026-12-19 E2E reports. The table above this one is from the older v4 run.
 
 ## Wasm
-`agent_policy` v6: 34,111 B (sha256 `dd583e84…`); v4: 31,909 B (`6d118bc9…`). `fn_guard_policy`: 11,527 B (`137d2c53…`).
+`agent_policy` v7: 33,442 B (sha256 `18965535…`, v6 without its event; CPU not measured again). v6: 34,111 B (sha256 `dd583e84…`); v4: 31,909 B (`6d118bc9…`). `fn_guard_policy`: 11,527 B (`137d2c53…`).
 
 ## Local (no network)
 From `docs/v030/bench-local.json` (`node scripts/bench-local.mjs`, Node 22, Apple silicon, median of 5 batches):

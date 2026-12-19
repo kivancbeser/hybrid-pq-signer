@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-19T11:58:42.437Z",
+  "network": "testnet",
+  "engine": "github.com/fystack/mpcium 0.4.1 (Docker image), client @fystack/mpcium-ts 0.3.2",
+  "threshold": "2 of 3 nodes, all on one computer",
+  "ownerFirstFactor": "software P-256 key (not Touch ID)",
+  "account": "CCMU7XH7AYC6LVWV2PO2ODF5DZI6PJBSZ5DKIBKF5TGJAJXS6SNJ5LOK",
+  "deployHash": "5cc7bbbf24492c1aa11283842f5d9f250819f508d4619890cd804de354e6fc0c",
+  "emergencyHash": "3fc108f9427cbaa7cd73eb3f714a2a3a0d7d99a423b295b483af1c760bc8d974",
+  "agentRule": 2,
+  "agentRuleHash": "fe2e5d36b9a011d26cf21b9d4883ea1168e4f143c2f337b48b81194485927094",
+  "agentPublicKey": "eff36636baeb76979d89fe4ce32a8856569231c415f14c9c48c2d0b7828846be",
+  "agentPolicy": "CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML",
+  "keygenMs": 1670,
+  "signMs": [
+    390,
+    62,
+    377,
+    358,
+    363
+  ],
+  "steps": [
+    {
+      "name": "agent pays 1 XLM to the allowed shop (threshold signature)",
+      "expected": "confirmed",
+      "outcome": "confirmed",
+      "hash": "9d9c56bb2d34973e9e52427bb40b70041e7f8196e019cbb2c468eaa175b84424",
+      "ruleId": 2,
+      "feeStroops": 5405185,
+      "ok": true
+    },
+    {
+      "name": "agent pays 1 XLM to an unlisted recipient",
+      "expected": "refused",
+      "outcome": "refused",
+      "hash": null,
+      "ruleId": 2,
+      "code": 5212,
+      "message": "HostError: Error(Auth, InvalidAction)",
+      "expectCode": 5212,
+      "error": "RecipientNotAllowed",
+      "ok": true
+    },
+    {
+      "name": "agent pays 3 XLM, above its 2 XLM cap",
+      "expected": "refused",
+      "outcome": "refused",
+      "hash": null,
+      "ruleId": 2,
+      "code": 5224,
+      "message": "HostError: Error(Auth, InvalidAction)",
+      "expectCode": 5224,
+      "error": "PerTxUnitLimitExceeded",
+      "ok": true
+    },
+    {
+      "name": "one MPC node offline: the other two still sign",
+      "expected": "confirmed",
+      "outcome": "confirmed",
+      "hash": "e4b81d97675fe2c1158bf6bb25013ae5a6f0754dbba5cf4bfdc09d1f99c9727a",
+      "ruleId": 2,
+      "feeStroops": 690588,
+      "failoverMs": 2509,
+      "ok": true
+    },
+    {
+      "name": "two MPC nodes offline: one share cannot sign",
+      "expected": "no signature",
+      "outcome": "no signature",
+      "message": "not enough peers to process signing request: ready=1, required=2",
+      "ok": true
+    },
+    {
+      "name": "owner revokes the agent (first factor alone, agent-brake)",
+      "expected": "confirmed",
+      "outcome": "confirmed",
+      "hash": "4a09bc57cd42ff9aac5bfc8ee8bebf3224ef93a0c7309f7760707af18e9179e2",
+      "ok": true
+    },
+    {
+      "name": "revoked agent tries again: the cluster signs, the chain refuses",
+      "expected": "refused",
+      "outcome": "refused",
+      "hash": null,
+      "ruleId": 2,
+      "code": 3003,
+      "message": "HostError: Error(Auth, InvalidAction)",
+      "error": "SignatureInvalid",
+      "ok": true
+    }
+  ]
+}
