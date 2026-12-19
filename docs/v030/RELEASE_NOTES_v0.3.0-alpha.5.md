@@ -3,7 +3,7 @@
 **Stellar testnet only. Not audited. Not for real funds or mainnet.** The contracts used by the demo did not change since alpha.3. The stable version is still v0.1.2 on `main`.
 
 **Live demo:** https://hybrid-pq-signer-experimental.vercel.app/ → **Start demo** (no login) ·
-**Video, recorded with alpha.5:** https://hybrid-pq-signer-experimental.vercel.app/watch.html · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md)** · **[Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/DEVELOPER_QUICKSTART.md)**
+**Video, 1:58, recorded with alpha.5:** https://hybrid-pq-signer-experimental.vercel.app/watch.html · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/JUDGE_GUIDE.md)** · **[Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.5/docs/v030/DEVELOPER_QUICKSTART.md)**
 
 ## New
 - **A real AI model buys data.** Claude got a research task and four offers. It bought hourly prices itself, asked the owner for the daily ones, left two offers and wrote a report. It never held a key.

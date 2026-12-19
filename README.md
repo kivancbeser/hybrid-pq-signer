@@ -15,7 +15,7 @@
 
 Contracts on Stellar enforce spending limits, approved recipients and shared budgets. Small payments need one key; larger ones and every change need a passkey plus a post-quantum ML-DSA signature; AI agents get their own restricted keys. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
 
-**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
+**Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video, 1:58:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 [![Watch the demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
 

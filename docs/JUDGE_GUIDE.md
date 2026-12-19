@@ -8,7 +8,7 @@ The banner on the demo shows the exact version and source commit it was built fr
 | | |
 |---|---|
 | **Live demo** | https://hybrid-pq-signer-experimental.vercel.app/ → **Start demo** |
-| **Video** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
+| **Video, 1:58** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
 | **Code** | branch `exp/v0.3.0` (this one). `main` is the older stable version, v0.1.2 |
 
 ## The 90-second walkthrough

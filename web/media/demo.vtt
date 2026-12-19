@@ -1,45 +1,53 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.680
-Hybrid PQ Signer. One security layer for wallets, treasuries and AI agents on Stellar. The risk of a payment decides which signatures it needs.
+00:00:00.000 --> 00:00:08.370
+Hybrid PQ Signer gives AI agents a budget on Stellar, without giving them control of the treasury. Contracts check every payment.
 
 2
-00:00:09.680 --> 00:00:21.890
-Start with an account you already have. This one was upgraded with a real Touch ID passkey. The scanner shows what one key can still do alone, and where post-quantum ML-DSA is also required.
+00:00:08.370 --> 00:00:22.580
+In this recorded run, a real AI model, Claude, got a research task and four offers. It bought hourly prices by itself, and asked the owner before buying the daily prices, which were above its limit. It never held a key.
 
 3
-00:00:21.890 --> 00:00:31.680
-Now the live playground. No login and no wallet. It creates a throwaway treasury on testnet, with two AI agents. Each gets its own restricted key.
+00:00:22.580 --> 00:00:31.379
+It then wrote a report from the data it had paid for. One honest note: in this run a script stood in for the owner. In the live demo, you decide.
 
 4
-00:00:31.680 --> 00:00:42.010
-An agent pays a small amount to an approved shop. Confirmed on-chain. The same payment to an unknown address is refused, by the contract, not by this page.
+00:00:31.379 --> 00:00:44.629
+Now live on testnet, with no login. This creates a throwaway treasury with two agents. One buys research data, the other pays for a service. Each has its own limits and its own payees. Both share one budget.
 
 5
-00:00:42.010 --> 00:00:52.170
-A payment above the limit goes to the owner. Both keys, including the post-quantum one, approve this exact payment, once. The agent gets no extra budget.
+00:00:44.629 --> 00:00:56.929
+The research agent buys real market prices over HTTP, with x402. When the operations agent tries the same shop, the contract refuses. That shop is not on its list.
 
 6
-00:00:52.170 --> 00:01:03.610
-Agents can also buy data over HTTP, with x402. Price and payee are untrusted input. The allowed shop is paid and delivers. The unknown merchant gets nothing.
+00:00:56.929 --> 00:01:06.899
+A payment above the limit waits for the owner. Two keys, one of them post-quantum, approve exactly this payment, once. The agent gets no extra budget.
 
 7
-00:01:03.610 --> 00:01:18.110
-This recorded sandbox run shows where a shop keeps its revenue. The sale is forwarded to a hosted Fystack MPC wallet. The API confirms the deposit and takes a withdrawal request. A person must approve it, and that is still pending.
+00:01:06.899 --> 00:01:12.669
+Now both agents try to spend as much as they can. The shared budget stops them together.
 
 8
-00:01:18.110 --> 00:01:26.700
-Two agents try to drain the treasury together. They share one budget, priced in dollars by Reflector, so the contract stops both.
+00:01:12.669 --> 00:01:19.199
+The owner can replace an agent. It gets a new key and new limits. What was already spent still counts.
 
 9
-00:01:26.700 --> 00:01:33.340
-In an emergency, the first key alone suspends every agent. It can stop payments, never make them.
+00:01:19.199 --> 00:01:25.130
+In an emergency, one owner key stops every agent. Starting them again needs both keys.
 
 10
-00:01:33.340 --> 00:01:43.540
-Developers get an SDK and a read-only MCP server. Separately, an agent key can be split over three nodes, with Fystack's open source MPC engine.
+00:01:25.130 --> 00:01:34.979
+The decision center explains every answer in plain words. Who authorized it, why it was refused, and whether money moved. You can download it as a report.
 
 11
-00:01:43.540 --> 00:01:48.600
-This is a testnet preview and it is not audited. The code and the evidence are open.
+00:01:34.979 --> 00:01:41.949
+The same limits were tested with official testnet USDC, including a purchase over x402.
+
+12
+00:01:41.949 --> 00:01:52.380
+A shop can keep its revenue in a Fystack MPC wallet. This recorded sandbox run shows a confirmed deposit. The withdrawal was requested and still waits for a person.
+
+13
+00:01:52.380 --> 00:01:57.979
+This is a testnet preview, and it is not audited. The code and all the evidence are open.
