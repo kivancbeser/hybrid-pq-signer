@@ -39,6 +39,10 @@ key on its server and settle quickly. Only XLM was tested. Customers are not aff
 | `payout.mjs` | Reads the payout after the approval, checks it on the ledger and updates the evidence |
 | `test.mjs` | Offline tests: `node --test integrations/fystack-cloud/test.mjs` |
 
+## Reconciliation rules
+Exact integer amounts, one idempotency key per business reference, state that survives a restart, and one open withdrawal at a time (`live.mjs` stops if the
+last one is still waiting). Life of a sale and details: [FYSTACK.md](../FYSTACK.md).
+
 ## Run it
 1. Create an account at https://enterprise-sandbox.fystack.io and an MPC wallet in the dashboard.
 2. Create an API key: type **Server Secret** (HMAC), role **Proposer**. That role requests payouts; it does not approve them.

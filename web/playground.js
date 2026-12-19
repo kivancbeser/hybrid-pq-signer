@@ -1,7 +1,7 @@
 // Agent Playground: a disposable agent treasury on Stellar TESTNET, driven by the same AgentSession module as the
 // recorded evidence. Every decision shown here is the contracts' own answer to a real, signed call.
 // Keys: generated in this tab, kept in sessionStorage, separate from the Dashboard account, worth nothing.
-import { AgentSession, AGENT_TESTNET, SESSION_TESTNET, payX402, readPaymentRequired, agentRefusalAdvice } from '../sdk/src/index.js';
+import { AgentSession, AGENT_TESTNET, SESSION_TESTNET, payX402, readPaymentRequired, agentRefusalAdvice, agentCapacity, AGENT_LIMITS } from '../sdk/src/index.js';
 import { createPasskey, passkeySigner } from './lib.js';
 
 const KEY = 'hpq-playground-v1';
@@ -27,7 +27,8 @@ const OUT = { confirmed: ['on', '✓ Confirmed on-chain'], paid: ['on', '✓ Pai
 function log(entry) { data.log.unshift({ at: Date.now(), ...entry }); data.log.length = Math.min(data.log.length, 60); store(); renderLog(); }
 function decisionHtml(d) {
   const [cls, label] = OUT[d.outcome] ?? ['', d.outcome];
-  const rule = d.ruleId == null ? '' : d.ruleId === session?.state.adminRuleId ? 'rule 0 · first factor + ML-DSA' : d.via ?? `rule ${d.ruleId} · agent-policy v7`;
+  const by = ['confirmed', 'paid'].includes(d.outcome) ? 'Authorized by' : 'Signed by';
+  const rule = d.ruleId == null ? '' : d.ruleId === (session?.state.adminRuleId ?? 0) ? `${by}: both owner keys (first factor + ML-DSA)` : d.via ? `${by}: ${d.via}` : `${by}: the agent's own key, rule ${d.ruleId} (not post-quantum)`;
   const status = d.hash ? txLink(d.hash) : d.outcome === 'refused' ? 'not submitted · no fee' : '';
   return `<span class="pill ${cls}">${label}</span> ${d.name ? `<code>#${esc(d.code)} ${esc(d.name)}</code>` : ''}
     <span class="fine">${[rule && esc(rule), status].filter(Boolean).join(' · ')}</span>${d.why ? `<div class="fine">${esc(d.why)}</div>` : ''}`;
@@ -58,14 +59,15 @@ function render() {
   $('pg-owner').innerHTML = passkey ? 'device passkey + ML-DSA' : 'software P-256 key + ML-DSA <span class="pill warn">not a passkey</span>';
   $('pg-bal').textContent = data.balance == null ? '…' : `${Number(data.balance).toFixed(2)} XLM`;
   $('pg-state').innerHTML = suspended ? '<span class="pill warn">all agents suspended</span>' : '<span class="pill on">agents may act within limits</span>';
-  $('pg-pool').innerHTML = pool ? `<div class="util"><span>Shared budget used by all agents, last 24 h</span><b>${usd(pool.spentUsd24h)} of ${usd(pool.limitUsd)}</b>${meter(Number(pool.spentUsd24h), Number(pool.limitUsd))}</div><p class="fine">${usd(Math.max(0, pool.limitUsd - pool.spentUsd24h))} left. Agents compete for it: one agent's payment reduces what the others can spend.${price ? ` XLM = $${price.toFixed(4)} (Reflector).` : ''}</p>` : '';
+  $('pg-pool').innerHTML = pool ? `<div class="util"><span>Shared budget used by all agents, last 24 h</span><b>${usd(pool.spentUsd24h)} of ${usd(pool.limitUsd)}</b>${meter(Number(pool.spentUsd24h), Number(pool.limitUsd))}</div><p class="fine">${usd(Math.max(0, pool.limitUsd - pool.spentUsd24h))} left. Agents compete for it: one agent's payment reduces what the others can spend.${price ? ` XLM = $${price.toFixed(4)} (Reflector).` : ''}<br>Payments left, all agents: <b>${Math.max(0, AGENT_LIMITS.maxHistory - pool.historyLen)} of ${AGENT_LIMITS.maxHistory}</b> in this 24 h window.</p>` : '';
   $('pg-agents').innerHTML = agents.map((a) => {
     const [cls, label] = stateOf(a), l = a.live?.agent; if (!l) return `<li class="agent"><div><b>${esc(a.name)}</b> <span class="pill">could not be read</span></div></li>`;
     const t = Object.values(l.tokens)[0], left = l.expiresAt - Date.now() / 1000;
     const exp = left <= 0 ? 'expired' : left < 3600 ? `expires in ${Math.ceil(left / 60)} min` : `expires in ${Math.round(left / 3600)} h`;
+    const cap = agentCapacity(a.live), room = cap.agentLeft == null ? 'payments left: could not be read' : `payments left: ${cap.paymentsLeft} of ${AGENT_LIMITS.maxAgentSpends}${cap.paymentsLeft === 0 ? `, next one free at ${new Date(cap.nextFreeAt * 1000).toLocaleTimeString()}` : ''}`;
     return `<li class="agent"><div><b>${esc(a.name)}</b> <span class="pill ${cls}">${label}</span> <span class="fine">rule ${a.ruleId}</span>
       <div class="util"><span>Own budget</span><b>${usd(l.spentUsd24h)} of ${usd(l.dailyLimitUsd)}</b>${meter(Number(l.spentUsd24h), Number(l.dailyLimitUsd))}</div>
-      <div class="fine">at most ${Number(t.maxPerTxUnits)} ${esc(t.symbol)} per payment · ${exp} · pays only: ${l.recipients.map((r) => esc(who(r))).join(', ')}</div></div>
+      <div class="fine">at most ${Number(t.maxPerTxUnits)} ${esc(t.symbol)} per payment · ${room} · ${exp} · pays only: ${l.recipients.map((r) => esc(who(r))).join(', ')}</div></div>
       ${l.revoked ? '' : `<button class="ghost xs" data-revoke="${a.ruleId}">Revoke</button>`}</li>`;
   }).join('');
   for (const id of ['pg-pay-agent', 'pg-shop-agent']) { const s = $(id), k = s.value; s.innerHTML = agents.map((a) => `<option value="${a.ruleId}">${esc(a.name)} (${stateOf(a)[1]})</option>`).join(''); if (k) s.value = k; }
@@ -87,7 +89,7 @@ async function run(btn, title, fn) {
   let d;
   try { d = await fn(); } catch (e) {
     const m = e?.name === 'NotAllowedError' ? 'The passkey prompt was cancelled or timed out. Nothing was signed.' : String(e?.message ?? e).slice(0, 220);
-    d = { outcome: 'error', why: m };
+    d = { outcome: 'error', why: /failed to fetch|load failed|networkerror/i.test(m) ? 'Stellar testnet, Friendbot or the shop could not be reached. Try again in a minute.' : m };
   }
   busy = false; btn?.classList.remove('busy'); buttons.forEach((b) => { b.disabled = false; }); progress('');
   if (d) log({ title, ...d });
@@ -105,6 +107,17 @@ async function pay(a, to, amount, source) {
   return { ...r, why: adv?.text ?? (r.outcome === 'confirmed' ? `${a.name} paid ${amount} XLM to ${who(to)} with its own key.` : undefined) };
 }
 function ask(p) { const r = session.requestApproval(p); data.inbox.unshift({ ...r }); store(); render(); $('pg-sec-inbox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return r; }
+
+/** The owner signs one exact request with both keys. */
+async function approve(r, b) {
+  const res = await run(b, `Owner approved ${r.amount} ${r.symbol} to ${who(r.to)}`, async () => {
+    if (!r.x402) return { ...await session.approve(r), why: 'One exact transfer, signed with both keys. The agent\'s limits did not change.' };
+    const p = await payX402(session, r.x402, { by: 'owner', approved: r, onStep: (k, t) => progress(t) }); if (p.outcome === 'paid') showGoods(p);
+    return { ...slim(p), ruleId: 0, why: p.message ?? `x402: ${p.check?.why}` };
+  });
+  if (['confirmed', 'paid'].includes(res?.outcome)) { data.inbox = data.inbox.filter((x) => x.id !== r.id); store(); render(); }
+  return res;
+}
 
 async function setup(kind, btn) {
   await run(btn, 'Treasury created', async () => {
@@ -183,13 +196,7 @@ document.addEventListener('click', async (ev) => {
   } else if (d.ask && last) { ask(last); last = null; b.remove(); }
   else if (d.revoke) { const a = session.agent(Number(d.revoke)); run(b, `${a.name} revoked`, async () => ({ ...await session.revoke(a.ruleId), ruleId: session.state.emergencyRuleId, via: `rule ${session.state.emergencyRuleId} · agent-brake, first factor alone`, why: 'Revocation is final for this key. The first factor alone is enough to stop an agent, never to pay.' })); }
   else if (d.approve) {
-    const r = data.inbox.find((x) => x.id === d.approve); if (!r) return;
-    const res = await run(b, `Owner approved ${r.amount} ${r.symbol} to ${who(r.to)}`, async () => {
-      if (!r.x402) return { ...await session.approve(r), why: 'One exact transfer, signed with both keys. The agent\'s limits did not change.' };
-      const p = await payX402(session, r.x402, { by: 'owner', approved: r, onStep: (k, t) => progress(t) }); if (p.outcome === 'paid') showGoods(p);
-      return { ...slim(p), ruleId: 0, why: p.message ?? `x402: ${p.check?.why}` };
-    });
-    if (['confirmed', 'paid'].includes(res?.outcome)) { data.inbox = data.inbox.filter((x) => x.id !== r.id); store(); render(); }
+    const r = data.inbox.find((x) => x.id === d.approve); if (r) await approve(r, b);
   } else if (d.reject) { const r = data.inbox.find((x) => x.id === d.reject); data.inbox = data.inbox.filter((x) => x.id !== d.reject); log({ title: `${r.amount} ${r.symbol} to ${who(r.to)}`, outcome: 'rejected', why: 'Nothing was signed.' }); render(); }
   else if (d.buy) buy(d.buy, b);
   else if (b.id === 'pg-create' || b.id === 'pg-resume-setup') setup(document.querySelector('input[name=pg-kind]:checked').value, b);
@@ -214,8 +221,8 @@ function showGoods(p) {
     <p class="fine">${rows.length} rows delivered after settlement. Receipt ${txLink(p.hash)}: ${esc(p.check.why)} (checked directly on the ledger). Settled by: ${esc(p.data.payment?.facilitator)}.</p>`;
   for (const i of $('pg-goods').querySelectorAll('i')) i.style.height = `${i.dataset.h}%`;
 }
-async function buy(item, b) {
-  const rid = Number($('pg-shop-agent').value), a = session.agent(rid), steps = $('pg-x402'); steps.innerHTML = ''; $('pg-goods').innerHTML = '';
+async function buy(item, b, quiet = false) {
+  const rid = quiet ? need(active()).ruleId : Number($('pg-shop-agent').value), a = session.agent(rid), steps = $('pg-x402'); steps.innerHTML = ''; $('pg-goods').innerHTML = '';
   const T = { request: 'GET', 402: 'HTTP 402', signed: 'Signed', refused: 'Contract refused', settled: 'Settled', receipt: 'Receipt', declined: 'Declined' };
   const r = await run(b, `x402: ${a.name} buys "${item}"`, async () => {
     const p = await payX402(session, shopUrl(item), { by: rid, onStep: (k, t) => { steps.insertAdjacentHTML('beforeend', `<li><b>${T[k] ?? esc(k)}</b> <span class="fine">${esc(t)}</span></li>`); } });
@@ -224,8 +231,60 @@ async function buy(item, b) {
     last = adv?.human ? { ruleId: rid, to: p.offer.requirement.payTo, amount: p.offer.amount, symbol: p.offer.symbol, reason: `x402 purchase "${item}" · ${p.name}`, x402: shopUrl(item) } : null;
     return { ...slim(p), ruleId: rid, why: p.outcome === 'declined' ? p.message : adv?.text };
   });
-  if (r) steps.insertAdjacentHTML('beforeend', `<li>${decisionHtml(r)}${last ? ' <button class="secondary xs" data-ask="1">Ask the owner to approve</button>' : ''}</li>`);
+  if (r && !quiet) steps.insertAdjacentHTML('beforeend', `<li>${decisionHtml(r)}${last ? ' <button class="secondary xs" data-ask="1">Ask the owner to approve</button>' : ''}</li>`);
+  return r;
 }
+
+// ------------------------------------------------------------------ the guided story (live or recorded)
+const TOUR = [['Give the agent a budget', 'A new treasury. The agent gets its own key: one shop, at most 2 XLM per payment.'], ['The agent buys a data sample', 'The shop answers "payment required": 0.5 XLM. The agent signs alone.'],
+  ['An unknown shop asks for money', 'Same price, but the owner never approved this recipient.'], ['The agent wants the full dataset', '6 XLM. That is above its limit, so the owner is asked.'],
+  ['The owner approves this one payment', 'Both owner keys sign exactly this purchase. The agent gets no extra budget.'], ['The shop stores its revenue', 'Recorded Fystack sandbox run: the sale was confirmed there. The withdrawal is requested, not completed.']];
+let tour = null;
+const tourDraw = () => {
+  $('tour-steps').innerHTML = TOUR.map(([t, d], i) => { const r = tour?.done[i], now = tour && tour.at === i; return `<li class="${r ? 'done' : now ? 'now' : ''}"><span class="n">${r ? '✓' : i + 1}</span><div><b>${t}</b><div class="fine">${d}</div><div class="res">${r ?? (now ? tour.wait ?? 'Working…' : '')}</div></div></li>`; }).join('');
+  $('tour-mode').textContent = !tour ? 'not started' : tour.kind === 'live' ? 'live on testnet' : 'recorded · nothing is sent now'; $('tour-mode').className = `pill ${!tour ? '' : tour.kind === 'live' ? 'on' : 'warn'}`;
+};
+const goods = (p) => ` <span class="fine">The agent received its data: ${p} rows.</span>`;
+function tourEnd(text) { tour.at = -1; tourDraw(); $('tour-note').textContent = text; }
+function tourBroken(r) { tour.wait = `<span class="pill warn">Stopped</span> <span class="fine">${esc(r?.why ?? r?.outcome ?? 'This step did not finish.')} No result is shown for it.</span> <button class="secondary xs" data-tour="recorded">See the recorded run</button>`; tourDraw(); }
+async function tourLive() {
+  if (busy) return;
+  tour = { kind: 'live', at: 0, done: [] }; tourDraw(); $('pg-tour').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('tour-note').textContent = 'Real testnet transactions from a throwaway account. The owner uses a software key here, not a passkey.';
+  const me = tour, step = (html) => { if (tour !== me) return; me.done[me.at++] = html; tourDraw(); };
+  if (api !== true) await probe(); if (!api) return tourBroken({ why: 'The demo shop is not available on this host.' });
+  if (!data.ready) { await setup('software', null); if (!data.ready) return tourBroken(data.log[0]); }
+  if (!active()) return tourBroken({ why: 'This treasury has no active agent. Start a new treasury below, then try again.' });
+  step(`<span class="pill on">✓ Ready</span> ${txLink(session.state.agents[0].createdHash)} <span class="fine">Authorized by: both owner keys</span>`);
+  const p1 = await buy('sample', null, true); if (p1?.outcome !== 'paid') return tourBroken(p1); step(decisionHtml(p1) + goods($('pg-goods').querySelectorAll('i').length));
+  const p2 = await buy('untrusted', null, true); if (p2?.outcome !== 'refused') return tourBroken(p2); last = null; step(decisionHtml(p2));
+  const p3 = await buy('premium', null, true); if (p3?.outcome !== 'refused' || !last) return tourBroken(p3); const q = session.requestApproval(last); last = null; data.inbox.unshift({ ...q }); store(); render(); step(decisionHtml(p3));
+  me.ask = q.id; me.wait = `<b>${esc(q.amount)} ${esc(q.symbol)}</b> to ${esc(who(q.to))} <code>${esc(short(q.to))}</code><div class="row"><button class="primary" data-tour-yes="1">Approve with both keys</button><button class="ghost" data-tour-no="1">Reject</button></div>`; tourDraw();
+}
+async function tourAnswer(yes, btn) {
+  const q = data.inbox.find((x) => x.id === tour?.ask); if (!q) return;
+  const r = yes ? await approve(q, btn) : { outcome: 'rejected', why: 'Nothing was signed.' };
+  if (!yes) { data.inbox = data.inbox.filter((x) => x.id !== q.id); log({ title: `${q.amount} ${q.symbol} to ${who(q.to)}`, ...r }); render(); }
+  if (!['paid', 'confirmed', 'rejected'].includes(r?.outcome)) return tourBroken(r);
+  tour.done[4] = decisionHtml(r); tour.done[5] = '<span class="pill warn">Recorded</span> <button class="ghost xs" data-jump="pg-sec-fystack">Show the Fystack evidence</button>';
+  tourEnd('Done. Below you can try everything yourself: more scenarios, an emergency stop and four attacks.');
+}
+async function tourRecorded() {
+  if (busy) return; tour = { kind: 'recorded', at: 0, done: [] }; tourDraw(); $('pg-tour').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    const f = await fetch('recorded-run.json'); if (!f.ok) throw new Error('missing'); const e = await f.json(), T = e.transcript, tx = (re) => T.find((x) => re.test(x.text) && x.hash)?.hash, has = (re) => T.some((x) => re.test(x.text));
+    const ok = (h, by, t = '') => `<span class="pill on">✓ Paid and delivered</span> ${txLink(h)} <span class="fine">Authorized by: ${by}.${t}</span>`, no = (c) => `<span class="pill bad">✕ Refused by the contract</span> <code>${c}</code> <span class="fine">not submitted · no fee</span>`;
+    const paid = tx(/^accepted and settled/), human = tx(/^paid with both keys/); if (!paid || !human || !has(/RecipientNotAllowed\), nothing sent/) || !has(/PerTxUnitLimitExceeded\), nothing sent/)) throw new Error('incomplete');
+    tour.done = [`<span class="pill on">✓ Ready</span> <a href="https://stellar.expert/explorer/testnet/contract/${esc(e.account)}" target="_blank" rel="noopener">${esc(short(e.account))} ↗</a>`, ok(paid, 'the agent\'s own key', ' The agent received 14 rows.'), no('RecipientNotAllowed'), no('PerTxUnitLimitExceeded'), ok(human, 'both owner keys'), '<span class="pill warn">Recorded</span> <button class="ghost xs" data-jump="pg-sec-fystack">Show the Fystack evidence</button>'];
+    tourEnd(`Recorded on ${e.date.slice(0, 10)} with a software key. Nothing was sent now. The links open the original transactions.`);
+  } catch { tourBroken({ why: 'The recorded run could not be loaded.' }); }
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('[data-tour],[data-tour-yes],[data-tour-no],#tour-live,#tour-rec'); if (!b || b.disabled) return;
+  if (b.dataset.tourYes || b.dataset.tourNo) return void tourAnswer(!!b.dataset.tourYes, b);
+  if (b.dataset.tour) document.querySelector('nav button[data-tab=playground]').click();
+  if (b.dataset.tour === 'recorded' || b.id === 'tour-rec') tourRecorded(); else tourLive();
+});
+tourDraw();
 
 // ------------------------------------------------------------------ start
 $('pg-policy').textContent = short(AGENT_TESTNET.agentPolicy);

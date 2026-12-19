@@ -2,8 +2,9 @@
 // Needed because the sandbox did not list a deposit made by a contract call (README, "What we found"). The forwarding
 // payment is a classic one, and its memo is the hash of the sale, so every deposit can be traced to one purchase.
 import { createRequire } from 'node:module';
+import { units } from './client.mjs';
 const { TransactionBuilder, Operation, Asset, Memo, Networks, StrKey } = createRequire(new URL('../../sdk/package.json', import.meta.url))('@stellar/stellar-sdk');
-export const units = (v) => { if (!/^\d+(\.\d{1,7})?$/.test(String(v))) throw new Error('not a Stellar amount'); const [i, f = ''] = String(v).split('.'); return BigInt(i) * 10_000_000n + BigInt(f.padEnd(7, '0')); };
+export { units };
 
 /** Unsigned classic payment shop -> treasury for exactly one sale. `account` is the shop account loaded from Horizon. */
 export function buildSettlement(account, { treasury, amount, saleHash }) {

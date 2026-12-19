@@ -13,7 +13,7 @@ uncommitted changes. The original tree was not modified. Its content hash of dif
 | Contracts | ml-dsa-verifier, usd-tier v1, dual-limit v2 (deployed on testnet) | + agent-policy, fn-guard-policy (**local only**) |
 | SDK | v0.2.0-rc.1 | + `agent.js`, `approval-index.js`, one scanner caveat |
 | Web | v2 web app | + Security Console tab (`web/console.js`) |
-| Release gates | USDC 6 tests (unfunded), rolling window (after 2026-12-19 15:33 CET), owner approval | Not started; begins after v0.2.0 passes its gates |
+| Release gates | USDC 6 tests (unfunded), rolling window (passed 2026-12-19), owner approval | Not started; begins after v0.2.0 passes its gates |
 
 ## Test results (run 2026-12-18 in this workspace)
 
@@ -40,8 +40,7 @@ Separate AI-agent reviews (not an audit): [REVIEW_v0.3.0.md](REVIEW_v0.3.0.md).
 ## Phase 1 re-examination (v0.2.0)
 
 - **USDC:** the holder still has 0 USDC, so the 6 USDC tests remain pending.
-- **Rolling window:** unchanged. Run `sh scripts/check-rolling-window.sh` in the v0.2 tree after
-  2026-12-19 14:33 UTC (15:33 CET).
+- **Rolling window:** passed on testnet on 2026-12-19 after a real 24 h ([EVIDENCE.md](../EVIDENCE.md) 7.4).
 - **Migration concurrency (off-chain guard, v2):**
   - The planner re-checks right before signing (`assertPlanCurrent`). Fresh-budget adds read the old policy's spend
     events and fail closed.

@@ -1,4 +1,6 @@
-# Reviewer quickstart (v0.3.0-alpha.3, experimental)
+# Reviewer quickstart (v0.3, experimental)
+
+Short version for judges: [JUDGE_GUIDE.md](../JUDGE_GUIDE.md).
 
 No API key, no paid service, no wallet, no funds and no private key are needed for any step below. Everything is
 read-only against Stellar **testnet**. Three kinds of data are always labelled:
@@ -10,7 +12,7 @@ read-only against Stellar **testnet**. Three kinds of data are always labelled:
 | **Simulated** | computed locally; nothing touches the chain |
 
 ## 0. Two minutes: try it live
-Open https://hybrid-pq-signer-experimental.vercel.app/, choose **Agent Playground** and press **Create treasury**. The scenarios send real testnet transactions from a
+Open https://hybrid-pq-signer-experimental.vercel.app/, press **Start demo**. The story and the scenarios below it send real testnet transactions from a
 throwaway account and link each one to the explorer. The **Fystack** card at the bottom shows a recorded sandbox run; its button re-reads
 the transactions from Stellar. Locally, the x402 shop also needs `(cd x402 && npm ci --ignore-scripts)`.
 
@@ -33,7 +35,8 @@ node scripts/verify.mjs --testnet-read
 ```
 Runs every contract and SDK test, checks pinned dependencies, licences and a secret scan, rebuilds nothing on-chain,
 compares the release Wasm with the deployed Wasm, and re-reads the recorded transaction hashes from testnet. Result:
-`verify-result.json`. Skipped and pending checks are listed with their reasons, never counted as passed.
+`verify-result.json`, with the exact source commit, whether the tree had local changes, and a category for each check (local, mock, browser, testnet).
+`node scripts/verify.mjs --clean` tests the commit itself in a temporary copy. Skipped and pending checks are listed with their reasons, never counted as passed.
 Build the release Wasm first (`stellar contract build` in `contracts/agent-policy` and `contracts/agent-brake`)
 or the Wasm comparison is reported as skipped.
 

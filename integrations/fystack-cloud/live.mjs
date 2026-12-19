@@ -3,12 +3,15 @@
 // Then asks Fystack for that exact deposit and opens a payout REQUEST. A person approves it in the dashboard.
 // Why the shop account: Fystack did not list a deposit made by a contract call (checked 2026-12-19, see README).
 import { createServer } from 'node:http';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { FystackSandbox, STELLAR_TESTNET, credentials } from './client.mjs';
 import { buildSettlement, findDeposit } from './settlement.mjs';
 const { Keypair, Horizon } = createRequire(new URL('../../sdk/package.json', import.meta.url))('@stellar/stellar-sdk');
-const [workspace, walletId] = process.argv.slice(2);
+const [workspace, walletId] = process.argv.slice(2), file = new URL('./evidence.json', import.meta.url);
+// One open payout at a time: a second run must not add another request while a person still has to decide about the first.
+const open = existsSync(file) && JSON.parse(readFileSync(file)).payout;
+if (open && !['SUCCESS', 'FAILED', 'CANCELLED', 'REJECTED'].includes(open.status)) { console.error(`The payout of the last run is still ${open.status}. Decide about it first, then run payout.mjs <wallet-id>.`); process.exit(2); }
 const api = new FystackSandbox(credentials()), address = await api.stellarAddress(walletId);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), hz = new Horizon.Server('https://horizon-testnet.stellar.org');
 const fund = async (a) => { if (!(await fetch(`https://horizon-testnet.stellar.org/accounts/${a}`)).ok) await fetch(`https://friendbot.stellar.org/?addr=${a}`); };
@@ -28,10 +31,10 @@ tx.sign(shop); const forward = (await hz.submitTransaction(tx)).hash; console.lo
 let seen = null;
 for (let i = 0; i < 36 && seen?.status !== 'confirmed'; i++) { await wait(5000); seen = findDeposit(await api.call('GET', `/workspaces/${workspace}/transactions`, { query: '?limit=20' }), { hash: forward, walletId, assetId: STELLAR_TESTNET.assets.XLM, amount: '0.5' }); }
 console.log('3 Fystack lists the deposit', seen?.status ?? 'no');
-const payout = seen ? await api.requestPayout(walletId, { amount: '0.25', to: DATA_SHOP }).then(async () => { // the live answer has no id, so read it back
+const payout = seen ? await api.requestPayout(walletId, { amount: '0.25', to: DATA_SHOP, reference: `sale:${sale.hash}` }).then(async () => { // the live answer has no id, so read it back
   const w = (await api.call('GET', `/wallets/${walletId}/withdrawals`, { query: '?limit=1' }))[0]; return { status: w.status, amount: `${w.amount} XLM`, to: w.recipient_address, requestedBy: 'API key (Proposer role)', approvals: '0 of 1 required', hash: null, onLedger: false }; }, (e) => ({ error: e.message })) : null;
 console.log('4 payout request', payout);
-writeFileSync(new URL('./evidence.json', import.meta.url), JSON.stringify({ date: new Date().toISOString(), environment: 'Fystack sandbox, Stellar testnet', walletType: 'mpc', treasury: address, account: s.account, ownerFirstFactor: 'software P-256 key (not Touch ID)',
+writeFileSync(file, JSON.stringify({ date: new Date().toISOString(), environment: 'Fystack sandbox, Stellar testnet', walletType: 'mpc', treasury: address, account: s.account, ownerFirstFactor: 'software P-256 key (not Touch ID)',
   agentPurchase: { hash: sale.hash, amount: '0.5 XLM', paidTo: shop.publicKey() }, forwarded: { hash: forward, amount: '0.5 XLM', memo: 'hash of the purchase' }, fystackDeposit: seen && { status: seen.status, txHash: seen.tx_hash, amount: seen.amount }, payout,
   directContractDeposit: { hash: '5650f494a4df4820b69a33fa007eced7d272156500cc4d466c8bfe54d4f809fc', onLedger: true, listedByFystack: false } }, null, 2) + '\n');
 process.exit(seen && payout?.status ? 0 : 1);

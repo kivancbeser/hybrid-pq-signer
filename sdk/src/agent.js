@@ -1,11 +1,11 @@
 // EXPERIMENTAL (v0.3.0, unaudited). Delegated AI-agent spending: parameter encoding, planners and a
 // read-only simulator that mirrors contracts/agent-policy (experimental testnet deployment: AGENT_TESTNET).
 // Nothing here signs or submits; readAgentStatus / readAgentState only read.
-import { xdr, nativeToScVal, Address } from '@stellar/stellar-sdk';
+import { xdr, nativeToScVal, scValToNative, Address } from '@stellar/stellar-sdk';
 import { addr, u32, struct, signerScVal } from './core.js';
 
 export const AGENT_POLICY_VERSION = 7;
-export const AGENT_LIMITS = { maxTokens: 4, maxRecipients: 16, maxDelegationSeconds: 30 * 86_400, maxPriceAge: 3600, maxHistory: 64, maxAgentSpends: 16, windowSeconds: 86_400 };
+export const AGENT_LIMITS = { maxTokens: 4, maxRecipients: 16, maxDelegationSeconds: 30 * 86_400, maxPriceAge: 3600, maxHistory: 64, maxAgentSpends: 16, maxAgents: 4, windowSeconds: 86_400 };
 
 export const AGENT_ERRORS = {
   5200: 'NotInstalled', 5201: 'AlreadyInstalled', 5202: 'InvalidParams', 5203: 'RuleScope', 5204: 'PoolLimitMismatch',
@@ -379,6 +379,19 @@ const dec = (v, d) => { const s = BigInt(v).toString().padStart(d + 1, '0'); ret
  * spend and the agent's own spend count are not exposed by a view, so the simulator sees 0 for them
  * (the chain still enforces them).
  */
+/** Entries of a spend history that still count at `now` (seconds): the same rule as `evict` in the contract. */
+export function liveHistory(history, now) {
+  const h = (history ?? []).filter((s) => Number(s.timestamp) > now - AGENT_LIMITS.windowSeconds);
+  return { count: h.length, spent: h.reduce((t, s) => t + BigInt(s.value), 0n), nextFreeAt: h.length ? Math.min(...h.map((s) => Number(s.timestamp))) + AGENT_LIMITS.windowSeconds : null };
+}
+/** How many more payments can be recorded now. This is a count, separate from the USD budget. */
+export function agentCapacity(state) {
+  const left = (used, max) => Math.max(0, max - used), agentUsed = state.agent.historyLen, poolUsed = state.pool.historyLen;
+  if (agentUsed == null) return { agentUsed: null, agentLeft: null, poolUsed, poolLeft: left(poolUsed, AGENT_LIMITS.maxHistory), nextFreeAt: null };
+  const agentLeft = left(agentUsed, AGENT_LIMITS.maxAgentSpends), poolLeft = left(poolUsed, AGENT_LIMITS.maxHistory);
+  return { agentUsed, agentLeft, poolUsed, poolLeft, paymentsLeft: Math.min(agentLeft, poolLeft), nextFreeAt: agentLeft <= poolLeft ? state.agent.nextFreeAt : state.pool.nextFreeAt };
+}
+
 export async function readAgentState(client, agentPolicy, account, contextRuleId) {
   const [cfg, st, pool] = await Promise.all([
     client.view(agentPolicy, 'get_agent', [addr(account), u32(contextRuleId)]),
@@ -396,12 +409,21 @@ export async function readAgentState(client, agentPolicy, account, contextRuleId
     const pr = await client.view(p.oracle, 'lastprice', [xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(t.asset[0]), t.asset[0] === 'Other' ? xdr.ScVal.scvSymbol(String(t.asset[1])) : addr(String(t.asset[1]))])]).catch(() => null);
     if (pr) prices[token] = { price: dec(pr.price, oracleDecimals), timestamp: Number(pr.timestamp) };
   }
+  const now = Math.floor(Date.now() / 1000), poolNow = liveHistory(pool.history, now);
+  // The contract has no view for the agent's own counters, so its storage entries are read directly (read-only).
+  let exact = true, usdNow = null;
+  const entry = async (...k) => { const r = await client.server.getContractData(agentPolicy, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(k[0]), ...k.slice(1)])); return scValToNative(r.val.contractData().val()); };
+  try {
+    const [usd, ...units] = await Promise.all([entry('AgentUsd', addr(account), u32(contextRuleId)), ...p.tokens.map((t) => entry('AgentUnits', addr(account), u32(contextRuleId), addr(String(t.token))))]);
+    usdNow = liveHistory(usd.history, now);
+    p.tokens.forEach((t, i) => { const h = liveHistory(units[i].history, now); Object.assign(tokens[String(t.token)], { spentUnits24h: dec(h.spent, Number(t.decimals)), historyLen: h.count }); });
+  } catch { exact = false; for (const t of Object.values(tokens)) { t.spentUnits24h = '0'; t.historyLen = 0; } }
   return {
-    now: Math.floor(Date.now() / 1000), suspended: st.suspended, maxPriceAge: Number(p.max_price_age), oracleDecimals,
+    now, suspended: st.suspended, maxPriceAge: Number(p.max_price_age), oracleDecimals,
     agent: { revoked: st.revoked, expiresAt: Number(p.expires_at), maxPerTxUsd: dec(p.max_per_tx_usd, 7), dailyLimitUsd: dec(p.daily_limit_usd, 7),
-      spentUsd24h: dec(st.spent_usd_24h, 7), recipients: p.recipients.map(String), historyLen: 0, tokens },
-    pool: { limitUsd: dec(pool.limit, 7), spentUsd24h: dec(pool.spent, 7), historyLen: pool.history.length, agents: Number(pool.agents) },
+      spentUsd24h: dec(st.spent_usd_24h, 7), recipients: p.recipients.map(String), historyLen: usdNow?.count ?? null, nextFreeAt: usdNow?.nextFreeAt ?? null, tokens },
+    pool: { limitUsd: dec(pool.limit, 7), spentUsd24h: dec(pool.spent, 7), historyLen: poolNow.count, nextFreeAt: poolNow.nextFreeAt, agents: Number(pool.agents) },
     prices, oracle: String(p.oracle),
-    caveat: 'Per-token unit spend and the per-agent spend count are not readable from a view; the simulation treats them as 0. The chain enforces them.',
+    caveat: exact ? 'A model of the on-chain checks at the time of reading. The chain decides.' : 'The per-agent counters could not be read; the simulation treats them as 0. The chain enforces them.',
   };
 }

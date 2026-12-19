@@ -12,9 +12,9 @@
 //   HPQ_AGENT_POLICY agent-policy contract (default: the v0.3.0 testnet deployment)
 import { createInterface } from 'node:readline';
 import { StrKey } from '@stellar/stellar-sdk';
-import { createClient, inspectAccount, simulateAgentPayment, readAgentState, AGENT_AUTH_MATRIX, AGENT_TESTNET, SESSION_TESTNET, TESTNET_CONTRACTS, readPaymentRequired } from '../src/index.js';
+import { createClient, inspectAccount, simulateAgentPayment, readAgentState, AGENT_AUTH_MATRIX, AGENT_TESTNET, SESSION_TESTNET, TESTNET_CONTRACTS, readPaymentRequired, agentCapacity } from '../src/index.js';
 
-const VERSION = '0.3.0-alpha.3';
+const VERSION = '0.3.0-alpha.4';
 const READ_SOURCE = process.env.HPQ_READ_SOURCE ?? 'GDZDQR3Q2BORVFMMROYK7GGN4CJUPU6XNNL7PY2777DS5ONPNG5GFV5J';
 const AGENT_POLICY = process.env.HPQ_AGENT_POLICY ?? AGENT_TESTNET.agentPolicy;
 let client;
@@ -70,13 +70,13 @@ const tools = {
     },
   },
   get_remaining_budget: {
-    description: 'Remaining 24 h USD budget of one agent and of the shared agent pool. Read-only.',
+    description: 'Remaining 24 h USD budget of one agent and of the shared agent pool, and how many more payments can be recorded. Read-only.',
     inputSchema: schema({ account: S.account, rule_id: S.rule }, ['account', 'rule_id']),
     async run(a) {
       const st = await readAgentState(getClient(), AGENT_POLICY, contract(a, 'account'), ruleId(a, 'rule_id'));
       const rem = (l, s) => Math.max(0, Number(l) - Number(s));
       return { source: SRC.chain, experimental: true, agentRemainingUsd: rem(st.agent.dailyLimitUsd, st.agent.spentUsd24h), poolRemainingUsd: rem(st.pool.limitUsd, st.pool.spentUsd24h),
-        suspended: st.suspended, revoked: st.agent.revoked, expired: st.now >= st.agent.expiresAt };
+        suspended: st.suspended, revoked: st.agent.revoked, expired: st.now >= st.agent.expiresAt, payments: { ...agentCapacity(st), note: 'A count of payments per rolling 24 h, separate from the USD budget.' } };
     },
   },
   simulate_payment: {

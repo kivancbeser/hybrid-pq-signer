@@ -1,5 +1,7 @@
 # Integrations (experimental, testnet)
 
+Fystack in detail, both use cases: [FYSTACK.md](FYSTACK.md). Gaian is **not** integrated: [feasibility note](../docs/v030/GAIAN_FEASIBILITY.md).
+
 | Integration | What works | Evidence |
 |---|---|---|
 | [x402](../x402/README.md) | Agents buy data over HTTP 402 inside on-chain limits; a human approves anything above them | [x402/evidence.json](../x402/evidence.json) |

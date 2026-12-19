@@ -12,8 +12,8 @@
 | `get_oracle_health` | on-chain read | Reflector testnet price and its age |
 | `inspect_account_security` | on-chain read | Rule-by-rule scan. Quick mode does not assess approvals, so "protected" is never reported |
 | `inspect_agent_permissions` | on-chain read | agent-policy limits, recipients, tokens, expiry, revoke and suspend state, pool |
-| `get_remaining_budget` | on-chain read | Agent and pool USD budget left in the rolling 24 h |
-| `simulate_payment` | simulation on live state | Returns allow, needs-human or reject, with each check. Unit spend per token is not readable from a view; the chain still enforces it |
+| `get_remaining_budget` | on-chain read | Agent and pool USD budget left in the rolling 24 h, and how many more payments can be recorded |
+| `simulate_payment` | simulation on live state | Returns allow, needs-human or reject, with each check, from the contract's current counters. The chain decides again when the payment is signed |
 | `evaluate_x402_payment` | simulation on live state | Reads the `PAYMENT-REQUIRED` header of an HTTP 402 answer and checks price, asset and payee against one agent's limits. Fetches no URL, pays nothing |
 | `explain_authorization` | static | Which signatures each action needs and what enforces it |
 | `prepare_payment_request` | unsigned description | One exact transfer plus the authorization it needs. For an escalation, a human approval preview bound to that call only |
@@ -72,6 +72,24 @@ node sdk/examples/agent-mcp-deterministic.mjs <smart-account C…> <agent-rule-i
 A fixed script plays the agent: it reads its permissions and budget over MCP, then classifies three purchase
 intents. Each is one of: **pay** with its own key, **ask a human** (passkey + ML-DSA, with the exact approval
 text), or **refuse**. It prints unsigned calls only. The recorded run is in `docs/v030/mcp-deterministic-run.txt`.
+
+## A complete agent: reasoning, checking, paying, approval
+
+```bash
+E2E_TESTNET_WRITE=1 node x402/research-agent.mjs --approve
+```
+
+A research agent receives three paid offers. Each role is a separate piece: the planner reasons, this MCP server checks, the agent process signs, the
+contract decides, the owner approves. The planner never sees a key. Recorded run with the **fixed script** as planner (no AI):
+[research-agent-script.json](research-agent-script.json).
+
+With a **real Claude client** as planner (needs Claude Code and your own account; it gets one read-only tool and nothing else):
+
+```bash
+E2E_TESTNET_WRITE=1 node x402/research-agent.mjs --planner claude --approve --out docs/v030/research-agent-claude.json
+```
+
+**Status: the Claude version is implemented, but no successful run is recorded yet.**
 
 ## Paying over x402
 

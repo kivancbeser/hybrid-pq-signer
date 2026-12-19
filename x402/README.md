@@ -15,6 +15,7 @@ agent ──GET + PAYMENT-SIGNATURE──▶ merchant ──verify, settle──
 ```bash
 (cd sdk && npm ci --ignore-scripts) && (cd x402 && npm ci --ignore-scripts)
 node x402/e2e.mjs                 # 10 steps on testnet, writes x402/evidence.json
+E2E_TESTNET_WRITE=1 node x402/research-agent.mjs --approve   # one agent story with separate roles (docs/v030/MCP.md)
 node x402/server.mjs              # only the merchant, http://127.0.0.1:4402/api/x402
 ```
 In the web app: **Agent Playground → x402 shop**.
@@ -34,6 +35,7 @@ So agent payments do **not** work with the public facilitator today. The merchan
 the fee reason; any other refusal is final. The scheme's verification is never skipped.
 
 ## Limits
+- **Cost:** an agent payment costs the facilitator about 0.07 test XLM, its first one 0.55, almost all storage rent ([measured](../docs/v030/BENCHMARKS.md)). Not economical for micropayments.
 - Testnet XLM; USDC would work the same way but was not tested (no funded USDC account).
 - The facilitator key is created in memory and funded by Friendbot. A real deployment needs a managed key and rate limits.
 - No `upto` or session schemes, and no refunds.

@@ -38,6 +38,9 @@ jobs:
         run: |
           (cd scripts && npm ci --ignore-scripts)
           (cd sdk && npm ci --ignore-scripts)
+          (cd x402 && npm ci --ignore-scripts)
+      - run: node scripts/version.mjs
+      - run: node --test x402/test.mjs integrations/fystack-cloud/test.mjs
       - run: node scripts/test-scanner.mjs
       - run: node scripts/test-planner.mjs
       - run: node scripts/test-discovery.mjs

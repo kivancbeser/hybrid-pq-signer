@@ -90,7 +90,7 @@ discovery 10, security regressions 14, v0.1.2 hotfix tests 4; TypeScript declara
 
 - Payments within the allowance need only the classical signer: **not post-quantum protected**.
 - Approval discovery covers only recent RPC history (about 7 days).
-- USDC transfers not yet verified; rolling-window expiry on testnet pending (due after 2026-12-19 13:12 UTC);
+- USDC transfers not yet verified; rolling-window expiry was verified on testnet after a real 24 h (2026-12-19);
   archival only unit-tested.
 - Migration from v1 does not carry the spending history over.
 - No real-device (Touch ID) run of the v2 flow yet (automated runs use a software / virtual authenticator).

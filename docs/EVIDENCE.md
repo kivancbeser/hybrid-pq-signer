@@ -216,7 +216,7 @@ Accounts: A (Reflector) `CD6ZOXLHSFVVRHD2RXG5AFT2CCOKNTIHHGYOHAKTZGEMGWN5ISLRRLM
 
 Concurrency (two payments prepared against the same state, submitted together): failed on-chain [`3992282f6e…`](https://stellar.expert/explorer/testnet/tx/3992282f6e50e8bada5c827878c11719d2f13ad322bcdada7ecee8265c4faa59); success [`e0a1271d33…`](https://stellar.expert/explorer/testnet/tx/e0a1271d33a691bb63efafa55e808280753e33e0c227c8e980c1137a82737e93).
 
-**Rolling-window expiry on testnet:** pending. The spends of account A expire after 2026-12-19T13:12:00.000Z; run `node sdk/test/v2-rolling-check.mjs docs/v2-testnet-2026-12-18.json` after that. Covered by unit tests meanwhile.
+**Rolling-window expiry on testnet:** verified on 2026-12-19. Both spends of account A, recorded at 2026-12-18T13:12:00Z, no longer count: spent 0 USD, remaining 1 of 1 USD (read-only check). See 7.4 for a payment after 24 h.
 **Archived storage:** not reproducible on testnet in a day (persistent TTLs are long); covered by the unit test `archival_does_not_reset_the_budgets` (CAP-0066 restores archived entries automatically, so the history is kept).
 
 ### 7.1 XLM + USDC (`docs/multi-asset-testnet-2026-12-18.json`)
@@ -274,12 +274,12 @@ Accounts: A `CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ` (new, v2)
 | D: upgrade step tighten | PASS |
 | D: upgraded account scans as rules protected with policy v2 (approvals not searched in a quick scan) | PASS |
 
-### 7.4 Rolling window (pending)
+### 7.4 Rolling window (verified 2026-12-19)
 
 Fixture `CA2MND42MFFWXUHORTINAWN7E4O32NNFR5STJGNEKDV5M5IL2UY4YZVJ` (`docs/v2-rolling-window-2026-12-18.json`): v2 rule with a 5 XLM cap, 4.5 XLM spent by the
 passkey alone (tx `c084da1754a94488c5004d7c2fd7f7d275a6b928dcb9988d88c34c0bb6209ff7`), 1 XLM more refused with #5114 inside the window.
 Verification (a real passkey-only 4.5 XLM payment that only fits once the old spend left the window) is possible
-after 2026-12-19T14:33:40.000Z (15:33 CET): `sh scripts/check-rolling-window.sh`. **Not yet verified.**
+after 2026-12-19T14:33:40.000Z (15:33 CET): `sh scripts/check-rolling-window.sh`. **Run at 2026-12-19 14:34 UTC: PASS.** The old spend no longer counts, 4.5 XLM passkey-only is accepted again ([transaction](https://stellar.expert/explorer/testnet/tx/9163e7ee4b0257da128550755745d81f256b8d3f679b5dfa3357d80eecff070f)), and 1 XLM more is refused (#5114). The clock was not advanced. First factor: a software key.
 
 ## 6. Local tests
 

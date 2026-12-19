@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-19T14:20:18.013Z",
+  "network": "Stellar testnet",
+  "planner": "fixed script (no AI)",
+  "account": "CBYAO76FX5T5ZVGA5DQYMPLMNPEGZIOEMOKTOUUQZHEGN4YWTD36PXLZ",
+  "agentRule": 2,
+  "limits": {
+    "symbols": [
+      "XLM"
+    ],
+    "maxPerTxUnits": 2,
+    "maxPerTxUsd": "0.5",
+    "dailyLimitUsd": "1",
+    "poolLimitUsd": "1.5",
+    "recipients": [
+      "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA"
+    ],
+    "lifetimeSeconds": 3600
+  },
+  "transcript": [
+    {
+      "role": "setup",
+      "text": "treasury CBYAO76FX5T5ZVGA5DQYMPLMNPEGZIOEMOKTOUUQZHEGN4YWTD36PXLZ, agent rule 2: at most 2 XLM per payment, one allowed shop"
+    },
+    {
+      "role": "merchant",
+      "text": "GET sample: HTTP 402, payment required"
+    },
+    {
+      "role": "merchant",
+      "text": "GET premium: HTTP 402, payment required"
+    },
+    {
+      "role": "merchant",
+      "text": "GET untrusted: HTTP 402, payment required"
+    },
+    {
+      "role": "mcp",
+      "text": "evaluate_x402_payment(sample) -> allow"
+    },
+    {
+      "role": "mcp",
+      "text": "evaluate_x402_payment(premium) -> needs-human (PerTxUnitLimitExceeded)"
+    },
+    {
+      "role": "mcp",
+      "text": "evaluate_x402_payment(untrusted) -> needs-human (RecipientNotAllowed)"
+    },
+    {
+      "role": "planner",
+      "text": "sample: pay. inside every limit"
+    },
+    {
+      "role": "planner",
+      "text": "premium: ask_human. PerTxUnitLimitExceeded"
+    },
+    {
+      "role": "planner",
+      "text": "untrusted: refuse. RecipientNotAllowed"
+    },
+    {
+      "role": "contract",
+      "text": "accepted and settled: 0.5 XLM for \"sample\"",
+      "hash": "f0948939ef37fef7a1956f487b7ccec1bbb92eed6d39262b4d298aa200044b72"
+    },
+    {
+      "role": "agent",
+      "text": "received 14 synthetic rows, average 101.35"
+    },
+    {
+      "role": "contract",
+      "text": "the agent alone: refused (PerTxUnitLimitExceeded), nothing sent"
+    },
+    {
+      "role": "approval",
+      "text": "waiting for the owner: exactly 6 XLM to GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA, once"
+    },
+    {
+      "role": "owner",
+      "text": "paid with both keys (software P-256 + ML-DSA, not Touch ID)",
+      "hash": "13722bc667f4ea99a3f46a4f28b3d89814e4513e3584f1f2a62bb88d92c6d041"
+    },
+    {
+      "role": "agent",
+      "text": "\"untrusted\" skipped"
+    },
+    {
+      "role": "contract",
+      "text": "forced attempt to pay the unlisted address: refused (RecipientNotAllowed), nothing sent"
+    },
+    {
+      "role": "revenue",
+      "text": "RECORDED on 2026-12-19, not this run: Fystack sandbox listed a 0.5 XLM sale as confirmed; payout PENDING_APPROVAL",
+      "hash": "b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f"
+    }
+  ]
+}

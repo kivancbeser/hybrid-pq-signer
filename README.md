@@ -1,7 +1,9 @@
 # Hybrid PQ Signer
 
-> 🧪 **Testnet preview, v0.3.0-alpha.3.** Our main demonstration: testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main).
-> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.3.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.3.md).
+> **Judges and reviewers: start with the [Judge guide](docs/JUDGE_GUIDE.md)** · [Live demo](https://hybrid-pq-signer-experimental.vercel.app/) · [Video](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · **Developers:** [Quick start](docs/v030/DEVELOPER_QUICKSTART.md)
+>
+> 🧪 **Experimental branch.** Latest published preview: [v0.3.0-alpha.4](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.4). Testnet only, unaudited, not for real funds. Stable version: [`main`](https://github.com/kivancbeser/hybrid-pq-signer/tree/main) (v0.1.2).
+> Release notes: [docs/v030/RELEASE_NOTES_v0.3.0-alpha.4.md](docs/v030/RELEASE_NOTES_v0.3.0-alpha.4.md).
 
 [![ci](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml/badge.svg)](https://github.com/kivancbeser/hybrid-pq-signer/actions/workflows/ci.yml)
 [![live demo](https://img.shields.io/badge/live%20demo-testnet%20beta-2ea44f)](https://hybrid-pq-signer.vercel.app/)
@@ -9,15 +11,15 @@
 [![status](https://img.shields.io/badge/status-unaudited-red)](SECURITY.md)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Adaptive authorization infrastructure for Stellar. One security layer for wallets, treasuries and AI agents.**
+**Programmable authorization for Stellar wallets, treasuries and AI agents. Give AI agents a budget without giving them control of your treasury.**
 
-The risk of a payment decides which signatures it needs: one key inside a USD budget, passkey + post-quantum ML-DSA above it, and restricted keys for AI agents. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
+Contracts on Stellar enforce spending limits, approved recipients and shared budgets. Small payments need one key; larger ones and every change need a passkey plus a post-quantum ML-DSA signature; AI agents get their own restricted keys. Open-source contracts, account scanner, upgrade planner and SDK. Status: **Testnet Beta / Developer Preview**.
 
 **Live demo (v0.3 preview, no login):** https://hybrid-pq-signer-experimental.vercel.app/ · **Video, 1:49:** [watch in the browser](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · stable app (v0.1.2): https://hybrid-pq-signer.vercel.app/ · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 [![Watch the demo](web/media/demo.jpg)](https://hybrid-pq-signer-experimental.vercel.app/watch.html)
 
-> **v0.3.0-alpha.3 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold agent keys with Fystack's open-source MPC engine](integrations/fystack-mpc/README.md) and [a shop treasury on the Fystack Cloud sandbox](integrations/fystack-cloud/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
+> **v0.3.0-alpha.4 (experimental, separate testnet addresses, unaudited):** delegated AI-agent spending, a live [Agent Playground](docs/v030/REVIEWER_QUICKSTART.md), [x402 payments](x402/README.md) and [threshold agent keys with Fystack's open-source MPC engine](integrations/fystack-mpc/README.md) and [a shop treasury on the Fystack Cloud sandbox](integrations/fystack-cloud/README.md). Each agent has its own key, bound on-chain to one account and one rule (agent-policy v7), with per-payment and 24 h USD/unit caps, a pool shared by all agents, recipient and token allow-lists and an expiry. A passkey-only emergency rule can only reach `agent-brake` (suspend, revoke); resuming needs ML-DSA. 40/40 recorded testnet scenarios, a read-only Security Console and a local read-only MCP server. **Reviewers start here:** [docs/v030/REVIEWER_QUICKSTART.md](docs/v030/REVIEWER_QUICKSTART.md).
 
 > **v0.2.0 release candidate (branch `dev/v0.1.2-hardening`, stable testnet fallback, not yet on the stable site):** dual-limit policy v2 deployed to a separate testnet address (shared rolling-24 h USD limit + per-token unit caps + price band), XLM + experimental USDC, a scanner that reports the account's own rules and external token approvals separately (quick / deep scan), **v2 in the web app** (create, upgrade to v2, limits, previews, user-initiated v1 → v2 migration that waits for an empty 24-hour window), and SDK v0.2.0-rc.1. See [RELEASE_NOTES_v0.2.0.md](docs/RELEASE_NOTES_v0.2.0.md). The stable site still runs v0.1.2 (v0.1.1 plus a security fix).
 

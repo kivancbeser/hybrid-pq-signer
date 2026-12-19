@@ -5,33 +5,55 @@
 //   node scripts/verify.mjs --frontend      # also the Security Console browser check (needs Playwright, see REVIEW.md)
 //   node scripts/verify.mjs --testnet-read  # also read-only testnet checks of recorded evidence (RPC reads only)
 //   E2E_TESTNET_WRITE=1 node scripts/verify.mjs --testnet-write   # opt-in: deploys a fresh testnet account and runs the agent E2E
+//   node scripts/verify.mjs --clean         # checks HEAD itself: clones the commit into a temporary folder, installs the locked
+//                                           # dependencies there (npm ci, no install scripts) and runs the default checks. No credentials.
 //
+// Every result has a category: local (no network), mock (a fake API), browser, testnet-read, testnet-write, manual.
 // Writes verify-result.json (machine-readable) and prints a summary. Exit code 1 if any check failed.
 // Skipped and pending checks are listed with their reason; they never count as passed.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { versionFile, versionProblems } from './version.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const args = new Set(process.argv.slice(2));
 const results = [];
 const started = new Date().toISOString();
-const git = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim() || null;
-const dirty = spawnSync('git', ['-C', ROOT, 'status', '--porcelain'], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean).length;
+const gitOut = (...a) => { const r = spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trimEnd() : null; };
+// Which source was tested. `commit` is only set when git names a real one; a changed tree is never reported as that commit.
+const head = gitOut('rev-parse', '--verify', 'HEAD^{commit}'), changes = gitOut('status', '--porcelain')?.split('\n').filter(Boolean) ?? null;
+const source = { commit: /^[0-9a-f]{40}$/.test(head ?? '') ? head : null, tag: gitOut('describe', '--tags', '--exact-match', 'HEAD'), tree: gitOut('rev-parse', '--verify', 'HEAD^{tree}'),
+  state: !head || !changes ? 'unknown' : changes.length ? 'modified' : 'clean', modifiedEntries: changes?.length ?? null, modified: changes?.slice(0, 50).map((l) => l.slice(3)) ?? null };
+console.log(`source: ${source.commit ?? 'no commit'}${source.tag ? ` (${source.tag})` : ''}, working tree ${source.state}${changes?.length ? ` (${changes.length} entries)` : ''}\n`);
 
-function run(name, cmd, argv, { cwd = ROOT, parse, env } = {}) {
+if (args.has('--clean')) {
+  if (!source.commit) { console.error('--clean needs a git checkout with a commit'); process.exit(1); }
+  const dir = mkdtempSync(`${tmpdir()}/hpq-verify-`), sh = (cmd, argv, cwd) => { const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${argv.join(' ')} failed`); };
+  let code = 1;
+  try {
+    sh('git', ['clone', '--quiet', '--no-local', ROOT, dir]); sh('git', ['checkout', '--quiet', '--detach', source.commit], dir);
+    for (const d of ['sdk', 'scripts', 'x402']) sh('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], `${dir}/${d}`);
+    code = spawnSync('node', ['scripts/verify.mjs', ...[...args].filter((a) => a !== '--clean')], { cwd: dir, stdio: 'inherit' }).status ?? 1;
+    copyFileSync(`${dir}/verify-result.json`, `${ROOT}verify-result.json`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  process.exit(code);
+}
+
+function run(name, cmd, argv, { cwd = ROOT, parse, env, category = 'local' } = {}) {
   const t = Date.now();
   const r = spawnSync(cmd, argv, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 64 << 20 });
   const out = (r.stdout ?? '') + (r.stderr ?? '');
-  const rec = { name, kind: 'test', command: `${cmd} ${argv.join(' ')}`, cwd: cwd.replace(ROOT, './'), status: r.status === 0 ? 'pass' : 'fail', seconds: Math.round((Date.now() - t) / 100) / 10 };
+  const rec = { name, kind: 'test', category, command: `${cmd} ${argv.join(' ')}`, cwd: cwd.replace(ROOT, './'), status: r.status === 0 ? 'pass' : 'fail', seconds: Math.round((Date.now() - t) / 100) / 10 };
   if (parse) Object.assign(rec, parse(out));
   if (r.status !== 0) rec.tail = out.split('\n').slice(-12).join('\n');
   results.push(rec);
   console.log(`${rec.status === 'pass' ? 'PASS' : 'FAIL'}  ${name}${rec.passed != null ? ` (${rec.passed} passed${rec.failed ? `, ${rec.failed} failed` : ''})` : ''}`);
   return rec;
 }
-const skip = (name, reason, status = 'skipped') => { results.push({ name, status, reason }); console.log(`${status.toUpperCase().padEnd(4)}  ${name}: ${reason}`); };
-const check = (name, ok, detail) => { results.push({ name, kind: 'check', status: ok ? 'pass' : 'fail', detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); };
+const skip = (name, reason, status = 'skipped', category = 'local') => { results.push({ name, category, status, reason }); console.log(`${status.toUpperCase().padEnd(4)}  ${name}: ${reason}`); };
+const check = (name, ok, detail) => { results.push({ name, kind: 'check', category: 'local', status: ok ? 'pass' : 'fail', detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); };
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
 // ---- 1. contracts (cargo test, offline: uses the pinned Cargo.lock and the local registry cache)
@@ -53,9 +75,11 @@ for (const s of ['test-security-regressions', 'test-scanner', 'test-planner', 't
   if (existsSync(`${ROOT}scripts/${s}.mjs`)) run(`sdk ${s}`, 'node', [`scripts/${s}.mjs`], { parse: nodeParse });
 
 const tapParse = (out) => ({ passed: Number(out.match(/pass (\d+)/)?.[1] ?? 0), failed: Number(out.match(/fail (\d+)/)?.[1] ?? 0) });
-run('Fystack Cloud adapter (mock API)', 'node', ['--test', 'integrations/fystack-cloud/test.mjs'], { parse: tapParse });
-if (existsSync(`${ROOT}x402/node_modules`)) run('x402 client and merchant (offline)', 'node', ['--test', 'x402/test.mjs'], { parse: tapParse });
+run('Fystack Cloud adapter (mock API)', 'node', ['--test', 'integrations/fystack-cloud/test.mjs'], { parse: tapParse, category: 'mock' });
+if (existsSync(`${ROOT}x402/node_modules`)) run('x402 client and merchant (offline)', 'node', ['--test', 'x402/test.mjs'], { parse: tapParse, category: 'mock' });
 else skip('x402 client and merchant (offline)', 'run `npm ci --prefix x402 --ignore-scripts` first');
+
+check('one version everywhere (version.json)', versionProblems().length === 0, versionProblems().join('; ') || versionFile().version);
 
 // ---- 2a. every script parses (the opt-in testnet scripts are not run by default, so a syntax error there would stay hidden)
 {
@@ -71,7 +95,7 @@ else skip('x402 client and merchant (offline)', 'run `npm ci --prefix x402 --ign
   const hits = [];
   for (const f of files) { let t; try { t = readFileSync(`${ROOT}${f}`, 'utf8'); } catch { continue; }
     for (const [k, re] of PAT) if (re.test(t)) hits.push(`${f}: ${k}`); }
-  check('secret scan (pattern-based, tracked + untracked files)', hits.length === 0, hits.length ? hits.slice(0, 10).join('; ') : `${files.length} files, no match`);
+  check('secret scan (pattern-based, tracked + untracked files)', files.length > 0 && hits.length === 0, hits.length ? hits.slice(0, 10).join('; ') : `${files.length} files, no match`);
 }
 // ---- 2c. licenses of direct dependencies (from installed package.json files)
 {
@@ -128,26 +152,36 @@ if (existsSync(depFile)) {
 // ---- 6. optional checks
 if (args.has('--frontend')) {
   const media = process.env.PLAYWRIGHT_DIR ?? `${process.env.HOME}/hybrid-pq-signer-media`;
-  if (existsSync(`${media}/node_modules/playwright`)) run('frontend: Security Console (desktop + mobile, read-only)', 'node', ['sdk/test/console-screens.mjs'], { parse: (o) => { const m = o.match(/(\d+)\/(\d+) console checks passed/); return m ? { passed: Number(m[1]), failed: Number(m[2]) - Number(m[1]) } : {}; } });
-  else skip('frontend: Security Console', `Playwright not found at ${media} (set PLAYWRIGHT_DIR)`);
-} else skip('frontend: Security Console', 'opt-in: --frontend (needs Playwright and a local static server on :5176)');
+  if (existsSync(`${media}/node_modules/playwright`)) run('frontend: Security Console (desktop + mobile, read-only)', 'node', ['sdk/test/console-screens.mjs'], { category: 'browser', parse: (o) => { const m = o.match(/(\d+)\/(\d+) console checks passed/); return m ? { passed: Number(m[1]), failed: Number(m[2]) - Number(m[1]) } : {}; } });
+  else skip('frontend: Security Console', `Playwright not found at ${media} (set PLAYWRIGHT_DIR)`, 'skipped', 'browser');
+} else skip('frontend: Security Console', 'opt-in: --frontend (needs Playwright and a local static server on :5176)', 'skipped', 'browser');
 
 if (args.has('--testnet-read')) {
-  run('testnet (read-only): recorded agent E2E transactions exist and succeeded', 'node', ['scripts/check-evidence-testnet.mjs'], { parse: nodeParse });
-} else skip('testnet read-only evidence check', 'opt-in: --testnet-read');
+  run('testnet (read-only): recorded agent E2E transactions exist and succeeded', 'node', ['scripts/check-evidence-testnet.mjs'], { parse: nodeParse, category: 'testnet-read' });
+} else skip('testnet read-only evidence check', 'opt-in: --testnet-read', 'skipped', 'testnet-read');
 
 if (args.has('--testnet-write')) {
   if (process.env.E2E_TESTNET_WRITE !== '1') skip('testnet write: agent E2E', 'refused: also set E2E_TESTNET_WRITE=1');
-  else run('testnet write: agent E2E (fresh disposable account)', 'node', ['e2e-agent-testnet.mjs'], { cwd: `${ROOT}scripts` });
-} else skip('testnet write: agent E2E', 'opt-in: --testnet-write with E2E_TESTNET_WRITE=1 (sends testnet transactions)');
+  else run('testnet write: agent E2E (fresh disposable account)', 'node', ['e2e-agent-testnet.mjs'], { cwd: `${ROOT}scripts`, category: 'testnet-write' });
+} else skip('testnet write: agent E2E', 'opt-in: --testnet-write with E2E_TESTNET_WRITE=1 (sends testnet transactions)', 'skipped', 'testnet-write');
 
-skip('v0.2.0 USDC tests (6)', 'pending: the test holder has 0 USDC (needs a human to fund it on testnet)', 'pending');
-skip('v0.2.0 rolling 24 h window (real time)', 'pending: run sh scripts/check-rolling-window.sh after 2026-12-19 15:33 CET', 'pending');
+skip('v0.2.0 USDC tests (6)', 'pending: the test holder has 0 USDC (needs a human to fund it on testnet)', 'pending', 'testnet-write');
+{
+  const rw = JSON.parse(readFileSync(`${ROOT}docs/v2-rolling-window-2026-12-18.json`, 'utf8')).verify;
+  if (rw?.result) check('evidence: v0.2.0 rolling 24 h window after a real day (recorded)', rw.result === 'PASS', `${rw.date}, see docs/EVIDENCE.md 7.4`);
+  else skip('v0.2.0 rolling 24 h window (real time)', 'no recorded result', 'pending', 'testnet-write');
+}
 
 // ---- report
 const summary = { pass: results.filter((r) => r.status === 'pass').length, fail: results.filter((r) => r.status === 'fail').length, skipped: results.filter((r) => r.status === 'skipped').length, pending: results.filter((r) => r.status === 'pending').length };
 const env = { node: process.version, platform: `${process.platform}-${process.arch}`, cargo: spawnSync('cargo', ['--version'], { encoding: 'utf8' }).stdout.trim(), stellarCli: spawnSync('stellar', ['--version'], { encoding: 'utf8' }).stdout.split('\n')[0] };
-const report = { tool: 'hybrid-pq-signer verify', version: '0.3.0-exp', started, finished: new Date().toISOString(), source: { gitHead: git, uncommittedEntries: dirty }, environment: env, summary, results };
+const byCategory = {}; for (const x of results) { const c = (byCategory[x.category] ??= { pass: 0, fail: 0, skipped: 0, pending: 0 }); c[x.status]++; }
+const dep = (d, n) => { try { return JSON.parse(readFileSync(`${ROOT}${d}/node_modules/${n}/package.json`, 'utf8')).version; } catch { return null; } };
+env.dependencies = { '@stellar/stellar-sdk': dep('sdk', '@stellar/stellar-sdk'), '@noble/post-quantum': dep('sdk', '@noble/post-quantum'), '@x402/core': dep('x402', '@x402/core'), '@x402/stellar': dep('x402', '@x402/stellar') };
+env.lockfiles = Object.fromEntries(['sdk/package-lock.json', 'scripts/package-lock.json', 'x402/package-lock.json', 'contracts/agent-policy/Cargo.lock'].map((f) => [f, sha(ROOT + f).slice(0, 16)]));
+const report = { tool: 'hybrid-pq-signer verify', version: versionFile().version, started, finished: new Date().toISOString(), source, environment: env, summary, byCategory, results };
 writeFileSync(`${ROOT}verify-result.json`, JSON.stringify(report, null, 2) + '\n');
+console.log(''); for (const [c, n] of Object.entries(byCategory)) console.log(`${c.padEnd(14)} ${n.pass} pass, ${n.fail} fail, ${n.skipped} skipped, ${n.pending} pending`);
+if (source.state !== 'clean') console.log(`This result belongs to a ${source.state} working tree, not to a commit. Use --clean to test the commit itself.`);
 console.log(`\n${summary.pass} pass · ${summary.fail} fail · ${summary.skipped} skipped · ${summary.pending} pending → verify-result.json`);
 process.exit(summary.fail ? 1 : 0);

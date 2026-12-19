@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { Address } from '@stellar/stellar-sdk';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
-import { agentSignature, agentSigner, simulateAgentPayment, validateAgentConfig, planAgentDelegation, planAgentReplace, planEmergencyRule, boundAgentKeyData, parseBoundAgentKeyData, planEmergencyCall, planResumeAgents, agentUsdValue, AGENT_ERRORS, AGENT_AUTH_MATRIX } from '../sdk/src/index.js';
+import { agentSignature, agentSigner, simulateAgentPayment, validateAgentConfig, planAgentDelegation, planAgentReplace, planEmergencyRule, boundAgentKeyData, parseBoundAgentKeyData, planEmergencyCall, planResumeAgents, agentUsdValue, AGENT_ERRORS, AGENT_AUTH_MATRIX, AGENT_LIMITS, agentCapacity, liveHistory } from '../sdk/src/index.js';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const t = (name, fn) => { try { fn(); pass++; console.log('ok  ', name); } catch (e) { fail++; console.log('FAIL', name, '\n     ', e.message); } };
@@ -132,6 +133,15 @@ t('review F5: contract order inside parse_transfer (negative before recipient; m
 t('review F3: 16 spends per agent per 24 h, then HistoryFull', () => {
   assert.equal(sim({ agent: { historyLen: 15 } }, { amount: '1' }).decision, 'allow');
   assert.equal(sim({ agent: { historyLen: 16 } }, { amount: '1' }).error, 'HistoryFull');
+});
+t('capacity: only spends of the last 24 h count, like evict() in the contract', () => {
+  const now = 1_000_000, h = liveHistory([{ timestamp: now - 86_400, value: 5n }, { timestamp: now - 86_399, value: 7n }, { timestamp: BigInt(now), value: 1n }], now);
+  assert.deepEqual([h.count, h.spent, h.nextFreeAt], [2, 8n, now + 1]);
+  const cap = agentCapacity({ agent: { historyLen: 3, nextFreeAt: 50 }, pool: { historyLen: 60, nextFreeAt: 40 } });
+  assert.deepEqual([cap.agentLeft, cap.poolLeft, cap.paymentsLeft, cap.nextFreeAt], [13, 4, 4, 40]);
+  assert.equal(agentCapacity({ agent: { historyLen: null }, pool: { historyLen: 2 } }).agentLeft, null); // unknown is never shown as free
+  const rust = readFileSync(new URL('../contracts/agent-policy/src/lib.rs', import.meta.url), 'utf8'), k = (n) => Number(rust.match(new RegExp(`pub const ${n}: u32 = (\\d+);`))[1]);
+  assert.deepEqual([k('MAX_AGENT_SPENDS'), k('MAX_HISTORY'), k('MAX_AGENTS'), k('MAX_TOKENS'), k('MAX_RECIPIENTS')], [AGENT_LIMITS.maxAgentSpends, AGENT_LIMITS.maxHistory, AGENT_LIMITS.maxAgents, AGENT_LIMITS.maxTokens, AGENT_LIMITS.maxRecipients]);
 });
 t('review F2: planAgentReplace removes the whole rule first, never remove_policy', () => {
   const contract = StrKey.encodeContract(Buffer.alloc(32, 7));

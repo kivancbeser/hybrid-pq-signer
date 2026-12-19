@@ -24,7 +24,7 @@ real-device (Touch ID) evidence is EVIDENCE §1 (v0.1.x flow).
 | Web functional flow (local build, virtual authenticator) | browser + testnet | 24/24 steps, twice (before and after the dashboard change) | recorder marks |
 | Web scanner (local build) | browser + testnet | quick 1.3 s, deep with incremental result, cancel, preview estimates (4 cases) | screenshots `docs/img/v020-*.jpg` |
 | **`sdk/test/web-v2-lifecycle.mjs`** (UI driven, virtual authenticator) | browser + testnet | **22/22, twice** (second run on the final build): v2 create, caps, previews, #5114, USDC disabled without balance, limit change refused while spent, guided #5114 / #3002, v1 compatibility, migration blocked after a spend, migration on an empty window, upgrade of a passkey-only account directly to v2 | `docs/web-v2-lifecycle-2026-12-18.json` |
-| `sdk/test/v2-rolling-window.mjs` + `v2-rolling-check.mjs` (`sh scripts/check-rolling-window.sh`) | testnet, rolling window | **pending**: fixture prepared (4.5/5 XLM spent, 1 XLM more refused #5114 now); eligible after 2026-12-19 14:33 UTC (15:33 CET) / 13:12 UTC for the read-only check | `docs/v2-rolling-window-2026-12-18.json` |
+| `sdk/test/v2-rolling-window.mjs` + `v2-rolling-check.mjs` (`sh scripts/check-rolling-window.sh`) | testnet, rolling window | **pass** (2026-12-19 14:34 UTC, real 24 h): the old 4.5 XLM no longer counts, 4.5 XLM accepted again ([tx](https://stellar.expert/explorer/testnet/tx/9163e7ee4b0257da128550755745d81f256b8d3f679b5dfa3357d80eecff070f)), 1 XLM more refused #5114; read-only follow-up of account A also passes | `docs/v2-rolling-window-2026-12-18.json` |
 
 ## Findings → regression tests
 

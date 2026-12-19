@@ -311,3 +311,14 @@ ol.demo li { padding: 4px 0; }
 .watch { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; }
 .watch video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 20px 0 14px; border-radius: 14px; background: #000; }
 #pg-sec-fystack { margin-top: 1.2rem; } #pg-sec-fystack .uses { margin: 1rem 0; }
+
+/* Demo story and integration cards */
+.cta { align-items: center; margin: 1.1rem 0 .6rem; } .btnlink { padding: .6rem .4rem; font-size: .92rem; }
+.tour { list-style: none; padding: 0; margin: 1rem 0 1.2rem; display: grid; gap: .8rem; }
+.tour li { display: grid; grid-template-columns: 2rem 1fr; gap: .8rem; opacity: .6; } .tour li.done, .tour li.now { opacity: 1; }
+.tour .n { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; border: 1px solid var(--line2); } .tour .done .n { background: var(--emd); color: var(--em2); border-color: var(--em); } .tour .now .n { border-color: var(--amber); color: var(--amber); }
+.tour .res { margin-top: .25rem; overflow-wrap: anywhere; } .tour .res:empty { display: none; } .tour .row { margin-top: .6rem; }
+#pg-tour { margin-bottom: 1.2rem; scroll-margin-top: 9rem; }
+.integ { margin: 0 0 1.2rem; } .integ ul { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem 1.4rem; }
+.integ li b { display: block; margin-bottom: .3rem; } .integ li p { margin: .4rem 0 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.banner a { color: inherit; }

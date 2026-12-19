@@ -11,6 +11,27 @@ Today the demo keeps the ML-DSA key in browser storage. That is a demo, not real
 Guiding rule: **no recovery path may authorize admin actions with fewer factors than the hybrid rule**, unless the
 owner has chosen that path explicitly and documented trade-offs, and the scanner reports it.
 
+## 0. Development and production are different
+
+| | This repository today (development only) | Required before production |
+|---|---|---|
+| Passkey | Device passkey, or a software key in the demo | Device passkey with user verification, and a second registered passkey |
+| ML-DSA key | Browser storage | A separate device or a managed key service; never in a web page's storage |
+| Agent key | Session storage; optionally 2 of 3 `mpcium` nodes on one computer | A key service or MPC nodes on separate machines with separate administrators |
+| x402 facilitator and shop keys | In memory | A managed key with rate limits and monitoring |
+
+**Provider interface (exists in the SDK).** An agent signer is `{ publicKey, sign(digest), label }`; an owner signer is `{ verifier, keyData, sign(digest), kind }`.
+A provider gets a 32-byte digest and returns a signature. It must show or log what it signs, use a maintained cryptographic implementation, never export the
+key, and fail closed. Our side checks that the call is exactly the requested one before asking for a signature.
+
+**Who is responsible.** Operator: key service, backups, rotation, monitoring, access lists. Owner: approvals, keeping both factors apart, the emergency stop.
+Contract: limits and expiry. The operator cannot raise a limit without the owner's two keys.
+
+**Key services.** Which cloud key service or HSM offers ML-DSA-44 in the form Stellar's verifier accepts has not been tested here. Check the provider's current
+documentation, then test with a throwaway key before choosing one.
+
+**Enrollment:** create the key in its final home → register it in a new rule → prove it with a real transaction and a refused corrupted signature → remove the old path.
+
 ## 1. Separate-device ML-DSA custody
 
 | Option | How | Pros | Cons | Status |

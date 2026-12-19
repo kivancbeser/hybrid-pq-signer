@@ -155,7 +155,7 @@ export function revokeApprovalStep(o: { account: string; token: string; spender:
 
 // ------------------------------------------------------------------ EXPERIMENTAL v0.3.0: agent spending
 export const AGENT_POLICY_VERSION: number;
-export const AGENT_LIMITS: { maxTokens: number; maxRecipients: number; maxDelegationSeconds: number; maxPriceAge: number; maxHistory: number; maxAgentSpends: number; windowSeconds: number };
+export const AGENT_LIMITS: { maxTokens: number; maxRecipients: number; maxDelegationSeconds: number; maxPriceAge: number; maxHistory: number; maxAgentSpends: number; maxAgents: number; windowSeconds: number };
 export const AGENT_ERRORS: Record<number, string>;
 type Dec = string | number;
 export interface AgentTokenConfig { token: string; asset?: string | [string, string]; symbol?: string; decimals?: number; maxPerTxUnits: Dec; dailyUnits: Dec; priceBandUsd: [Dec, Dec] }
@@ -204,6 +204,9 @@ export function parseBoundAgentKeyData(keyData: Uint8Array): { publicKey: Uint8A
 export function planEmergencyCall(o: { agentBrake: string; agentPolicy?: string; account: string; emergencyRuleId: number; action: 'suspend' | 'revoke'; agentRuleId?: number }): { contractId: string; fn: string; args: unknown[]; ruleIds: number[]; signers: ['passkey']; confirm: string; experimental: true };
 /** Resume after suspend: needs passkey + ML-DSA (hybrid admin rule). */
 export function planResumeAgents(o: { agentPolicy: string; account: string; adminRuleId?: number }): { contractId: string; fn: 'resume'; args: unknown[]; ruleIds: number[]; signers: ['passkey', 'ml-dsa']; experimental: true };
+export function liveHistory(history: { timestamp: number | bigint; value: number | bigint }[] | undefined, now: number): { count: number; spent: bigint; nextFreeAt: number | null };
+/** Payments that can still be recorded in the rolling 24 h window (a count, not money). Pass the result of readAgentState. */
+export function agentCapacity(state: any): { agentUsed: number | null; agentLeft: number | null; poolUsed: number; poolLeft: number; paymentsLeft?: number; nextFreeAt: number | null };
 export function readAgentState(client: Client, agentPolicy: string, account: string, ruleId: number): Promise<Record<string, unknown>>;
 export const AGENT_TESTNET: { network: 'testnet'; agentPolicy: string; agentPolicyV6: string; agentBrake: string; fnGuardPolicy: string; note: string };
 export function authorizationProfile(inspection: unknown, o?: { agentPolicies?: string[]; ruleBoundAgentPolicies?: string[]; agentBrakes?: string[] }): { key: 'hybrid' | 'passkey-limited' | 'agent' | 'inert' | 'emergency' | 'approvals' | 'unverified' | 'unlimited-classical' | 'unsupported'; title: string; ruleIds: number[]; details: string[]; risk: string }[];

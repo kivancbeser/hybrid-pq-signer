@@ -43,6 +43,20 @@ Method:
 | [OrbitAirlock](https://github.com/bayyubenjamin/orbit-airlock) (MIT) | Policy firewall that inspects transactions before signing; can also put policy on-chain | Overlaps in purpose. Ours is enforced by the smart account's own rules |
 | [Tollbooth 402](https://github.com/xieyangbaba-lab/tollbooth-402), [Orbit402](https://github.com/qqeopp/orbit402-stellar-mcp) | Payment gateways (MPP, x402, MCP) | They sell; we limit the buyer. Complementary |
 
+## Post-quantum accounts on Stellar (READMEs read 2026-12-19; code not reviewed)
+
+| Project | What its README says | Relation to ours |
+|---|---|---|
+| [AegisQ](https://github.com/murat48/AegisQ) (MIT, active) | Custom account controlled by one ML-DSA-65 key; token, recipient, per-payment, daily and USD limits (Reflector); approvals, recovery with a waiting period; testnet, unaudited | **Strong overlap** on post-quantum keys and USD limits. Differences by its README: a new custom account rather than an upgrade of an OpenZeppelin account. It has recovery and group approvals, which we lack |
+| [LATTICE](https://github.com/Lattice-Signer/latticesigner-contract) (Apache-2.0) | ML-DSA-44/65 account and an ML-DSA **verifier for OpenZeppelin accounts**; keys are registered first and referenced by id; testnet, unaudited | Complementary: another verifier for the admin rule. Its key format differs from ours, so it would need an adapter. Not tested |
+| [Manatee wallet](https://github.com/lightsail-network/manatee-wallet) | Wallet whose ML-DSA verifier we tested | Verified in v0.2: our admin rule works with its deployed verifier |
+
+## Two integration designs (PROPOSED, nobody contacted)
+1. **Operations agent with a budget** (Stellar Harness-style agents). The agent keeps its own logic and calls `evaluate_x402_payment` / `simulate_payment` before it
+   proposes a payment; its signing key is an `agent-policy` key. Work: an example with their tool format, 1 to 2 weeks. Needs: their OpenZeppelin version to match 0.8.0.
+2. **Second verifier for the admin rule** (LATTICE). Register the ML-DSA key, use `Signer::External(verifier, key_id)`, teach the scanner that verifier's reviewed
+   Wasm hash, and run the corrupted-signature test before tightening. Work: about 1 week. Needs: a deployed verifier with a published hash.
+
 ## What Hybrid PQ Signer adds (incremental, not claimed unique)
 
 1. A USD-denominated agent budget with Reflector staleness and band checks, **plus** per-token unit caps. No price

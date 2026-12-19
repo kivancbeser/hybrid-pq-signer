@@ -28,7 +28,7 @@
 </script>
 </head>
 <body>
-<div class="banner" role="note">Testnet Preview · v0.3.0-alpha.3 · experimental · Unaudited · Do not use real funds</div>
+<div class="banner" role="note">Testnet Preview · Unaudited · Do not use real funds · <a href="https://github.com/kivancbeser/hybrid-pq-signer/tree/exp/v0.3.0" data-build-href="source" data-build="label" target="_blank" rel="noopener">unbuilt source copy</a></div>
 
 <header class="top">
   <div class="brand">
@@ -51,8 +51,10 @@
 <!-- ============================================================ DASHBOARD -->
 <section id="tab-dashboard" role="tabpanel" aria-labelledby="tabbtn-dashboard" class="tab active">
   <div class="hero">
-    <h1>Adaptive authorization infrastructure for Stellar.<br><em>One security layer for wallets, treasuries and AI agents.</em></h1>
-    <p>The risk of a payment decides which signatures it needs. Small payments: one key, inside a USD budget. Larger ones and every admin change: a passkey <b>and</b> a post-quantum ML-DSA signature. AI agents: their own restricted keys. The limits are enforced by contracts on-chain, not by this page.</p>
+    <h1>Give AI agents a budget.<br><em>Not control of your treasury.</em></h1>
+    <p>Spending limits, approved recipients and a shared budget, enforced by contracts on Stellar and not by this page. Larger payments and every admin change need a passkey <b>and</b> a post-quantum signature.</p>
+    <div class="row cta"><button class="primary lg" data-tour="live">Start demo</button><button class="secondary" data-tour="recorded">See a recorded run</button><a class="btnlink" href="watch.html">Watch the video (1:49)</a></div>
+    <p class="fine">No login, no wallet. The demo creates a throwaway testnet treasury in about 30 seconds and sends real testnet transactions.</p>
   </div>
   <div class="features five">
     <a class="feature lead" href="#playground" data-goto="playground"><span class="fi">▶</span><b>Launch Agent Playground</b><span>No login, no wallet, no passkey needed. Create a throwaway treasury and try to make its AI agents overspend.</span></a>
@@ -61,6 +63,16 @@
     <a class="feature" href="#dashboard" data-goto="dashboard-pay"><span class="fi">⇄</span><b>Configure spending policies</b><span>USD allowance and per-asset caps, priced by the Reflector oracle.</span></a>
     <a class="feature" href="#developers" data-goto="developers"><span class="fi">{ }</span><b>Explore developer integrations</b><span>SDK, MCP server for AI tools, x402 payments and threshold (MPC) agent keys.</span></a>
   </div>
+  <section class="card integ" aria-labelledby="integ-h"><header><h2 id="integ-h">What is connected today</h2><span class="src exp">Testnet · unaudited</span></header>
+    <ul>
+      <li><b>Stellar</b><span class="pill on">Verified on testnet</span><p>Our policy contracts run on Soroban. Every limit is checked when a payment is authorized.</p></li>
+      <li><b>OpenZeppelin</b><span class="pill on">Verified on testnet</span><p>Works with OpenZeppelin smart accounts (v0.8.0). The account contract is not changed.</p></li>
+      <li><b>Reflector</b><span class="pill on">Verified on testnet</span><p>Price feed for the USD limits. If the price is missing or old, the payment is refused.</p></li>
+      <li><b>x402</b><span class="pill on">Verified on testnet</span><p>Agents pay for data over HTTP. Agent payments need our own facilitator because of the network fee.</p></li>
+      <li><b>MCP</b><span class="pill on">Verified locally</span><p>AI tools can ask "may I pay this?". The server is read-only and holds no key.</p></li>
+      <li><b>Fystack mpcium</b><span class="pill on">Verified on testnet</span><p>Open-source engine, hosted by us. An agent's key is split over three nodes; two must sign.</p></li>
+      <li><b>Fystack Cloud</b><span class="pill warn">Sandbox · withdrawal pending</span><p>The shop's revenue reaches a hosted wallet and is confirmed. The withdrawal is requested, not completed.</p></li>
+    </ul></section>
   <div id="onboard" class="card onboard">
     <div>
       <h2>Create a smart account with your passkey</h2>
@@ -146,14 +158,21 @@
     <h1>Agent Playground <em>· try to break the limits</em></h1>
     <p>You get a disposable treasury on Stellar testnet with two AI-agent keys. Each agent can pay only one shop, at most 2 XLM at a time, inside its own budget and a shared one. The "AI" here is you: press the buttons and see what the contracts answer. <span class="src chain">Live on-chain</span> <span class="src exp">Testnet preview · unaudited</span></p>
   </div>
+  <article class="card" id="pg-tour"><header><h2>A research agent buys data</h2><span id="tour-mode" class="pill">not started</span></header>
+    <p>The owner gives an agent a small budget and one approved shop. Watch what it can and cannot do.</p>
+    <ol id="tour-steps" class="tour"></ol>
+    <div class="row"><button id="tour-live" class="primary lg">Start demo (about one minute)</button><button id="tour-rec" class="secondary">See a recorded run</button></div>
+    <p class="fine" id="tour-note">The live demo sends real testnet transactions. The recorded run replays a real run from 19 December 2026 and sends nothing.</p>
+  </article>
   <div id="pg-setup" class="card">
-    <h2>1 · Create your disposable treasury</h2>
+    <h2>Or explore freely: create your own treasury</h2>
     <div class="seg" role="radiogroup" aria-label="Owner's first key">
       <label><input type="radio" name="pg-kind" value="software" checked><span>Quick start<small>Throwaway software key. No prompts. <b>Not a passkey</b>, only for this demo.</small></span></label>
       <label><input type="radio" name="pg-kind" value="passkey"><span>Use my passkey<small>Touch ID, Windows Hello or phone. Expect about 4 prompts during set-up.</small></span></label>
     </div>
     <p class="fine">Both options add a post-quantum ML-DSA key. All keys are created in this tab and kept in its session storage: closing the tab loses them. Test XLM only, funded by Friendbot. Never send real funds here.</p>
-    <div class="row"><button id="pg-create" class="primary lg">Create treasury (about 30 seconds)</button><button id="pg-resume-setup" class="secondary" hidden>Continue set-up</button></div>
+    <p class="fine"><b>Capacity:</b> up to 4 agents per treasury. Each agent can make 16 payments in any 24 hours, and all agents together 64. This is a count, separate from the money budget.</p>
+    <div class="row"><button id="pg-create" class="secondary">Create treasury (about 30 seconds)</button><button id="pg-resume-setup" class="secondary" hidden>Continue set-up</button></div>
   </div>
   <p id="pg-progress" class="pgprogress" role="status" aria-live="polite"></p>
   <div id="pg-live" hidden>
