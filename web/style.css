@@ -199,8 +199,8 @@ form.preview .pv { flex-basis: 100%; }
 
 /* v2 policy card */
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin: .4rem 0 .9rem; }
-.seg label { cursor: pointer; }
-.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { cursor: pointer; position: relative; }
+.seg input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .seg span { display: block; border: 1px solid var(--line2); border-radius: 10px; padding: .5rem .7rem; background: var(--bg); }
 .seg small { display: block; color: var(--muted); font-size: .72rem; }
 .seg input:checked + span { border-color: rgba(16,185,129,.55); background: var(--emd); }
