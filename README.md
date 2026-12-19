@@ -12,6 +12,20 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 
 **Live demo:** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
+### 🧪 Newest work: v0.3.0-alpha.4, limits for AI agents (experimental)
+
+**Give AI agents a budget without giving them control of your treasury.** Contracts enforce each agent's budget, approved recipients and expiry; a larger payment needs the owner.
+
+**[▶ One-minute live demo](https://hybrid-pq-signer-experimental.vercel.app/)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.4/docs/JUDGE_GUIDE.md)** · [Video, 1:49 (recorded with alpha.3)](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.4/docs/v030/DEVELOPER_QUICKSTART.md) · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.4) · [Release notes](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.4)
+
+| | Stable: v0.1.2 | Experimental: v0.3.0-alpha.4 |
+|---|---|---|
+| Where | This branch, `main` | Branch `exp/v0.3.0` |
+| What | Scanner, account upgrade, USD allowance | Adds AI-agent budgets, emergency stop, x402 purchases, Fystack integrations, a read-only MCP server |
+| Demo | [hybrid-pq-signer.vercel.app](https://hybrid-pq-signer.vercel.app/) | [hybrid-pq-signer-experimental.vercel.app](https://hybrid-pq-signer-experimental.vercel.app/) |
+
+<sub>Open points in alpha.4: no independent security audit; a Fystack sandbox withdrawal is requested but its approval is pending; USDC payments are not verified. The rest of this page describes the stable version.</sub>
+
 > ⚠️ **Testnet only · unaudited · do not use real funds.** Payments within the allowance are authorized by the passkey alone and are therefore **not** post-quantum protected. See [SECURITY.md](SECURITY.md).
 
 | | | |
@@ -26,7 +40,7 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 | Stellar wallet developers | Policy contract, scanner, upgrade planner, SDK with TypeScript types | npm package, OZ 0.9 support |
 | Individual smart account users | Passkey for daily spending, ML-DSA above the allowance (via the web demo) | Separate-device ML-DSA custody and recovery |
 | Treasury platforms, payment providers, DAOs | Same policy contract, configurable USD allowance | Threshold/weighted policies, per-operator budgets |
-| AI agent payment systems | — | Agent keys spending within a USD budget, hybrid human approval above it |
+| AI agent payment systems | Experimental only, in [v0.3.0-alpha.4](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.4/docs/JUDGE_GUIDE.md) | Cheaper accounting, outside integrations |
 
 It is not a new wallet. It is infrastructure that wallet teams can add to the OZ smart accounts their users already have: a policy contract, a small JavaScript SDK (TypeScript declarations included), and a web demo that runs on that SDK.
 
@@ -174,7 +188,7 @@ Other testnet scripts (`scripts/`, need the stellar CLI 30+ with a funded identi
 | Consumer passkey wallets | Touch ID for daily spending; ML-DSA for large transfers and every admin change | **Implemented** (demo) |
 | Wallet infrastructure / developer tooling | Scanner, upgrade planner and policy for wallets already on OZ accounts | **Implemented** (SDK + contracts) |
 | Corporate treasuries | Staff pay small invoices with passkeys; large transfers need a separately held PQ key | Possible integration |
-| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Possible integration |
+| AI agent payments | An agent spends within a USD budget; more needs a human's hybrid signature | Experimental in v0.3.0-alpha.4 |
 | DAO treasuries | Small grants within a budget, larger ones through the hybrid rule | Possible integration |
 | Escrow / milestones (e.g. Trustless Work) | A smart account as release signer | Investigated only — see Limitations |
 
