@@ -1,9 +1,11 @@
 // Agent Playground: a disposable agent treasury on Stellar TESTNET, driven by the same AgentSession module as the
 // recorded evidence. Every decision shown here is the contracts' own answer to a real, signed call.
 // Keys: generated in this tab, kept in sessionStorage, separate from the Dashboard account, worth nothing.
-import { AgentSession, AGENT_TESTNET, SESSION_TESTNET, payX402, readPaymentRequired, agentRefusalAdvice, agentCapacity, AGENT_LIMITS } from '../sdk/src/index.js';
+import { AgentSession, AGENT_TESTNET, SESSION_TESTNET, readPaymentRequired, agentRefusalAdvice, agentCapacity, AGENT_LIMITS } from '../sdk/src/index.js';
 import { createPasskey, passkeySigner } from './lib.js';
-import { activityReport, authorizedBy, fundsMoved, kindOf, totals } from './activity.js';
+import { activityReport, authorizedBy, fundsMoved, kindOf, receiptOf, totals } from './activity.js';
+import { canCheck, checkOutcome, isOpen, purchase, settleUnknown, watchSubmissions } from './reconcile.js';
+import { openReceipt } from './receipt.js';
 
 const KEY = 'hpq-playground-v1';
 const SHOP = 'GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA', STRANGER = 'GAEFCNIMNRUMSH462SVZGQHNEL44OGCZPJ6YC6PXA3Z3B7ZYEXWYDY3N';
@@ -26,27 +28,51 @@ const usd = (n) => `$${Number(n).toFixed(3)}`;
 let data = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') ?? { state: {}, log: [], inbox: [] };
 let session = null, agents = [], busy = false, suspended = false, pool = null, price = null, api = null;
 const store = () => { data.state = session ? session.toJSON() : {}; sessionStorage.setItem(KEY, JSON.stringify(data)); };
-const progress = (t) => { $('pg-progress').textContent = t ?? ''; };
-const newSession = (state = {}) => new AgentSession({ state, passkeySigner, onStep: progress });
+let doing = '', since = 0;
+const progress = (t) => { doing = t ?? ''; tick(); };
+/** Says what is happening and for how long, next to the button list and inside the guided demo. */
+function tick() {
+  const s = since ? Math.round((Date.now() - since) / 1000) : 0;
+  const line = doing || (s > 2 ? 'Waiting for Stellar testnet…' : ''); if ($('pg-progress').textContent !== line) $('pg-progress').textContent = line; $('pg-work').hidden = !line;
+  for (const e of document.querySelectorAll('[data-doing]')) e.textContent = doing || 'Working…';
+  for (const e of document.querySelectorAll('[data-elapsed]')) e.textContent = s > 2 ? `${s} s` : '';
+  $('pg-slow').hidden = s < 45; $('pg-slow').textContent = s < 45 ? '' : `Still waiting after ${s} s. Stellar testnet can be slow. This page does not send the payment again. You can look at the recorded evidence meanwhile.`;
+}
+const sent = { hash: null }; let draft = null; // draft = the payment in progress, data.open = the same once it left this page
+const newSession = (state = {}) => { const s = new AgentSession({ state, passkeySigner, onStep: progress }); watch(s); return s; };
+const watch = (s) => watchSubmissions(s.client.server, (hash) => handedOver({ outcome: 'unknown', hash }), sent);
+/** Written before the outcome is known, so even a closed or reloaded tab still lists the payment as open. */
+function handedOver(x) {
+  if (!draft) return; if (x.outcome === 'unknown') progress('Submitted. Waiting for Stellar to confirm…');
+  data.open = { id: newId(), at: Date.now(), ...draft, ...data.open, ...x, why: 'The page was closed before the outcome arrived. Check it before you pay again, or you could pay twice.' }; store();
+}
+const newId = () => crypto.randomUUID().slice(0, 13);
 if (data.state.account) session = newSession(data.state);
+if (data.open) { const { request, ...d } = data.open, x = data.inbox.find((i) => i.id === request); data.log.unshift(d); if (x) x.sent = d.id; data.open = null; store(); }
 
 // ------------------------------------------------------------------ decision log
-const OUT = { confirmed: ['on', '✓ Confirmed on-chain'], paid: ['on', '✓ Paid and delivered'], refused: ['bad', '✕ Refused by the contract'], 'failed-on-chain': ['bad', '✕ Failed on-chain'], declined: ['warn', 'Merchant declined'], 'unverified-receipt': ['warn', 'Receipt not verified'], rejected: ['', 'Declined by the owner'], error: ['warn', 'Could not complete'] };
-function log(entry) { data.log.unshift({ at: Date.now(), ...entry }); data.log.length = Math.min(data.log.length, 60); store(); renderLog(); }
+const OUT = { confirmed: ['on', '✓ Confirmed on-chain'], paid: ['on', '✓ Paid and delivered'], refused: ['bad', '✕ Refused by the contract'], 'failed-on-chain': ['bad', '✕ Failed on-chain'], declined: ['warn', 'Declined by the shop'], 'unverified-receipt': ['warn', 'Payment not verified'], rejected: ['', 'Declined by the owner'], unknown: ['warn', 'Sent, outcome not known yet'], lapsed: ['', 'Expired without confirmation'], error: ['warn', 'Could not complete'] };
+function log(entry) {
+  const d = { id: newId(), at: Date.now(), ...entry }; data.log.unshift(d);
+  if (data.log.length > 60) { let n = 0; data.log = data.log.filter((x) => ++n <= 60 || isOpen(x)); } // an open payment is never dropped
+  store(); renderLog(); return d;
+}
 const rulesOf = () => ({ admin: session?.state.adminRuleId ?? 0, emergency: session?.state.emergencyRuleId });
 function decisionHtml(d) {
   const [cls, label] = OUT[d.outcome] ?? ['', d.outcome], by = authorizedBy(d, rulesOf());
-  const status = d.hash ? txLink(d.hash) : d.outcome === 'refused' ? 'not submitted · no fee' : '';
-  return `<span class="pill ${cls}">${label}</span> ${d.name ? `<code>#${esc(d.code)} ${esc(d.name)}</code>` : ''}
+  const status = d.hash ? (d.outcome === 'unverified-receipt' ? 'named by the shop: ' : '') + txLink(d.hash) : d.outcome === 'refused' ? 'not submitted · no fee' : '';
+  return `<span class="pill sym ${cls}">${/^[✓✕]/.test(label) ? '' : '• '}${label}</span> ${d.name ? `<code>#${esc(d.code)} ${esc(d.name)}</code>` : ''}
     <span class="fine">${[by && esc(`${['confirmed', 'paid'].includes(d.outcome) ? 'Authorized by' : 'Signed by'}: ${by}`), status].filter(Boolean).join(' · ')}</span>${d.why ? `<div class="fine">${esc(d.why)}</div>` : ''}`;
 }
+/** The one safe next step for an open payment: look, do not pay again. */
+const checkHtml = (d) => (canCheck(d) ? `<button class="secondary xs" data-settle="${esc(d.id)}">Check the outcome</button> ` : `<a class="button secondary xs" href="https://stellar.expert/explorer/testnet/contract/${esc(session?.account)}" target="_blank" rel="noopener">Look at the treasury's payments ↗</a> `);
 let filter = 'all';
 function renderLog() {
   const list = data.log.filter((d) => filter === 'all' || kindOf(d) === filter), T = totals(data.log);
   for (const b of document.querySelectorAll('[data-filter]')) { b.setAttribute('aria-pressed', String(b.dataset.filter === filter)); b.classList.toggle('on', b.dataset.filter === filter); }
   $('pg-totals').innerHTML = data.log.length ? `<span>Paid by agents</span><b>${esc(T.agent)} <small>(${T.agentCount})</small></b><span>Approved by the owner, outside the agents' budgets</span><b>${esc(T.owner)} <small>(${T.ownerCount})</small></b><span>Refused by the contracts</span><b>${data.log.filter((d) => d.outcome === 'refused').length}</b>` : '';
   $('pg-log').innerHTML = list.length ? list.map((d) => { const m = fundsMoved(d); return `<li><time>${new Date(d.at).toLocaleTimeString()}</time><div><b>${esc(d.title)}</b>
-    ${d.amount ? `<div class="fine">${[d.agent && `Agent: ${esc(d.agent)}`, `Amount: ${esc(d.amount)} ${esc(d.symbol ?? 'XLM')}`, d.to && `To: ${esc(who(d.to))}`, `Funds moved: <b>${esc(m.text)}</b>`].filter(Boolean).join(' · ')}</div>` : ''}<div>${decisionHtml(d)}</div></div></li>`; }).join('')
+    ${d.amount ? `<div class="fine">${[d.agent && `Agent: ${esc(d.agent)}`, `Amount: ${esc(d.amount)} ${esc(d.symbol ?? 'XLM')}`, d.to && `To: ${esc(who(d.to))}`, `Funds moved: <b>${esc(m.text)}</b>`].filter(Boolean).join(' · ')}</div>` : ''}<div>${decisionHtml(d)}</div>${isOpen(d) ? checkHtml(d) : ''}${d.amount ? `<button class="link" data-receipt="${data.log.indexOf(d)}">${d.outcome === 'refused' || d.outcome === 'rejected' ? 'Details' : 'Receipt'}</button>` : ''}</div></li>`; }).join('')
     : `<li class="empty">${data.log.length ? 'No decision of this kind yet.' : 'Nothing yet. Run a scenario: every answer from the contracts is listed here.'}</li>`;
   for (const b of document.querySelectorAll('[data-export]')) b.disabled = !data.log.length;
 }
@@ -73,7 +99,7 @@ async function refresh() {
   render();
 }
 function render() {
-  const on = !!session?.account && !!data.ready;
+  const on = !!session?.account && !!data.ready; $('pg-unread').hidden = !(on && agents.length && agents.every((a) => !a.live));
   $('pg-setup').hidden = on; $('pg-live').hidden = !on;
   $('pg-resume-setup').hidden = !(session?.account && !data.ready);
   renderLog();
@@ -102,9 +128,9 @@ function render() {
   for (const id of ['pg-pay-agent', 'pg-shop-agent']) { const s = $(id), k = s.value; s.innerHTML = agents.map((a) => `<option value="${a.ruleId}">${esc(a.name)} (${stateOf(a)[1]})</option>`).join(''); if (k) s.value = k; }
   $('pg-suspend').textContent = suspended ? 'Resume agents (both keys)' : 'Suspend all agents';
   $('pg-inbox').innerHTML = data.inbox.length ? data.inbox.map((r) => `<li class="approval"><div class="kv"><span>Agent</span><b>${esc(r.agent)}</b><span>Recipient</span><b>${esc(who(r.to))}<br><code>${esc(r.to)}</code></b><span>Amount</span><b>${esc(r.amount)} ${esc(r.symbol)}${price ? ` · about ${usd(r.amount * price)}` : ''}</b><span>Why it needs you</span><b>${esc(r.reason)}</b><span>Needs</span><b>${passkey ? 'device passkey' : 'first factor'} + ML-DSA</b>${r.x402 ? '<span>Type</span><b>x402 purchase</b>' : ''}</div>
-      <p class="fine">Approving signs this one transfer, once. It does not use the agents' budgets and gives the agent no new permission. Other agents are not affected.</p>
-      <div class="row"><button class="primary" data-approve="${esc(r.id)}">Approve this one payment</button><button class="ghost" data-reject="${esc(r.id)}">Decline</button></div></li>`).join('') : '<li class="fine">No payment is waiting. When an agent is refused for a limit or a recipient, you can send that exact payment here.</li>';
-  $('pg-inbox-n').textContent = data.inbox.length ? `${data.inbox.length} waiting` : 'empty';
+      ${r.sent ? '' : '<p class="fine">Approving signs this one transfer, once. It does not use the agents\' budgets and gives the agent no new permission. Other agents are not affected.</p>'}
+      ${r.sent ? `${decisionHtml(data.log.find((x) => x.id === r.sent) ?? { outcome: 'unknown', why: 'You approved this once. Look at the treasury\'s payments before you pay again.' })}<div class="row">${checkHtml(data.log.find((x) => x.id === r.sent))}<button class="ghost" data-reject="${esc(r.id)}">Remove from this list</button></div>` : `<div class="row"><button class="primary" data-approve="${esc(r.id)}">Approve this one payment</button><button class="ghost" data-reject="${esc(r.id)}">Decline</button></div>`}</li>`).join('') : '<li class="fine">No payment is waiting. When an agent is refused for a limit or a recipient, you can send that exact payment here.</li>';
+  $('pg-inbox-n').textContent = data.inbox.length ? `${data.inbox.filter((x) => !x.sent).length} waiting${data.inbox.some((x) => x.sent) ? `, ${data.inbox.filter((x) => x.sent).length} not settled` : ''}` : 'empty';
   $('pg-inbox-n').className = `pill ${data.inbox.length ? 'warn' : ''}`;
   const shop = api === true;
   $('pg-shop-state').textContent = api === null ? 'checking the merchant…' : shop ? 'merchant online' : 'merchant API not available on this host';
@@ -113,41 +139,62 @@ function render() {
 
 // ------------------------------------------------------------------ actions
 async function run(btn, title, fn) {
-  if (busy) return; busy = true; btn?.classList.add('busy');
+  if (busy) return; busy = true; since = Date.now(); sent.hash = null; const clock = setInterval(tick, 1000); btn?.classList.add('busy');
   const buttons = [...document.querySelectorAll('#tab-playground button')].filter((b) => !b.disabled); buttons.forEach((b) => { b.disabled = true; });
   let d;
   try { d = await fn(); } catch (e) {
+    if (e?.hash) d = { ...draft, ...settleUnknown({ outcome: 'failed-on-chain', hash: e.hash, message: e.message }) };
+    else if (sent.hash) d = { ...draft, outcome: 'unknown', hash: sent.hash, why: 'It was sent, but the connection failed before Stellar answered. Check it before you pay again, or you could pay twice.' };
+    if (d) delete d.request;
     const m = e?.name === 'NotAllowedError' ? 'The passkey prompt was cancelled or timed out. Nothing was signed.' : String(e?.message ?? e).slice(0, 220);
-    d = { outcome: 'error', why: /failed to fetch|load failed|networkerror/i.test(m) || !navigator.onLine ? 'Stellar testnet, Friendbot or the shop could not be reached. Try again in a minute.' : m };
+    d ??= { outcome: 'error', why: /failed to fetch|load failed|networkerror/i.test(m) || !navigator.onLine ? 'Stellar testnet, Friendbot or the shop could not be reached. Try again in a minute.' : m };
   }
-  busy = false; btn?.classList.remove('busy'); buttons.forEach((b) => { b.disabled = false; }); progress('');
-  if (d) log({ title: d.outcome === 'error' ? `Not done: ${title}` : title, ...d });
-  await refresh().catch(() => {});
+  busy = false; since = 0; clearInterval(clock); btn?.classList.remove('busy'); buttons.forEach((b) => { b.disabled = false; }); progress('');
+  const request = draft?.request; draft = null; data.open = null; if (d) d = log({ title: d.outcome === 'error' ? `Not done: ${title}` : title, ...d });
+  // Before anything else can be pressed: a request whose payment is open cannot be approved again.
+  if (request && isOpen(d)) { const x = data.inbox.find((i) => i.id === request); if (x) x.sent = d.id; store(); }
+  if (agents.length) render(); await refresh().catch(() => {});
   return d;
 }
 const payer = (to) => agents.find((a) => stateOf(a)[1] === 'active' && a.recipients?.includes(to));
-const slim = (r) => ({ outcome: r.outcome, hash: r.hash, code: r.code, name: r.name, ruleId: r.ruleId });
+const slim = (x) => { const r = settleUnknown(x); return { outcome: r.outcome, hash: r.hash, code: r.code, name: r.name, ruleId: r.ruleId, fee: r.feeStroops, ...(r.x402 ? { x402: r.x402 } : {}), ...(r.why ? { why: r.why } : {}) }; };
 const active = (skip = []) => agents.find((a) => stateOf(a)[1] === 'active' && !skip.includes(a.ruleId));
 const need = (a) => { if (!a) throw new Error('No active agent is left in this treasury. Resume the agents or start a new treasury.'); return a; };
 let last = null; // last refused payment that a human could approve
 async function pay(a, to, amount, source) {
-  const r = slim(await session.agentPay(a.ruleId, { to, amount }));
+  draft = { title: `${a.name}: ${amount} XLM to ${who(to)}`, agent: a.name, by: 'agent', amount, symbol: 'XLM', to, ruleId: a.ruleId };
+  const r = slim(await session.agentPay(a.ruleId, { to, amount })); data.open = null;
   const adv = r.outcome === 'refused' ? agentRefusalAdvice(r.name) : null;
   last = adv?.human ? { ruleId: a.ruleId, to, amount, reason: `${r.name}: ${adv.text}`, source } : null;
-  return { ...r, agent: a.name, by: 'agent', amount, symbol: 'XLM', to, why: adv?.text ?? (r.outcome === 'confirmed' ? `${a.name} paid ${amount} XLM to ${who(to)} with its own key.` : undefined) };
+  return { ...r, agent: a.name, by: 'agent', amount, symbol: 'XLM', to, why: adv?.text ?? r.why ?? (r.outcome === 'confirmed' ? `${a.name} paid ${amount} XLM to ${who(to)} with its own key.` : undefined) };
 }
 function ask(p) { const r = session.requestApproval(p); data.inbox.unshift({ ...r }); store(); render(); $('pg-sec-inbox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return r; }
 
-/** The owner signs one exact request with both keys. */
+/** The same agent payment is still open: ask first. */
+const again = (title) => !data.log.some((x) => isOpen(x) && x.by === 'agent' && x.title === title) || confirm('The same payment was sent before and its outcome is not known yet. Sending it again could pay twice. Send anyway?');
+const twin = (r) => data.inbox.find((x) => x.id !== r.id && x.sent && x.to === r.to && x.units === r.units && x.token === r.token);
+const known = (but) => data.log.filter((x) => ['confirmed', 'paid', 'failed-on-chain'].includes(x.outcome) && x.hash && x.id !== but).map((x) => x.hash);
+const PROGRESS = { request: 'Asking the shop for its price', 402: 'Price received. Preparing the signature', signed: 'Signed. The shop is settling the payment', settled: 'The shop named a transaction. Checking it on the ledger', receipt: 'Checked on the ledger' };
+/** One x402 purchase; the open payment is written down the moment the shop receives the signature. */
+const shopFor = (url, o) => purchase(session, url, { ...o, known: known(), onStep: (k, t, f) => {
+  progress(PROGRESS[k] ?? ''); o.onStep?.(k, t);
+  if (k === '402' && draft) Object.assign(draft, { amount: f.amount, symbol: f.symbol, to: f.requirement.payTo, x402: { asset: f.requirement.asset, payTo: f.requirement.payTo, amount: String(f.requirement.amount) } });
+  if (k === 'signed') handedOver({ outcome: 'unverified-receipt', hash: null }); if (k === 'settled' && /^[0-9a-f]{64}$/.test(t ?? '')) handedOver({ hash: t });
+} });
+
+/** The owner signs one exact request with both keys. A request that was already signed once is not offered again while its outcome is open. */
 async function approve(r, b) {
-  const res = await run(b, `Owner approved ${r.amount} ${r.symbol} to ${who(r.to)}`, async () => {
-    const facts = { agent: r.agent, by: 'owner', amount: r.amount, symbol: r.symbol, to: r.to };
-    if (!r.x402) return { ...facts, ...await session.approve(r), why: 'One exact transfer, signed with both keys. The agent\'s limits did not change.' };
-    const p = await payX402(session, r.x402, { by: 'owner', approved: r, onStep: (k, t) => progress(t) }); if (p.outcome === 'paid') showGoods(p);
-    return { ...facts, ...slim(p), ruleId: 0, why: p.message ?? `x402: ${p.check?.why}` };
+  if (r.sent) return;
+  if (twin(r) && !confirm('You already approved the same payment and its outcome is not known yet. Approving again could pay twice. Approve anyway?')) return;
+  const title = `Owner approved ${r.amount} ${r.symbol} to ${who(r.to)}`, facts = { agent: r.agent, by: 'owner', amount: r.amount, symbol: r.symbol, to: r.to };
+  const res = await run(b, title, async () => {
+    draft = { title, ...facts, ruleId: 0, request: r.id };
+    if (!r.x402) return { ...facts, why: 'One exact transfer, signed with both keys. The agent\'s limits did not change.', ...slim(await session.approve(r)) };
+    const p = await shopFor(r.x402, { by: 'owner', approved: r }); if (p.outcome === 'paid') showGoods(p);
+    return { ...facts, ...slim(p), ruleId: 0, why: p.why ?? `x402: ${p.check?.why}` };
   });
-  if (['confirmed', 'paid'].includes(res?.outcome)) { data.inbox = data.inbox.filter((x) => x.id !== r.id); store(); render(); }
-  return res;
+  if (['confirmed', 'paid'].includes(res?.outcome)) data.inbox = data.inbox.filter((i) => i.id !== r.id);
+  store(); render(); return res;
 }
 
 async function setup(kind, btn) {
@@ -156,7 +203,7 @@ async function setup(kind, btn) {
     if (!session?.account) {
       const passkey = kind === 'passkey' ? await createPasskey() : null;
       session = newSession(); data = { state: {}, log: [], inbox: [] };
-      await session.create({ ownerKind: kind, passkey, startXlm: 50 }); store();
+      await session.create({ ownerKind: kind, passkey, startXlm: 50 }); watch(session); store(); // create() makes a new network client
     }
     if (session.state.emergencyRuleId == null) { progress('Adding the emergency rule (it can only suspend or revoke)'); await session.enableEmergency(); store(); }
     data.px ??= await xlmPrice(); data.poolUsd ??= (POOL_XLM * data.px).toFixed(5); store();
@@ -179,6 +226,17 @@ async function xlmPrice() {
 
 // ------------------------------------------------------------------ scenarios (A–F) and challenges
 const payAs = (k) => { const a = need(active()), w = roleOf(a); return pay(a, w.to[0], w[k]); };
+const feeOf = async (h) => Number((await session.client.server.getTransaction(h)).resultXdr?.feeCharged?.() ?? 0);
+/** Asks the ledger again about one open payment. Read-only: nothing is sent again, and without evidence the entry stays open. */
+async function settle(id, b) {
+  const d = data.log.find((x) => x.id === id), mine = data.inbox.find((x) => x.sent === id); if (!d || !isOpen(d)) return; b.disabled = true; b.textContent = 'Checking…';
+  try {
+    const r = await checkOutcome(session, d, { known: known(id) }); d.outcome = r.outcome; d.why = r.why;
+    if (mine && r.outcome === 'confirmed') data.inbox = data.inbox.filter((x) => x !== mine); else if (mine && !r.open) delete mine.sent;
+  } catch { progress('The ledger could not be read. The outcome is still open.'); setTimeout(() => { if (!busy) progress(''); }, 6000); }
+  if (b.isConnected) { b.disabled = false; b.textContent = isOpen(d) ? 'Check the outcome' : 'Checked. See the decision center'; }
+  store(); render(); refresh().catch(() => {});
+}
 const SCN = {
   a: ['A · Authorized small payment', async () => payAs('ok')],
   b: ['B · Unauthorized recipient', async () => pay(need(active()), STRANGER, '0.5')],
@@ -233,10 +291,13 @@ document.addEventListener('click', async (ev) => {
   else if (d.revoke) { const a = session.agent(Number(d.revoke)); run(b, `${a.name} revoked`, async () => ({ ...await session.revoke(a.ruleId), ruleId: session.state.emergencyRuleId, via: `rule ${session.state.emergencyRuleId} · agent-brake, first factor alone`, why: 'Revocation is final for this key. The first factor alone is enough to stop an agent, never to pay.' })); }
   else if (d.approve) {
     const r = data.inbox.find((x) => x.id === d.approve); if (r) await approve(r, b);
-  } else if (d.reject) { const r = data.inbox.find((x) => x.id === d.reject); data.inbox = data.inbox.filter((x) => x.id !== d.reject); log({ title: `Owner declined ${r.amount} ${r.symbol} to ${who(r.to)}`, agent: r.agent, by: 'owner', amount: r.amount, symbol: r.symbol, to: r.to, outcome: 'rejected', why: 'Nothing was signed.' }); render(); }
+  } else if (d.reject) { const r = data.inbox.find((x) => x.id === d.reject); data.inbox = data.inbox.filter((x) => x.id !== d.reject); if (r.sent) { store(); render(); } else log({ title: `Owner declined ${r.amount} ${r.symbol} to ${who(r.to)}`, agent: r.agent, by: 'owner', amount: r.amount, symbol: r.symbol, to: r.to, outcome: 'rejected', why: 'Nothing was signed.' }); render(); }
   else if (d.buy) buy(d.buy, b);
   else if (d.filter) { filter = d.filter; renderLog(); }
   else if (d.export) exportActivity(d.export);
+  else if (d.receipt) openReceipt(receiptOf(data.log[Number(d.receipt)], rulesOf(), who), feeOf);
+  else if (d.settle) settle(d.settle, b);
+  else if (b.id === 'pg-reread') { b.classList.add('busy'); await refresh().catch(() => {}); b.classList.remove('busy'); }
   else if (d.replace) formShow(agents.find((a) => a.ruleId === Number(d.replace)));
   else if (d.remove) { const a = session.agent(Number(d.remove)); run(b, `${a.name} removed`, async () => ({ ...await session.removeAgent(a.ruleId), why: 'Its rule is gone from the account and its place is free. What it already spent still counts in the shared budget.' })); }
   else if (b.id === 'pg-add') formShow(null);
@@ -248,7 +309,8 @@ document.addEventListener('click', async (ev) => {
 });
 $('pg-pay').addEventListener('submit', (ev) => {
   ev.preventDefault(); const rid = Number($('pg-pay-agent').value), to = $('pg-pay-to').value, amount = $('pg-pay-amt').value;
-  run(ev.submitter, `${session.agent(rid).name}: ${amount} XLM to ${who(to)}`, () => pay(agents.find((a) => a.ruleId === rid), to, amount)).then((r) => { if (r) $('pg-pay-res').innerHTML = decisionHtml(r) + (last ? ' <button class="secondary xs" data-ask="1">Ask the owner to approve</button>' : ''); });
+  const title = `${session.agent(rid).name}: ${amount} XLM to ${who(to)}`; if (!again(title)) return;
+  run(ev.submitter, title, () => pay(agents.find((a) => a.ruleId === rid), to, amount)).then((r) => { if (r) $('pg-pay-res').innerHTML = decisionHtml(r) + (last ? ' <button class="secondary xs" data-ask="1">Ask the owner to approve</button>' : ''); });
 });
 
 // ------------------------------------------------------------------ add or replace an agent
@@ -292,14 +354,16 @@ function showGoods(p) {
 }
 async function buy(item, b, quiet = false) {
   const rid = quiet ? need(payer(SHOP)).ruleId : Number($('pg-shop-agent').value), a = session.agent(rid), steps = $('pg-x402'); steps.innerHTML = ''; $('pg-goods').innerHTML = '';
+  const title = `x402: ${a.name} buys "${item}"`; if (!quiet && !again(title)) return;
   const T = { request: 'GET', 402: 'HTTP 402', signed: 'Signed', refused: 'Contract refused', settled: 'Settled', receipt: 'Receipt', declined: 'Declined' };
-  const r = await run(b, `x402: ${a.name} buys "${item}"`, async () => {
-    const p = await payX402(session, shopUrl(item), { by: rid, onStep: (k, t) => { steps.insertAdjacentHTML('beforeend', `<li><b>${T[k] ?? esc(k)}</b> <span class="fine">${esc(t)}</span></li>`); } });
+  const r = await run(b, title, async () => {
+    draft = { title, agent: a.name, by: 'agent', ruleId: rid };
+    const p = await shopFor(shopUrl(item), { by: rid, onStep: (k, t) => { steps.insertAdjacentHTML('beforeend', `<li><b>${T[k] ?? esc(k)}</b> <span class="fine">${esc(t)}</span></li>`); } });
     const facts = { agent: a.name, by: 'agent', amount: p.offer.amount, symbol: p.offer.symbol, to: p.offer.requirement.payTo };
     if (p.outcome === 'paid') { showGoods(p); last = null; return { ...facts, ...slim(p), why: `x402: ${p.check.why}` }; }
     const adv = p.outcome === 'refused' ? agentRefusalAdvice(p.name) : null;
     last = adv?.human ? { ruleId: rid, to: p.offer.requirement.payTo, amount: p.offer.amount, symbol: p.offer.symbol, reason: `x402 purchase "${item}" · ${p.name}`, x402: shopUrl(item) } : null;
-    return { ...facts, ...slim(p), ruleId: rid, why: p.outcome === 'declined' ? p.message : adv?.text };
+    return { ...facts, ...slim(p), ruleId: rid, why: p.why ?? adv?.text };
   });
   if (r && !quiet) steps.insertAdjacentHTML('beforeend', `<li>${decisionHtml(r)}${last ? ' <button class="secondary xs" data-ask="1">Ask the owner to approve</button>' : ''}</li>`);
   return r;
@@ -311,12 +375,12 @@ const TOUR = [['Give the agent a budget', 'A new treasury. The agent gets its ow
   ['The owner approves this one payment', 'Both owner keys sign exactly this purchase. The agent gets no extra budget.'], ['The shop stores its revenue', 'Recorded Fystack sandbox run: the sale was confirmed there. The withdrawal is requested, not completed.']];
 let tour = null;
 const tourDraw = () => {
-  $('tour-steps').innerHTML = TOUR.map(([t, d], i) => { const r = tour?.done[i], now = tour && tour.at === i; return `<li class="${r ? 'done' : now ? 'now' : ''}"><span class="n">${r ? '✓' : i + 1}</span><div><b>${t}</b><div class="fine">${d}</div><div class="res">${r ?? (now ? tour.wait ?? 'Working…' : '')}</div></div></li>`; }).join('');
+  $('tour-steps').innerHTML = TOUR.map(([t, d], i) => { const r = tour?.done[i], now = tour && tour.at === i; return `<li class="${r ? 'done' : now ? 'now' : ''}"><span class="n">${r ? '✓' : i + 1}</span><div><b>${t}</b><div class="fine">${d}</div><div class="res">${r ?? (now ? tour.wait ?? '<span data-doing>Working…</span> <span class="fine" data-elapsed></span>' : '')}</div></div></li>`; }).join('');
   $('tour-mode').textContent = !tour ? 'not started' : tour.kind === 'live' ? 'live on testnet' : 'recorded · nothing is sent now'; $('tour-mode').className = `pill ${!tour ? '' : tour.kind === 'live' ? 'on' : 'warn'}`;
 };
 const goods = (p) => ` <span class="fine">The agent received its data: ${p} rows.</span>`;
 function tourEnd(text) { tour.at = -1; tourDraw(); $('tour-note').textContent = text; }
-function tourBroken(r) { tour.wait = `<span class="pill warn">Stopped</span> <span class="fine">${esc(r?.why ?? r?.outcome ?? 'This step did not finish.')} No result is shown for it.</span> <button class="secondary xs" data-tour="recorded">See the recorded run</button>`; tourDraw(); }
+function tourBroken(r) { tour.wait = isOpen(r) ? `${decisionHtml(r)} <div>${checkHtml(r)}</div>` : `<span class="pill warn">Stopped</span> <span class="fine">${esc(r?.why ?? r?.outcome ?? 'This step did not finish.')} No result is shown for it.</span> <button class="secondary xs" data-tour="recorded">See the recorded run</button>`; tourDraw(); }
 async function tourLive() {
   if (busy) return;
   tour = { kind: 'live', at: 0, done: [] }; tourDraw(); $('pg-tour').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('tour-note').textContent = 'Real testnet transactions from a throwaway account. The owner uses a software key here, not a passkey.';
@@ -324,7 +388,7 @@ async function tourLive() {
   if (api !== true) await probe(); if (!api) return tourBroken({ why: 'The demo shop is not available on this host.' });
   if (!data.ready) { await setup('software', null); if (!data.ready) return tourBroken(data.log[0]); }
   if (!payer(SHOP)) return tourBroken({ why: 'This treasury has no active agent that may use the data shop. Start a new treasury below, then try again.' });
-  step(`<span class="pill on">✓ Ready</span> ${txLink(session.state.agents[0].createdHash)} <span class="fine">Authorized by: both owner keys</span>`);
+  step(`<span class="pill sym on">✓ Ready</span> ${txLink(session.state.agents[0].createdHash)} <span class="fine">Authorized by: both owner keys</span>`);
   const p1 = await buy('sample', null, true); if (p1?.outcome !== 'paid') return tourBroken(p1); step(decisionHtml(p1) + goods($('pg-goods').querySelectorAll('i').length));
   const p2 = await buy('untrusted', null, true); if (p2?.outcome !== 'refused') return tourBroken(p2); last = null; step(decisionHtml(p2));
   const p3 = await buy('premium', null, true); if (p3?.outcome !== 'refused' || !last) return tourBroken(p3); const q = session.requestApproval(last); last = null; data.inbox.unshift({ ...q }); store(); render(); step(decisionHtml(p3));
@@ -342,16 +406,16 @@ async function tourRecorded() {
   if (busy) return; tour = { kind: 'recorded', at: 0, done: [] }; tourDraw(); $('pg-tour').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     const f = await fetch('recorded-run.json'); if (!f.ok) throw new Error('missing'); const e = await f.json(), T = e.transcript, tx = (re) => T.find((x) => re.test(x.text) && x.hash)?.hash, has = (re) => T.some((x) => re.test(x.text));
-    const ok = (h, by, t = '') => `<span class="pill on">✓ Paid and delivered</span> ${txLink(h)} <span class="fine">Authorized by: ${by}.${t}</span>`, no = (c) => `<span class="pill bad">✕ Refused by the contract</span> <code>${c}</code> <span class="fine">not submitted · no fee</span>`;
+    const ok = (h, by, t = '') => `<span class="pill sym on">✓ Paid and delivered</span> ${txLink(h)} <span class="fine">Authorized by: ${by}.${t}</span>`, no = (c) => `<span class="pill bad">✕ Refused by the contract</span> <code>${c}</code> <span class="fine">not submitted · no fee</span>`;
     const paid = tx(/^accepted and settled/), human = tx(/^paid with both keys/); if (!paid || !human || !has(/RecipientNotAllowed\), nothing sent/) || !has(/PerTxUnitLimitExceeded\), nothing sent/)) throw new Error('incomplete');
-    tour.done = [`<span class="pill on">✓ Ready</span> <a href="https://stellar.expert/explorer/testnet/contract/${esc(e.account)}" target="_blank" rel="noopener">${esc(short(e.account))} ↗</a>`, ok(paid, 'the agent\'s own key', ' The agent received 14 rows.'), no('RecipientNotAllowed'), no('PerTxUnitLimitExceeded'), ok(human, 'both owner keys'), '<span class="pill warn">Recorded</span> <button class="ghost xs" data-jump="pg-sec-fystack">Show the Fystack evidence</button>'];
+    tour.done = [`<span class="pill sym on">✓ Ready</span> <a href="https://stellar.expert/explorer/testnet/contract/${esc(e.account)}" target="_blank" rel="noopener">${esc(short(e.account))} ↗</a>`, ok(paid, 'the agent\'s own key', ' The agent received 14 rows.'), no('RecipientNotAllowed'), no('PerTxUnitLimitExceeded'), ok(human, 'both owner keys'), '<span class="pill warn">Recorded</span> <button class="ghost xs" data-jump="pg-sec-fystack">Show the Fystack evidence</button>'];
     tourEnd(`Recorded on ${e.date.slice(0, 10)} with a software key. Nothing was sent now. The links open the original transactions.`);
   } catch { tourBroken({ why: 'The recorded run could not be loaded.' }); }
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest?.('[data-tour],[data-tour-yes],[data-tour-no],#tour-live,#tour-rec'); if (!b || b.disabled) return;
   if (b.dataset.tourYes || b.dataset.tourNo) return void tourAnswer(!!b.dataset.tourYes, b);
-  if (b.dataset.tour) document.querySelector('nav button[data-tab=playground]').click();
+  if (b.dataset.tour && !b.closest('#tab-playground')) document.querySelector('nav button[data-tab=playground]').click();
   if (b.dataset.tour === 'recorded' || b.id === 'tour-rec') tourRecorded(); else tourLive();
 });
 tourDraw();
@@ -377,4 +441,3 @@ let started = false;
 const start = () => { if (!started) { started = true; probe(); showModelRun(); } refresh().catch(() => render()); };
 document.querySelector('nav button[data-tab=playground]').addEventListener('click', start);
 render();
-const want = location.hash.slice(1); if (/^[a-z]+$/.test(want)) document.querySelector(`nav button[data-tab="${want}"]`)?.click();

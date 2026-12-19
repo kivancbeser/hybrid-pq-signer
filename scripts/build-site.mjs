@@ -14,6 +14,7 @@ cpSync(root + 'sdk/src', out + 'sdk/src', { recursive: true });
 copyFileSync(root + 'integrations/fystack-cloud/evidence.json', out + 'fystack-evidence.json');
 copyFileSync(root + 'docs/v030/research-agent-script.json', out + 'recorded-run.json');
 copyFileSync(root + 'docs/v030/agent-desk-model-run.json', out + 'agent-run.json');
+copyFileSync(root + 'docs/v030/bench-v8-testnet.json', out + 'bench-v8.json');
 copyFileSync(root + 'LICENSE', out + 'LICENSE.txt');
 // The page states exactly which source it was built from (version.json + git commit).
 const info = buildInfo(), esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,6 +22,7 @@ writeFileSync(out + 'build.json', JSON.stringify(info, null, 2) + '\n');
 for (const f of ['index.html', 'watch.html']) {
   const html = readFileSync(out + f, 'utf8')
     .replace(/(<[^>]*data-build="label"[^>]*>)[^<]*/g, (_, t) => t + esc(info.label))
+    .replace(/(<[^>]*data-build="short"[^>]*>)[^<]*/g, (_, t) => t + esc(`v${info.version}${info.modified ? ' + changes' : ''}`))
     .replace(/(<[^>]*data-build="release"[^>]*>)[^<]*/g, (_, t) => t + esc(info.lastRelease))
     .replace(/href="[^"]*"(?= data-build-href="source")/g, `href="${info.sourceUrl}"`)
     .replace(/href="[^"]*"(?= data-build-href="release")/g, `href="${info.releaseUrl}"`);

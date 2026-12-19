@@ -1,6 +1,26 @@
+# v0.3 status (19 December 2026)
+
+Testnet only, not audited. Latest published release: v0.3.0-alpha.6.
+
+| Part | State |
+|---|---|
+| agent-policy v7, agent-brake | On testnet, used by the demo and the SDK defaults. Unchanged since alpha.3 |
+| agent-policy v8 | Separate testnet contract for [fee measurements](BENCHMARKS.md) only |
+| Playground, x402 shop, decision center | Working on testnet. How open payments are handled: [PAYMENT_STATES.md](PAYMENT_STATES.md) |
+| Real AI model run | One recorded run; a script stood in for the owner |
+| USDC | Circle's testnet USDC, software keys |
+| Passkeys | Real Touch ID with v0.1.1 on 18 December. v0.3 was tested with a virtual authenticator and software keys |
+| Fystack mpcium | Testnet, local development cluster |
+| Fystack Cloud | Sandbox: deposit confirmed, **withdrawal approval pending** |
+| Independent audit, users, mainnet | None |
+
+Release notes of every version are in this folder (`RELEASE_NOTES_*`).
+
+---
+
 > **SUPERSEDED (2026-12-19).** Historical status of 2026-12-18. The agent contracts are deployed on testnet since then. Current state: [RELEASE_NOTES_v0.3.0-alpha.1.md](RELEASE_NOTES_v0.3.0-alpha.1.md).
 
-# v0.3.0 research build: status (2026-12-18)
+## Historical: v0.3.0 research build: status (2026-12-18)
 
 This workspace (`~/hybrid-pq-signer-v030-exp`) is an APFS copy of the v0.2.0 RC working tree at `eeace4f` plus its
 uncommitted changes. The original tree was not modified. Its content hash of diff plus untracked files was

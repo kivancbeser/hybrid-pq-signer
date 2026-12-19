@@ -12,7 +12,7 @@ read-only against Stellar **testnet**. Three kinds of data are always labelled:
 | **Simulated** | computed locally; nothing touches the chain |
 
 ## 0. Two minutes: try it live
-Open https://hybrid-pq-signer-experimental.vercel.app/, press **Start demo**. The story and the scenarios below it send real testnet transactions from a
+Open https://hybrid-pq-signer-experimental.vercel.app/, press **Start live demo**. The story and the scenarios below it send real testnet transactions from a
 throwaway account and link each one to the explorer. The **Fystack** card at the bottom shows a recorded sandbox run; its button re-reads
 the transactions from Stellar. Locally, the x402 shop also needs `(cd x402 && npm ci --ignore-scripts)`.
 

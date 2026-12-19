@@ -2,17 +2,20 @@
 
 **Hybrid PQ Signer gives AI agents a budget without giving them control of the treasury.** Contracts on Stellar check every payment.
 
-Testnet only. Not audited. Latest published release: [v0.3.0-alpha.5](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.5).
-The banner on the demo shows the exact version and source commit it was built from.
+Testnet only. Not audited. Latest published release: [v0.3.0-alpha.6](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.6).
+The line at the top of the demo shows the exact version and source commit it was built from.
 
 | | |
 |---|---|
-| **Live demo** | https://hybrid-pq-signer-experimental.vercel.app/ → **Start demo** |
-| **Video, 1:58** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
-| **Code** | branch `exp/v0.3.0` (this one). `main` is the older stable version, v0.1.2 |
+| **Fastest: Judge tour** | https://hybrid-pq-signer-experimental.vercel.app/#judge, eight steps in about 90 seconds. Recorded payments, nothing is sent |
+| **Live demo** | https://hybrid-pq-signer-experimental.vercel.app/ → **Start live demo** |
+| **Video, 2:26** | https://hybrid-pq-signer-experimental.vercel.app/watch.html |
+| **Code** | branch `exp/v0.3.0`. `main` is the older stable version, v0.1.2 |
 
-## The 90-second walkthrough
-Press **Start demo**. It takes about one minute and needs no login, wallet or funds.
+![One step of the Judge tour](img/v030-judge-tour.jpg)
+
+## The live demo, about one minute
+Press **Start live demo**. It needs no login, wallet or funds. You are the owner.
 
 | Step | You see | Why it matters |
 |---|---|---|
@@ -23,14 +26,14 @@ Press **Start demo**. It takes about one minute and needs no login, wallet or fu
 | 5 | You approve that one payment with both owner keys | A person decides, and the agent gains nothing |
 | 6 | The shop's revenue in Fystack | **Recorded** sandbox run |
 
-If testnet is down, **See a recorded run** replays a real run from 19 December 2026 and sends nothing.
+If testnet is down, use the Judge tour or **Explore a recorded run**. Both send nothing. The panel "Would this payment go through?" on the first page is a simulation in your browser.
 
 ## What else to open on that page
 | Look at | What it shows | Live or recorded |
 |---|---|---|
 | **A real AI model buys market data** | Claude got a task and four offers, bought one itself, asked the owner for a bigger one, left two, and wrote a report | Recorded. **A script stood in for the owner; no person decided** |
 | **Create treasury** | Two agents with different limits and payees and one shared budget. You can add, replace and revoke them | Live, you are the owner |
-| **Decision center** | Every payment in plain words: who authorized it, why it was refused, whether money moved. Download as text or JSON | Live |
+| **Decision center** | Every payment in plain words: who authorized it, why it was refused, whether money moved. If the ledger has not confirmed a payment, it says so and offers **Check the outcome**. Download as text or JSON | Live |
 | **The same limits in USDC** | Payments and refusals with Circle's testnet USDC | Recorded |
 
 ## Architecture
@@ -61,9 +64,9 @@ We are not partners of these projects and they have not endorsed us.
 
 ## Check it yourself
 ```bash
-git clone --branch exp/v0.3.0 https://github.com/kivancbeser/hybrid-pq-signer && cd hybrid-pq-signer && node scripts/verify.mjs --clean
+git clone --branch v0.3.0-alpha.6 --depth 1 https://github.com/kivancbeser/hybrid-pq-signer && cd hybrid-pq-signer && node scripts/verify.mjs --clean
 ```
-This tests the commit itself in a temporary copy. It needs Node 22 and Rust, and no credentials. Local, mock and network checks are counted separately;
+This checks out the published release tag, so the code cannot change under you, and tests that commit in a temporary copy. It needs Node 22 and Rust, and no credentials. Local, mock and network checks are counted separately;
 skipped and pending checks are listed and never counted as passed. More ways to test: [REVIEWER_QUICKSTART.md](v030/REVIEWER_QUICKSTART.md).
 
 ## Testnet evidence
@@ -93,7 +96,7 @@ published on 19 December. The git history shows each step.
 - Not audited. AI tools helped to write and review the code; that is not a professional audit.
 - **Agent payments inside the limits are not post-quantum protected.** The ML-DSA key protects large payments and every change ([matrix](v030/AUTHORIZATION_MATRIX.md)).
 - An agent payment costs about 0.07 XLM in fees, its first one 0.55 XLM, mostly storage rent ([measurements](v030/BENCHMARKS.md)). Not suited to micropayments.
-  An experimental contract, v8, is cheaper for frequent payments. It is not used by the demo.
+  An experimental contract, v8, cut the median fee of later payments by about 97% in our testnet test (33 payments per version), but adding an agent costs more. The demo and the SDK defaults use v7.
 - 16 payments per agent and 64 per account in 24 hours.
 - The automated runs use a software key. Touch ID was tested with v0.1.x, not yet with v0.3.
 - The demo keeps the ML-DSA key in the browser. A product needs real key custody ([design](v030/KEY_MANAGEMENT.md)).

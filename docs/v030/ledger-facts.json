@@ -1,0 +1,76 @@
+{
+  "source": "Horizon, Stellar testnet (read-only)",
+  "readAt": "2026-12-19T20:05:41.995Z",
+  "transactions": {
+    "6f02e092b7846109e6cf21971cd5dccf31335153681cfd980e779a4427b66458": {
+      "successful": true,
+      "time": "2026-12-19T16:43:35Z",
+      "ledger": 6334992,
+      "feeStroops": 5637802,
+      "from": "CDIKYKPIVP3TK5AILOAGUJQEBKZRBF7TWOQANIP2AWO6LXMVXYWCVPIW",
+      "to": "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA",
+      "amount": "1.5000000",
+      "asset": "XLM"
+    },
+    "cefbe307baaf2e7c4c7e4e7469736a3b725df12ade6531b13df9365cd04dc366": {
+      "successful": true,
+      "time": "2026-12-19T16:43:50Z",
+      "ledger": 6334995,
+      "feeStroops": 22320,
+      "from": "CDIKYKPIVP3TK5AILOAGUJQEBKZRBF7TWOQANIP2AWO6LXMVXYWCVPIW",
+      "to": "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA",
+      "amount": "6.0000000",
+      "asset": "XLM"
+    },
+    "c8944a09471bbf9c64cab28499c020e726f250b33a0a29113de62fae59e639c8": {
+      "successful": true,
+      "time": "2026-12-19T16:47:15Z",
+      "ledger": 6335036,
+      "feeStroops": 5646888,
+      "from": "CADM2Q3EZPLSZGAYBNSAPGGUDLY4DHSZWSQN2P2ZETGKA2KXF22UI7EV",
+      "to": "GAAE63C7RHBHBY7LFLM7GQRIPZMY2YIWWQBVOXFVFSZ2VOBNXL2N43CF",
+      "amount": "0.7500001",
+      "asset": "USDC"
+    },
+    "a6e696c26ce5fed10c6de8920563c329fb47e4f0bfee123fc3d9c279b1ce35aa": {
+      "successful": true,
+      "time": "2026-12-19T16:47:30Z",
+      "ledger": 6335039,
+      "feeStroops": 718706,
+      "from": "CADM2Q3EZPLSZGAYBNSAPGGUDLY4DHSZWSQN2P2ZETGKA2KXF22UI7EV",
+      "to": "GAAE63C7RHBHBY7LFLM7GQRIPZMY2YIWWQBVOXFVFSZ2VOBNXL2N43CF",
+      "amount": "0.1000000",
+      "asset": "USDC"
+    },
+    "db36a52e7e5abc531eb9aa8acf73a1c6a014f60460c1417fcde74ebf171cba2a": {
+      "successful": true,
+      "time": "2026-12-19T16:47:35Z",
+      "ledger": 6335040,
+      "feeStroops": 22442,
+      "from": "CADM2Q3EZPLSZGAYBNSAPGGUDLY4DHSZWSQN2P2ZETGKA2KXF22UI7EV",
+      "to": "GAAE63C7RHBHBY7LFLM7GQRIPZMY2YIWWQBVOXFVFSZ2VOBNXL2N43CF",
+      "amount": "1.5000000",
+      "asset": "USDC"
+    },
+    "9d9c56bb2d34973e9e52427bb40b70041e7f8196e019cbb2c468eaa175b84424": {
+      "successful": true,
+      "time": "2026-12-19T11:58:15Z",
+      "ledger": 6331568,
+      "feeStroops": 5405185,
+      "from": "CCMU7XH7AYC6LVWV2PO2ODF5DZI6PJBSZ5DKIBKF5TGJAJXS6SNJ5LOK",
+      "to": "GC3QXBHDHFUM4NSEPRFBXVHAPONA3YWY6VYWH5KW5LNWWSWBUNVSMDYA",
+      "amount": "1.0000000",
+      "asset": "XLM"
+    },
+    "b70fe6bf5e86358676b5d5e60af7823c9e5f758c27fb1b564c528d6d91349d7f": {
+      "successful": true,
+      "time": "2026-12-19T12:41:25Z",
+      "ledger": 6332086,
+      "feeStroops": 100,
+      "from": "GCHOMFFX2RUJ6KYHT33DFJILSNZTQ36HLV5DWXXFAWBI3JZV6U7I4Z7D",
+      "to": "GDB23VIUZREREZOFGVDHHTJ6DZSFYQ6IAMV6X7URANQOH7IEABGG7PIR",
+      "amount": "0.5000000",
+      "asset": "XLM"
+    }
+  }
+}

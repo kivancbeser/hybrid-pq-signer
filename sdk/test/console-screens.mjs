@@ -1,6 +1,7 @@
 // EXPERIMENTAL v0.3.0: screenshots + smoke checks of the read-only Security Console (local server on 5176).
 // Usage: node sdk/test/console-screens.mjs [account]   (Playwright resolved from ../hybrid-pq-signer-media)
 import { createRequire } from 'node:module';
+import { visit } from './visit.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 const { chromium } = createRequire(`${process.env.HOME}/hybrid-pq-signer-media/package.json`)('playwright');
 const ACC = process.argv[2] ?? 'CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ';
@@ -24,7 +25,7 @@ for (const [label, vp] of [['desktop', { width: 1440, height: 1000 }], ['mobile'
   // Read-only: fail the run if the console ever submits a transaction.
   p.on('request', (r) => { if (/sendTransaction/.test(r.postData() ?? '')) sent++; });
   await p.goto(URL_, { waitUntil: 'networkidle' });
-  await p.click('nav button[data-tab=console]');
+  await visit(p, 'console');
   await p.waitForFunction(() => /Overall/.test(document.getElementById('con-overview').innerText), null, { timeout: 60000 });
   await p.waitForFunction(() => /days|unavailable/.test(document.getElementById('con-history').innerText), null, { timeout: 90000 });
   await p.evaluate(() => document.querySelector('.top').style.setProperty('position', 'static'));

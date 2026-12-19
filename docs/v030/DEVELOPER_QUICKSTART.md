@@ -3,7 +3,7 @@
 Five minutes to a working agent with limits. You need Node 20 or newer. No wallet, no key and no funds of your own.
 
 ```bash
-git clone --branch exp/v0.3.0 https://github.com/kivancbeser/hybrid-pq-signer && cd hybrid-pq-signer
+git clone --branch v0.3.0-alpha.6 https://github.com/kivancbeser/hybrid-pq-signer && cd hybrid-pq-signer
 ```
 ```bash
 (cd sdk && npm ci --ignore-scripts) && (cd x402 && npm ci --ignore-scripts)
@@ -57,9 +57,15 @@ const agent = await session.addAgent('buyer', { symbols: ['XLM'], maxPerTxUnits:
   dailyLimitUsd: '2', poolLimitUsd: '5', recipients: [shop], lifetimeSeconds: 3600 });
 const r = await session.agentPay(agent.ruleId, { to: shop, amount: '0.5' });
 // r.outcome: 'confirmed' | 'refused' | 'failed-on-chain'; r.name: e.g. 'RecipientNotAllowed'
+// A thrown "timeout waiting for <hash>" means: sent, outcome unknown. Look the hash up before you pay again.
 ```
 `AgentSession` keeps throwaway keys in memory: it is for tests and demos. In a product, build the calls with `planAgentDelegation`, sign with
 your own custody, and pass an agent signer as `{ publicKey, sign, label }` (third argument of `addAgent`). The Fystack MPC example does this.
+
+### When a payment is not confirmed
+A payment you signed may still arrive later. Treat "no answer" as unknown, not as failed, and never repeat it automatically.
+For x402, a successful transaction is not enough: call `verifyReceipt(session, hash, { asset, payTo, amount })` with the terms you agreed to,
+because the shop chooses the hash it returns. All states: [PAYMENT_STATES.md](PAYMENT_STATES.md).
 
 ### AI client (MCP)
 ```json

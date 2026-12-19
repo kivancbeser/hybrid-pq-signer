@@ -2,6 +2,7 @@
 //   node scripts/build-site.mjs && node scripts/serve-local.mjs 5191 &   then   DEMO_URL=http://localhost:5191/ node sdk/test/web-usdc.mjs
 // Needs Playwright (PW_FROM) and the testnet USDC holder in the macOS Keychain (usdc-holder.mjs).
 import { createRequire } from 'node:module';
+import { visit } from './visit.mjs';
 import { writeFileSync } from 'node:fs';
 import { Operation, Address, nativeToScVal } from '@stellar/stellar-sdk';
 import { createClient, TESTNET_CONTRACTS as C } from '../src/index.js';
@@ -13,7 +14,7 @@ await cdp.send('WebAuthn.enable'); await cdp.send('WebAuthn.addVirtualAuthentica
 page.on('dialog', (d) => d.accept());
 await page.goto(process.env.DEMO_URL ?? 'http://localhost:5191/', { waitUntil: 'networkidle' });
 const idle = () => page.waitForFunction(() => !document.querySelector('button.busy'), null, { timeout: 300000, polling: 500 });
-await page.click('nav button[data-tab=dashboard]');
+await visit(page, 'dashboard');
 await page.click('#btn-setup'); await page.waitForFunction(() => /Funded with 100 test XLM/.test(document.getElementById('log').innerText), null, { timeout: 180000 }); await idle();
 await page.waitForFunction(() => /v?\d|not enabled/.test(document.getElementById('pol-state').textContent));
 await page.evaluate(() => document.querySelector('input[name=pv][value="2"], [data-pv="2"]')?.click());
@@ -22,7 +23,7 @@ const st = await page.evaluate(() => JSON.parse(localStorage.getItem('pq-demo-v2
 step('account with XLM and USDC rules created in the browser', st.policyVersion === 2 && st.rules?.[C.usdc] != null, st.account);
 const h = loadHolder(), c = createClient({ readSource: h.publicKey() });
 const fund = await c.sendOp(h, Operation.invokeContractFunction({ contract: C.usdc, function: 'transfer', args: [new Address(h.publicKey()).toScVal(), new Address(st.account).toScVal(), nativeToScVal(25_000_000n, { type: 'i128' })] }));
-await page.reload({ waitUntil: 'networkidle' }); await page.click('nav button[data-tab=dashboard]'); await page.selectOption('#asset', 'USDC'); await page.fill('#to', h.publicKey());
+await page.reload({ waitUntil: 'networkidle' }); await visit(page, 'dashboard'); await page.selectOption('#asset', 'USDC'); await page.fill('#to', h.publicKey());
 const pay = async (amount, btn = '#btn-send') => {
   await page.fill('#amount', amount); await page.dispatchEvent('#amount', 'input'); await page.waitForFunction((s) => !document.querySelector(s).disabled, btn, { timeout: 90000 });
   const preview = await page.locator('#pv-body').innerText(); await page.click(btn); await idle();

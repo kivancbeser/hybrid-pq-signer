@@ -24,6 +24,7 @@ export function buildInfo(env = process.env) {
     sourceUrl: commit ? `${REPO}/tree/${commit}` : REPO, releaseUrl: `${REPO}/releases/tag/${lastRelease}` };
 }
 
+const DOCS = ['README.md', 'docs/JUDGE_GUIDE.md', 'docs/v030/DEVELOPER_QUICKSTART.md', 'docs/v030/STATUS_v0.3.0.md'];
 const PACKAGES = ['x402/package.json', 'integrations/fystack-mpc/package.json'];
 /** Every place that states a version, with the value it should have. */
 export function versionProblems() {
@@ -34,15 +35,18 @@ export function versionProblems() {
     const l = JSON.parse(read(f.replace('package.json', 'package-lock.json'))); want(`${f} lockfile`, l.version, version); want(`${f} lockfile root`, l.packages[''].version, version);
   }
   want('sdk/mcp/server.mjs', read('sdk/mcp/server.mjs').match(/const VERSION = '([^']+)'/)?.[1], version);
-  for (const f of ['README.md', 'docs/JUDGE_GUIDE.md']) if (existsSync(ROOT + f) && !read(f).includes(lastRelease)) out.push(`${f}: does not name the latest release ${lastRelease}`);
+  for (const f of DOCS.filter((x) => !x.includes('STATUS'))) if (existsSync(ROOT + f) && !read(f).includes(lastRelease)) out.push(`${f}: does not name the latest release ${lastRelease}`);
   for (const f of ['web/index.html', 'web/watch.html']) { const m = read(f).replace(/Recorded with <a[^>]*>[^<]*/g, '').match(/v?0\.3\.0-alpha\.\d+/); if (m) out.push(`${f}: hard-coded version ${m[0]} (use data-build)`); }
   return out;
 }
 function set(v) {
   if (!/^\d+\.\d+\.\d+(-[0-9a-z.-]+)?$/.test(v)) throw new Error('not a version');
   const put = (f, fn) => { const j = JSON.parse(read(f)); fn(j); writeFileSync(ROOT + f, JSON.stringify(j, null, 2) + '\n'); };
+  const before = versionFile().lastRelease;
   put('version.json', (j) => { j.version = v; if (!v.endsWith('-dev')) j.lastRelease = `v${v}`; });
   for (const f of PACKAGES) { put(f, (j) => { j.version = v; }); put(f.replace('package.json', 'package-lock.json'), (j) => { j.version = v; j.packages[''].version = v; }); }
+  // Documents name the published release. Lines marked as development notes go away when a release version is set.
+  if (!v.endsWith('-dev') && before !== `v${v}`) for (const f of DOCS) writeFileSync(ROOT + f, read(f).split('\n').filter((l) => !l.endsWith('<!-- dev -->')).join('\n').replaceAll(before, `v${v}`));
   writeFileSync(ROOT + 'sdk/mcp/server.mjs', read('sdk/mcp/server.mjs').replace(/const VERSION = '[^']+'/, `const VERSION = '${v}'`));
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

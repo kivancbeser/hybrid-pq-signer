@@ -17,6 +17,9 @@ const C = {
   reflector: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
 };
 const CONTRACT_ROWS = [
+  ['agent-policy v7: agent limits (default, used by this app)', 'CD775F3BRGMWAILJBRPFEDF4ZFXKJZOAHQ5EFZS7VFFO3KEQXYZTOPML', 'contract'],
+  ['agent-brake: emergency stop', 'CC772AEVOPQUJYL7KWT5RFF24BRTMCLIR47DKRXMUERP6MUMDBHOCM4Y', 'contract'],
+  ['agent-policy v8: experiment for the fee test only', 'CDZ4AGRYPHIW2TQ766I5JRYM75CP7HXCSY57ZX2OEXMHCIYMQD6DFBBN', 'contract'],
   ['ML-DSA verifier (Manatee source, unchanged)', C.mldsaVerifier, 'contract'],
   ['WebAuthn verifier (OpenZeppelin)', C.p256Verifier, 'contract'],
   ['Dual-limit policy v2 (shared USD + per-token caps)', C.dualLimitPolicy, 'contract'],
@@ -529,7 +532,7 @@ function scanHtml(i) {
       <li>1 · Authorization rules (this account): <span class="pill ${a[0]}">${a[1]}</span> · code <span class="pill ${c[0]}">${c[1]}</span></li>
       ${apHtml.replace('<li>External', '<li>2 · External')}
     </ul>
-    ${profileHtml(i)}
+    ${proposalHtml(i)}${profileHtml(i)}
     ${scan.issues.length ? `<ul class="issues">${scan.issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${pc ? `<ul class="checks">${pc}</ul>` : ''}${prev}
     ${scan.caveats?.length ? `<details class="caveats"><summary>${scan.caveats.length} limitation(s) and warning(s)</summary><ul>${scan.caveats.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}${rules}`;
@@ -546,6 +549,13 @@ const upgradeOpts = () => legacyVersion() === 2
       params: dualLimitParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', dailyLimitUsd: '2', dailyLimitUnits: '10', priceBandUsd: V2_ASSETS.XLM.band }) }
   : { passkey: passkey(), mldsa: pq(), token: C.xlm, policy: C.policy, testEvidence: st.legacy?.testEvidence, testRecipient: feePayer().publicKey(),
       params: usdPolicyParams({ oracle: C.reflector, token: C.xlm, asset: 'XLM', tokenDecimals: 7, dailyLimitUsd: 2 }) };
+/** What the standard upgrade would change on a scanned account. Only for code we tested and a single unlimited key. */
+function proposalHtml(i) {
+  const can = i.passkeyAloneCan; if (i.compatibility !== 'tested' || i.scan.authorization !== 'unprotected' || !can?.adminChange) return '';
+  const now = (k) => (can[k] ? 'One key' : 'More than one key'), rows = [['Pay a small amount', 'smallPayment', 'One key, up to the limit you choose'], ['Pay a large amount', 'largePayment', 'First key + ML-DSA'], ['Change signers or rules', 'adminChange', 'First key + ML-DSA'], ['Upgrade the account code', 'upgradeCode', 'First key + ML-DSA']];
+  return `<div class="scrollx"><table class="ba-t"><caption>Address <code>${esc(short(i.account))}</code> stays the same. No balance migration is required (${esc(i.balanceXlm)} XLM now; the key test moves 0.0000001 XLM).</caption><thead><tr><th scope="col">What it takes to</th><th scope="col">Now (read from testnet)</th><th scope="col">After an upgrade (proposed, not applied)</th></tr></thead><tbody>${rows.map(([t, k, v]) => `<tr class="up"><th scope="row">${t}</th><td>${now(k)}</td><td>${v}</td></tr>`).join('')}</tbody></table></div>
+    <p class="fine">The proposal assumes the account's other rules allow it. The planner checks that again before each step and stops when it finds a rule it does not understand.</p>`;
+}
 function compareHtml(before, after, addr) {
   const rows = [['Small payment (within allowance)', 'smallPayment'], ['Large payment', 'largePayment'], ['Add / remove signers and rules', 'adminChange'], ['Upgrade the account code', 'upgradeCode']];
   const col = (title, s) => `<div><h3>${title}</h3><table>${rows.map(([l, k]) => {
@@ -587,7 +597,7 @@ async function renderLegacy() {
     res.innerHTML = k === 'create' && L.account ? `<a href="${explC(L.account)}" target="_blank" rel="noopener">${esc(short(L.account))} ↗</a>${L.beforeTx ? ` · passkey alone paid 20 XLM before the upgrade: ${txLink(L.beforeTx)}` : ''}`
       : tx ? `${txLink(tx)}${MEAS_RE.test(L.meas?.[k] ?? '') ? L.meas[k] : ''}${k === 'test' && L.negative ? ` · ${esc(L.negative)}` : ''}${k === 'test' && L.testEvidence ? ` · <span class="pill good">evidence bound to rule ${esc(L.testEvidence.ruleId)} + both keys, verified on-chain</span>` : ''}` : done[k] && k !== 'use' ? 'found on-chain' : '';
   }
-  $('legacy-state').textContent = !st.passkey ? 'create a passkey on the Dashboard first' : !L.account ? 'not started'
+  $('legacy-state').textContent = !st.passkey ? 'create a passkey under Passkey account first' : !L.account ? 'not started'
     : doneUpTo >= 4 ? 'upgraded' : `step ${doneUpTo + 2} of 5 pending${doneUpTo >= 1 ? ' · resumable' : ''}`;
   if (L.account && L.before && insp) { $('compare').hidden = false; $('compare').innerHTML = compareHtml(L.before, { status: insp.scan.authorization, can: insp.passkeyAloneCan, balance: insp.balanceXlm }, L.account); }
   return { insp, plan };
@@ -650,8 +660,8 @@ const LEGACY = {
       const i = await scanOnChain(L.account, { approvals: false });
       Object.assign(L, { hybridRuleId: i.rules.find((r) => r.name === 'hybrid-admin')?.id, ruleId: i.rules.find((r) => r.name === 'everyday')?.id }); save();
     }
-    if (st.account === L.account) { Object.assign(st, st.primary ?? {}); delete st.primary; log('', 'Switched back to the account created on the Dashboard.'); }
-    else { st.primary = { account: st.account, ruleId: st.ruleId, hybridRuleId: st.hybridRuleId, rules: st.rules, policyVersion: st.policyVersion }; Object.assign(st, { account: L.account, ruleId: L.ruleId, hybridRuleId: L.hybridRuleId, rules: null, policyVersion: null }); log('ok', 'Dashboard and Guided demo now use the upgraded account.'); }
+    if (st.account === L.account) { Object.assign(st, st.primary ?? {}); delete st.primary; log('', 'Switched back to your first account.'); }
+    else { st.primary = { account: st.account, ruleId: st.ruleId, hybridRuleId: st.hybridRuleId, rules: st.rules, policyVersion: st.policyVersion }; Object.assign(st, { account: L.account, ruleId: L.ruleId, hybridRuleId: L.hybridRuleId, rules: null, policyVersion: null }); log('ok', 'Passkey account and Passkey scenarios now use the upgraded account.'); }
     save(); live.budget = null; live.insp = null; Object.keys(scState).forEach((k) => delete scState[k]); sessionStorage.removeItem('pq-sc');
     await refresh(); toast('Account switched');
   },
@@ -691,6 +701,7 @@ async function runScan(deep) {
     out.innerHTML = `<div class="verdict warn">${esc(x.message ?? x)}</div>`;
   }
 }
+$('ba-read').onclick = () => { $('inspect-addr').value = 'CDKZRRNAVLQPAQWT7HVRSJTQ75DH6MXLAONWU5B37MYPSEIW5CUDVZR5'; $('form-inspect').scrollIntoView({ block: 'center' }); $('btn-inspect').click(); };
 $('form-inspect').onsubmit = (e) => { e.preventDefault(); busy(e.submitter ?? $('btn-inspect'), () => runScan(e.submitter?.id === 'btn-deep')); };
 $('inspect-out').addEventListener('click', (e) => { if (e.target.id === 'btn-cancel') scanAbort?.abort(); });
 $('inspect-out').addEventListener('submit', (e) => {
@@ -698,17 +709,18 @@ $('inspect-out').addEventListener('submit', (e) => {
   const f = e.target, [cls, html] = previewAuth(lastScan, f.tok.value, Number(f.amt.value));
   f.querySelector('.pv').innerHTML = `<span class="pill ${cls}">estimate</span> ${html}`;
 });
-for (const a of document.querySelectorAll('[data-goto]')) a.onclick = (e) => {
+document.addEventListener('click', (e) => { // delegated: some links are drawn later
+  const a = e.target.closest?.('[data-goto]'); if (!a) return;
   e.preventDefault(); const g = a.dataset.goto;
   document.querySelector(`nav button[data-tab=${g === 'dashboard-pay' ? 'dashboard' : g}]`).click();
   if (g === 'dashboard-pay') setTimeout(() => $('card-pay').scrollIntoView({ behavior: 'smooth' }), 50);
-};
+});
 
 // ------------------------------------------------------------------ wiring
-for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
-  for (const x of document.querySelectorAll('nav button')) x.setAttribute('aria-selected', String(x === b));
+for (const b of document.querySelectorAll('nav button[data-tab]')) b.onclick = () => {
+  for (const x of document.querySelectorAll('nav button[data-tab]')) if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.id === `tab-${b.dataset.tab}`);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0 });
   if (b.dataset.tab === 'upgrade' || b.dataset.tab === 'demo') { renderLegacy().catch(() => {}); render(); }
 };
 const guard = (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { const d = describe(e); log(d.kind, `${d.title}: ${d.detail}`); toast(d.title); } });
@@ -724,5 +736,7 @@ $('btn-copy').onclick = async () => { await navigator.clipboard.writeText(st.acc
 $('amount').oninput = renderPreview;
 $('contracts').innerHTML = CONTRACT_ROWS.map(([n, v, k]) => `<tr><td>${n}</td><td>${k ? `<a href="${explC(v)}" target="_blank" rel="noopener">${v}</a>` : v}</td></tr>`).join('');
 if ($('this-host')) $('this-host').textContent = location.hostname;
-render(); renderLegacy(); refresh(); setInterval(refresh, 20000);
+// The passkey screens read the network only while one of them is open and visible.
+const WATCHED = ['dashboard', 'demo', 'upgrade'], watching = () => document.visibilityState === 'visible' && WATCHED.includes(document.querySelector('.tab.active')?.id.slice(4));
+render(); renderLegacy(); addEventListener('view', (e) => { if (WATCHED.includes(e.detail)) refresh(); }); setInterval(() => { if (watching()) refresh(); }, 20000);
 if (st.account) $('inspect-addr').value = st.account;

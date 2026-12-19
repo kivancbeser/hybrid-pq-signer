@@ -1,5 +1,29 @@
 # Submission materials
 
+Copy-ready English answers. Nothing is submitted automatically. Testnet only, unaudited, no users yet.
+
+**Project:** Hybrid PQ Signer · **Category:** Open / Builder Tools
+**Tagline:** Give AI agents a budget without giving them control of your treasury.
+**Links:** [repository](https://github.com/kivancbeser/hybrid-pq-signer) · [live demo](https://hybrid-pq-signer-experimental.vercel.app/) · [Judge tour](https://hybrid-pq-signer-experimental.vercel.app/#judge) · [video](https://hybrid-pq-signer-experimental.vercel.app/watch.html) · [Judge guide](JUDGE_GUIDE.md) · [evidence](EVIDENCE.md)
+
+## What does it do? (short)
+Hybrid PQ Signer lets AI agents pay on Stellar without controlling the treasury. Each agent gets its own key, approved recipients and spending limits, and several agents can share one budget. Soroban contracts check every payment, so a fooled model or a stolen agent key cannot pass the limits. When a purchase is larger, the owner approves that one payment with a passkey and a post-quantum signature. It is open source: contracts, a JavaScript SDK, a read-only MCP server and a live testnet demo.
+
+## What does it do? (long)
+AI agents can already buy data and services, but an agent that can pay usually holds a key that can pay anyone, any amount. Hybrid PQ Signer moves the limits from the agent's app to Stellar. Each agent gets its own key and rule on an OpenZeppelin smart account: approved recipients, a limit per payment, a rolling 24-hour budget, an expiry date and one budget shared by all agents. A Soroban contract checks every payment. If one is refused, the owner can approve exactly that payment with a passkey and a post-quantum ML-DSA signature, and the agent's permission does not grow. One owner key can suspend all agents. The project includes open-source contracts, a JavaScript SDK, a read-only MCP server and a live demo without login. It runs on testnet only, is not audited and has no users yet.
+
+## How does it use Stellar? (short)
+Soroban contracts enforce the rules inside OpenZeppelin smart accounts, so Stellar itself refuses a payment that breaks a limit. Reflector prices turn the budget into USD. Agents buy data over x402 with the official Stellar library, in testnet XLM and in Circle's testnet USDC. Larger payments use passkeys and the native ML-DSA verification that Protocol 30 added. Optional integrations use Fystack's open-source MPC engine for agent keys and Fystack Cloud's sandbox for shop revenue. Every confirmed payment links to its testnet transaction.
+
+## How does it use Stellar? (long)
+Everything that decides runs on Stellar. Our Soroban policy contracts plug into OpenZeppelin smart accounts 0.8.0 and check recipient, amount, budget and expiry before a token moves. Reflector's price feed turns limits into USD; a missing or old price stops the payment. Agents pay for data over x402 with the official Stellar library, tested with XLM and Circle's testnet USDC. Larger payments need a passkey and an ML-DSA signature, checked with the native verification from Protocol 30. Compatible accounts can be upgraded in place and keep their address. Two Fystack parts are separate: its open-source MPC engine can split an agent's key over three nodes, and a Fystack Cloud sandbox wallet received a shop's revenue. That deposit is confirmed; the withdrawal is still waiting for approval. The links below open real testnet transactions. Mainnet was not used.
+
+---
+
+# Historical: submission text of v0.1.x (18 December 2026)
+
+Kept for the record. Links and test counts below are from that version.
+
 Copy-ready answers for the hackathon forms (English). Nothing has been submitted automatically. Testnet only, unaudited.
 
 **Build Your Bridge:** the official form was not publicly available to us, so every field below is written to be pasted as-is or trimmed. Preferred track: **Open / Builder Tools** (developer infrastructure for wallets).

@@ -3,6 +3,7 @@
 //   (cd ../hybrid-pq-signer-media && node ../hybrid-pq-signer/sdk/test/web-v2-lifecycle.mjs)   [needs playwright]
 //   DEMO_URL=http://localhost:5175/  REPORT=docs/web-v2-lifecycle-<date>.json  SHOTS=docs/img
 import { createRequire } from 'node:module';
+import { visit } from './visit.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 const require = createRequire(process.env.PW_FROM ?? `${process.env.HOME}/hybrid-pq-signer-media/package.json`);
 const { chromium } = require('playwright');
@@ -23,7 +24,7 @@ async function context(name) {
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
   page.on('dialog', (d) => d.accept());
   page.on('pageerror', (e) => console.log(`[${name}] pageerror`, e.message));
-  await page.goto(URL_, { waitUntil: 'networkidle' });
+  await page.goto(URL_, { waitUntil: 'networkidle' }); await visit(page, 'dashboard');
   const P = {
     page, name,
     log: () => page.locator('#log').innerText(),
@@ -80,7 +81,7 @@ try {
   const outChange = await A.policy({ v: 2, usd: '2', xlm: '20', usdc: '1' });
   const hashesBefore = (await A.hashes()).length;
   step('A: limit change refused while the window holds spends (budget-reset guard, no transaction)', /fresh full allowance/.test(await A.log()) && /waiting/.test(await A.page.locator('#mig').innerText()), (await A.page.locator('#mig').innerText()).replace(/\s+/g, ' '));
-  await A.page.click('nav button[data-tab=demo]'); await A.page.waitForTimeout(1500);
+  await visit(A.page, 'demo'); await A.page.waitForTimeout(1500);
   for (const id of ['unit-cap', 'admin']) {
     const b = A.page.locator(`button[data-run=${id}]`);
     if (await b.isDisabled()) { step(`A: guided scenario ${id}`, false, 'disabled'); continue; }
@@ -126,7 +127,7 @@ try {
   // ---------------------------------------------------------------- D: guided upgrade of a passkey-only account directly to v2
   const D = await context('D');
   await D.setup(); // the Dashboard passkey is reused by the upgrade demo
-  await D.page.click('nav button[data-tab=upgrade]'); await D.page.waitForTimeout(1500);
+  await visit(D.page, 'upgrade'); await D.page.waitForTimeout(1500);
   await D.page.selectOption('#legacy-pv', '2');
   for (const k of ['create', 'add', 'test', 'protect', 'tighten']) {
     const b = D.page.locator(`button[data-legacy=${k}]`);

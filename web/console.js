@@ -256,7 +256,7 @@ async function renderDemo() {
   return `<div class="kv"><span>Run</span><b>${esc(new Date(d.date).toLocaleString())} · protocol ${esc(d.protocolVersion)} · ${passed}/${d.steps.length} as expected</b>
     <span>Smart account</span><b><a href="${/^C[A-Z2-7]{55}$/.test(d.account) ? ct(d.account) : '#'}" target="_blank" rel="noopener">${esc(short(d.account))} ↗</a></b>
     <span>Limits</span><b>per agent: ≤ ${esc(d.limits.maxPerTxUnits)} XLM and ≤ $${fmt(Number(d.limits.maxPerTxUsd), 4)} per payment, $${fmt(Number(d.limits.dailyLimitUsd), 4)} per 24 h · all agents together: $${fmt(Number(d.limits.poolLimitUsd), 4)} per 24 h</b>
-    <span>Stand-ins</span><b>${esc(d.standIns)}</b></div><ol class="demo">${steps}</ol>`;
+    <span>Stand-ins</span><b>${esc(d.standIns)}</b></div><details><summary>Show all ${d.steps.length} steps</summary><ol class="demo">${steps}</ol></details>`;
 }
 
 async function loadAccount(account) {
@@ -264,7 +264,7 @@ async function loadAccount(account) {
   $('con-acct').textContent = account ?? '—';
   const lnk = $('con-acct-link'); if (account) { lnk.href = ct(account); lnk.removeAttribute('aria-disabled'); }
   for (const id of ['con-overview', 'con-rules', 'con-budgets', 'con-history']) $(id).innerHTML = '<p class="fine">Reading testnet…</p>';
-  if (!account) { for (const id of ['con-overview', 'con-rules', 'con-budgets', 'con-history']) $(id).innerHTML = '<p class="fine">Enter a smart account address (C…) or create one on the Dashboard.</p>'; return; }
+  if (!account) { for (const id of ['con-overview', 'con-rules', 'con-budgets', 'con-history']) $(id).innerHTML = '<p class="fine">Enter a smart account address (C…) or create one under Passkey account.</p>'; return; }
   const deep = $('con-deep').checked;
   try {
     const [i, { sequence }] = await Promise.all([inspectAccount(client, account, { token: C.xlm, approvals: deep, mode: deep ? 'deep' : 'quick' }), client.server.getLatestLedger()]);

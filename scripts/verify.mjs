@@ -76,6 +76,8 @@ for (const s of ['test-security-regressions', 'test-scanner', 'test-planner', 't
 
 const tapParse = (out) => ({ passed: Number(out.match(/pass (\d+)/)?.[1] ?? 0), failed: Number(out.match(/fail (\d+)/)?.[1] ?? 0) });
 run('activity report, agent replacement, v8 reader (offline)', 'node', ['--test', 'scripts/test-activity.mjs'], { parse: tapParse, category: 'mock' });
+run('pages: policy preview, receipts, unknown outcomes, fee comparison, SDK examples (offline)', 'node', ['--test', 'scripts/test-ui.mjs'], { parse: tapParse });
+run('pages: recorded evidence equals its sources', 'node', ['scripts/build-verified.mjs', '--check']);
 run('Fystack Cloud adapter (mock API)', 'node', ['--test', 'integrations/fystack-cloud/test.mjs'], { parse: tapParse, category: 'mock' });
 if (existsSync(`${ROOT}x402/node_modules`)) run('x402 client and merchant (offline)', 'node', ['--test', 'x402/test.mjs'], { parse: tapParse, category: 'mock' });
 else skip('x402 client and merchant (offline)', 'run `npm ci --prefix x402 --ignore-scripts` first');
@@ -154,6 +156,7 @@ if (existsSync(depFile)) {
 if (args.has('--frontend')) {
   const media = process.env.PLAYWRIGHT_DIR ?? `${process.env.HOME}/hybrid-pq-signer-media`;
   if (existsSync(`${media}/node_modules/playwright`)) run('frontend: Security Console (desktop + mobile, read-only)', 'node', ['sdk/test/console-screens.mjs'], { category: 'browser', parse: (o) => { const m = o.match(/(\d+)\/(\d+) console checks passed/); return m ? { passed: Number(m[1]), failed: Number(m[2]) - Number(m[1]) } : {}; } });
+  if (existsSync(`${media}/node_modules/playwright`)) run('frontend: navigation with visible clicks, touch and keyboard', 'node', ['sdk/test/web-navigation.mjs'], { category: 'browser', parse: (o) => { const m = o.match(/(\d+)\/(\d+) navigation checks passed/); return m ? { passed: Number(m[1]), failed: Number(m[2]) - Number(m[1]) } : {}; } });
   else skip('frontend: Security Console', `Playwright not found at ${media} (set PLAYWRIGHT_DIR)`, 'skipped', 'browser');
 } else skip('frontend: Security Console', 'opt-in: --frontend (needs Playwright and a local static server on :5176)', 'skipped', 'browser');
 
