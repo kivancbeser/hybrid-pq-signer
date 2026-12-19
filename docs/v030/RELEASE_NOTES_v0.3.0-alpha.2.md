@@ -3,6 +3,9 @@
 **Testnet preview. Not audited. Not for real funds or mainnet.** The stable testnet fallback is v0.2.0 (release candidate,
 branch `dev/v0.1.2-hardening`); the released app on `main` is still v0.1.2.
 
+**Live demo:** https://hybrid-pq-signer-experimental.vercel.app/ (no login) · **Video:** `v030-alpha2-demo.mp4`, 93 s. Its payments are
+real testnet transactions signed with a software key instead of a passkey; waiting time is shortened.
+
 ## New since alpha.1
 - **Agent Playground** in the web app: a disposable treasury with two AI-agent keys on live testnet. Six guided scenarios,
   four security challenges, a shared-budget panel, an approval inbox and a decision log with explorer links. No login, no wallet.
@@ -25,6 +28,7 @@ branch `dev/v0.1.2-hardening`); the released app on `main` is still v0.1.2.
 | Agent module end to end, v7 | 40 of 40 as expected, [report](e2e-agent-testnet-2026-12-19T114218.json) |
 | x402 end to end | 10 of 10, [report](../../x402/evidence.json) |
 | MPC agent key | 7 of 7, [report](../../integrations/fystack-mpc/evidence.json) |
+| Playground on the public demo | scenarios A, B and D, an agent x402 purchase and an owner-approved one; all scenarios and the shared-budget, expiry and invoice challenges on a local build |
 
 ## Known limits
 - Automated runs and the playground's quick start use a **software key in place of a passkey**. Choosing "Use my passkey" uses a real one.

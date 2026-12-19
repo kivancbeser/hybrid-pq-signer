@@ -33,6 +33,16 @@ Method:
 | smart-account-kit | [stellar/smart-account-kit](https://github.com/stellar/smart-account-kit) | Apache-2.0 | INFERRED: SDK for the 0.8.0 account; threshold and spending-limit clients | Agent features |
 | x402 on Stellar | [docs](https://developers.stellar.org/docs/build/agentic-payments/x402), [x402-stellar](https://github.com/stellar/x402-stellar) | various | Docs only: payments through auth-entry signing | Smart-account payer policies |
 
+## x402 and agent-payment tools on Stellar (READMEs and pull requests read 2026-12-19; code not reviewed)
+
+| Project | What its README says | Relation to ours |
+|---|---|---|
+| [rumblefishdev/stellar-x402](https://github.com/rumblefishdev/stellar-x402) (Apache-2.0) | Hosted testnet facilitator for `exact`, Bazaar catalog, MCP server | A real facilitator service, which we do not offer. Fee ceiling for agent-policy payments not tested |
+| [accensa/x402-facilitator-stellar](https://github.com/accensa/x402-facilitator-stellar) (Apache-2.0) | Testnet facilitator with one-time transfer checks, threat model and audit-readiness notes | Same |
+| [x402 PR 3399](https://github.com/x402-foundation/x402/pull/3399) (open) | Would allow informational contract events next to the transfer | If merged, agent-policy could emit its spend event again |
+| [OrbitAirlock](https://github.com/bayyubenjamin/orbit-airlock) (MIT) | Policy firewall that inspects transactions before signing; can also put policy on-chain | Overlaps in purpose. Ours is enforced by the smart account's own rules |
+| [Tollbooth 402](https://github.com/xieyangbaba-lab/tollbooth-402), [Orbit402](https://github.com/qqeopp/orbit402-stellar-mcp) | Payment gateways (MPP, x402, MCP) | They sell; we limit the buyer. Complementary |
+
 ## What Hybrid PQ Signer adds (incremental, not claimed unique)
 
 1. A USD-denominated agent budget with Reflector staleness and band checks, **plus** per-token unit caps. No price

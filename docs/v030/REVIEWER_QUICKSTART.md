@@ -10,7 +10,7 @@ read-only against Stellar **testnet**. Three kinds of data are always labelled:
 | **Simulated** | computed locally; nothing touches the chain |
 
 ## 0. Two minutes: try it live
-Open the demo, choose **Agent Playground** and press **Create treasury**. The scenarios send real testnet transactions from a
+Open https://hybrid-pq-signer-experimental.vercel.app/, choose **Agent Playground** and press **Create treasury**. The scenarios send real testnet transactions from a
 throwaway account and link each one to the explorer. Locally, the x402 shop also needs `(cd x402 && npm ci --ignore-scripts)`.
 
 ## 1. Five minutes: the console (local build)

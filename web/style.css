@@ -1,6 +1,6 @@
 :root {
   --bg: #070c17; --bg2: #0b1324; --panel: #101a2e; --panel2: #13203a; --line: #1f2d48; --line2: #2a3b5c;
-  --fg: #e6edf6; --muted: #8b9bb4; --faint: #5d6d87;
+  --fg: #e6edf6; --muted: #8b9bb4; --faint: #8493ac;
   --em: #10b981; --em2: #34d399; --emd: rgba(16,185,129,.12);
   --amber: #f5b544; --amberd: rgba(245,181,68,.12); --red: #f87171; --redd: rgba(248,113,113,.12); --blue: #7aa2ff;
   --r: 14px; --mono: ui-monospace, "SF Mono", Menlo, monospace;
