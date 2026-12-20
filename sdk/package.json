@@ -1,6 +1,6 @@
 {
   "name": "hybrid-pq-signer-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "private": true,
   "description": "Scan, upgrade and protect OpenZeppelin stellar-accounts smart accounts with passkey + ML-DSA and a Reflector-priced USD allowance (testnet, unaudited).",
   "license": "MIT",

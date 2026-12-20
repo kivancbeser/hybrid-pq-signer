@@ -4,7 +4,7 @@ Everything below happened on the Stellar **testnet** with test XLM. Rows marked 
 
 Error codes: 3002 OZ `UnvalidatedContext` (rule not satisfied) · 3007 OZ `DuplicateSigner` · 5102 policy `InvalidParams` · 5105 policy `NotAllowed` · 5110 policy `DailyLimitExceeded` · `Error(Auth, ExistingValue)` nonce already used.
 
-Contracts: ML-DSA verifier [`CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF`](https://stellar.expert/explorer/testnet/contract/CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF) · USD tier policy [`CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU`](https://stellar.expert/explorer/testnet/contract/CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU) · WebAuthn verifier [`CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6`](https://stellar.expert/explorer/testnet/contract/CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6) · Reflector [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63).
+Contracts (v1): ML-DSA verifier [`CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF`](https://stellar.expert/explorer/testnet/contract/CBHSPKS2ILUUEDKWUQS3ZB2IGNIL774TY374SX7IMI7C2SUMZFJH6ZZF) · USD tier policy [`CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU`](https://stellar.expert/explorer/testnet/contract/CBS5S3WDE6GNWNFUMKKGLLXQOPIAYMEFVJOVSH4KOP6EPVCYX2SZALTU) · WebAuthn verifier [`CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6`](https://stellar.expert/explorer/testnet/contract/CCEZKI36QYEIMICPD25KOMEEUSSBAKKGOWBMIFPJR5T7N2SEMKJWVSP6) · Reflector [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63).
 
 ## 1. Real device passkey (Touch ID)
 
@@ -174,9 +174,117 @@ What this shows:
 
 An identical run paying a fresh merchant wallet: `docs/e2e-testnet-2026-12-17-merchant.json`. ML-DSA cross-verification against Manatee's deployed verifier: `docs/cross-verify-testnet-2026-12-17.txt`.
 
+## 7. Dual-limit policy v2 and multi-asset (v0.2.0 RC, 2026-12-18, software passkey)
+
+Policy v2 [`CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32`](https://stellar.expert/explorer/testnet/contract/CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32) (Wasm `6a93bb99…`), deployed to a **new** address; v1 and every earlier contract unchanged. Deployment transactions and fees: `deployments/testnet-v2.json`. Fail-closed cases use the TEST-ONLY settable oracle [`CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F`](https://stellar.expert/explorer/testnet/contract/CDR6YHSWFVDL53CD4I37XNEWPLC5ICOEV2Q5TK4DKR2ZJHOVWHND3L5F), which the scanner never trusts. Reflector XLM price during the run: 0.1154 USD.
+
+Accounts: A (Reflector) `CD6ZOXLHSFVVRHD2RXG5AFT2CCOKNTIHHGYOHAKTZGEMGWN5ISLRRLM7` · B (test oracle) `CB3I2C6WQITDNHRR7ZEEQMGAOJIECK46W5VJ6WHD3O7TBYKGSCQ7WSQ5` · C (v1 + v2) `CDBGUZWTS6ZPGADCNLMHMPD3HLNHH4N74ISH3JMPJSHI54ITP5DYS7DZ`. Extra error codes: 5104 `LimitMismatch` · 5107 `PriceUnavailable` · 5109 `StalePrice` · 5114 `UnitLimitExceeded` · 5115 `PriceOutOfBounds`.
+
+| # | Check | Result | Evidence | Fee / envelope |
+|---|---|---|---|---|
+| 1 | A: install v2 rule (Reflector, 1 USD/24h, 20 XLM/24h, band 0.01–10 USD) | ✅ | [`0298addd58…`](https://stellar.expert/explorer/testnet/tx/0298addd582c9bd7d0360580d40bc408f6aa10bccc45e823d4df7a1fe90f9992) | 0.1089 XLM / 7808 B |
+| 2 | A: 3.4 XLM (≈0.4 USD) with the passkey alone (within both limits) | ✅ | [`38d71f675b…`](https://stellar.expert/explorer/testnet/tx/38d71f675b0c462719c7ff32e531fd818b99441ecb7aac2185c336c2cce8e027) | 0.3521 XLM / 2360 B |
+| 3 | A: second 3.4 XLM with the passkey alone (≈0.8 USD cumulative) | ✅ | [`412d23a38d…`](https://stellar.expert/explorer/testnet/tx/412d23a38da46a9db3af8a879812f0996700ba3ca449eff8bc921da6a5bf1489) | 0.0435 XLM / 2360 B |
+| 4 | A: third 3.4 XLM with the passkey alone: split payments cannot pass the cumulative USD limit | ✅ | rejected #5110 (signed simulation, not submitted) |  |
+| 5 | A: the same 3.4 XLM with passkey + ML-DSA (hybrid rule) | ✅ | [`7c35ccf097…`](https://stellar.expert/explorer/testnet/tx/7c35ccf0975268ce4edfa764964d4a7676cf611b6a86f42f945ec9ceeeade549) | 0.0022 XLM / 5748 B |
+| 6 | A: hybrid payment did not consume the allowance | ✅ | spent 0.7847834 USD in 2 spends |  |
+| 7 | B: install v2 rule (TEST oracle, 100 USD/24h, 5 XLM/24h) | ✅ | [`0d3df94624…`](https://stellar.expert/explorer/testnet/tx/0d3df94624b22aa8aa3c6635b285fe8da6c823a0329723bfd57e7c2b194bb99f) | 0.1089 XLM / 7892 B |
+| 8 | B: 2 XLM with the passkey alone | ✅ | [`37a5b3b293…`](https://stellar.expert/explorer/testnet/tx/37a5b3b2938d4c6e6a09f89967ded00742acdeab62fbd18e3a4d1514a1280a74) | 0.3521 XLM / 2444 B |
+| 9 | B: oracle reports a wrong LOW price (0.01 USD, inside the band): 4 XLM still refused by the unit cap | ✅ | rejected #5114 (signed simulation, not submitted) |  |
+| 10 | B: the same 4 XLM with passkey + ML-DSA | ✅ | [`77dead710e…`](https://stellar.expert/explorer/testnet/tx/77dead710ef0339dfe515990c054ee0a04eaa76cc5b157569a2f31c01734aa1d) | 0.0022 XLM / 5748 B |
+| 11 | B: price 20 USD is outside the 0.01–10 band: refused | ✅ | rejected #5115 (signed simulation, not submitted) |  |
+| 12 | B: price 1000 s old (max 300): refused | ✅ | rejected #5109 (signed simulation, not submitted) |  |
+| 13 | B: no price: refused | ✅ | rejected #5107 (signed simulation, not submitted) |  |
+| 14 | B: fresh price again: 1 XLM with the passkey alone | ✅ | [`ee29b14ea6…`](https://stellar.expert/explorer/testnet/tx/ee29b14ea603113b53c9dd2cbe8f23a2d5fea71fd440251ba261d2ce777e59f3) | 0.0435 XLM / 2444 B |
+| 15 | B: refused attempts consumed nothing (units spent = 2 + 1) | ✅ | units spent 3/5 |  |
+| 16 | B: second v2 rule for XLM with a DIFFERENT unit limit is refused (limits must match) | ✅ | rejected #5104 (signed simulation, not submitted) |  |
+| 17 | B: second v2 rule for XLM with the same limits (shares the budgets) | ✅ | [`7c6b7f5df7…`](https://stellar.expert/explorer/testnet/tx/7c6b7f5df7a066359ad680ecfe865856c7cba8ab3dad80677e7c9947ff930795) | 0.0796 XLM / 7892 B |
+| 18 | B: 2.5 XLM through the SECOND rule: refused, the shared unit budget has 2 left | ✅ | rejected #5114 (signed simulation, not submitted) |  |
+| 19 | B: two rules, one unit budget | ✅ | rules 2, limit 5 |  |
+| 20 | B: concurrent payments (1.5 + 1.5 XLM, 2 left): exactly one lands, the other fails on-chain | ✅ | [{"outcome":"failed on-chain","hash":"3992282f6e50e8bada5c827878c11719d2f13ad322bcdada7ecee8265c4faa59","error |  |
+| 21 | B: the failed concurrent transaction consumed no allowance (units spent = 3 + 1.5) | ✅ | units spent 4.5/5 |  |
+| 22 | B: XLM rule cannot move USDC — NOT PROVEN in this run: without a USDC balance the token contract failed (#10) before authorization; re-run after USDC funding | ⏸ deferred |  |  |
+| 23 | B: installing a rule for an asset the oracle does not price is refused | ✅ | rejected #5107 (signed simulation, not submitted) |  |
+| 24 | B: scanner does not trust the settable test oracle (authorization review) | ✅ |  |  |
+| 25 | C: install v1 USD rule (1 USD/24h) | ✅ | [`809e18e784…`](https://stellar.expert/explorer/testnet/tx/809e18e784129ab4de8c65fe7a9c415b12bc673c8bd32b3b6e7c175dd3262c32) | 0.0859 XLM / 7388 B |
+| 26 | C: planner refuses to add v2 next to v1 (limits would add up) | ✅ | manual review needed: rule(s) 2 (policy v1) already grant a classical-only allowance; adding another would add |  |
+| 27 | C: (manual, bypassing the planner) also install a v2 rule, 1 USD/24h | ✅ | [`9c20ced41b…`](https://stellar.expert/explorer/testnet/tx/9c20ced41bc0ce5cbae65d5b6536c3431bea21ff056974abbb2341a01bfada25) | 0.1065 XLM / 7808 B |
+| 28 | C: 6.9 XLM (≈0.8 USD) via the v1 rule | ✅ | [`6026e5601f…`](https://stellar.expert/explorer/testnet/tx/6026e5601ff83428713ab12398a0d15fd32e4c520742c11f51064430df7a2019) | 0.2557 XLM / 2212 B |
+| 29 | C: 6.9 XLM (≈0.8 USD) via the v2 rule: separate budgets, so the classical signer reaches ≈1.6 USD | ✅ | [`afd3caf6fb…`](https://stellar.expert/explorer/testnet/tx/afd3caf6fb882a5aa898c4c3b920eb443ca2daeb5f9e2e2015dba34ca9e37132) | 0.3523 XLM / 2360 B |
+| 30 | C: scanner flags mixed v1 + v2 allowance rules (authorization review) | ✅ | Classical-only rules use 2 different allowance policies (v1 + v2): their budgets are separate, so the limits a |  |
+| 31 | C: migration plan removes old allowance rules first | ✅ | migrate-remove 2, migrate-add |  |
+
+Concurrency (two payments prepared against the same state, submitted together): failed on-chain [`3992282f6e…`](https://stellar.expert/explorer/testnet/tx/3992282f6e50e8bada5c827878c11719d2f13ad322bcdada7ecee8265c4faa59); success [`e0a1271d33…`](https://stellar.expert/explorer/testnet/tx/e0a1271d33a691bb63efafa55e808280753e33e0c227c8e980c1137a82737e93).
+
+**Rolling-window expiry on testnet:** verified on 2026-12-19. Both spends of account A, recorded at 2026-12-18T13:12:00Z, no longer count: spent 0 USD, remaining 1 of 1 USD (read-only check). See 7.4 for a payment after 24 h.
+**Archived storage:** not reproducible on testnet in a day (persistent TTLs are long); covered by the unit test `archival_does_not_reset_the_budgets` (CAP-0066 restores archived entries automatically, so the history is kept).
+
+### 7.1 XLM + USDC (`docs/multi-asset-testnet-2026-12-18.json`)
+
+Reflector during the run: XLM 0.1153 USD, USDC 0.99972 USD. USDC holder `GBZNNFC4MDZWWCBGGAL4WM5H7UKLDBX5IZKQM5KLSUUEJA4Z64GPWBT2` balance 0 → USDC transfers **deferred**, never counted as passed.
+
+| # | Check | Result | Evidence | Fee / envelope |
+|---|---|---|---|---|
+| 1 | Reflector testnet prices USDC (not assumed 1 USD) inside the 0.95–1.05 band | ✅ | 0.99972458983891 |  |
+| 2 | Circle testnet USDC contract reports 7 decimals | ✅ |  |  |
+| 3 | M: install v2 XLM rule (shared 2 USD/24h, 20 XLM/24h, band 0.01–10) | ✅ | [`219a821916…`](https://stellar.expert/explorer/testnet/tx/219a8219160c4892c48b573602d9e0eec322107763b081f91a5844cef50ff3a5) | 0.1092 XLM / 7816 B |
+| 4 | M: install v2 USDC rule (shared 2 USD/24h, 5 USDC/24h, band 0.95–1.05) | ✅ | [`05dcf24fbf…`](https://stellar.expert/explorer/testnet/tx/05dcf24fbf53a6153aea7fee027579785dd00fc65120117bd1653f4d298b2104) | 0.0985 XLM / 7824 B |
+| 5 | M: one shared USD budget for both rules, separate unit budgets | ✅ | usd rules 2, XLM 20, USDC 5 |  |
+| 6 | M: 1 USDC is charged at the oracle price, rounded up (not a fixed 1 USD) | ✅ | 0.9997246 USD |  |
+| 7 | M: scanner validates both rule configurations (USDC marked experimental) | ✅ | protected |  |
+| 8 | DEFERRED (no testnet USDC): M: USDC + XLM spends share one USD budget | ⏸ deferred |  |  |
+| 9 | DEFERRED (no testnet USDC): M: cross-asset overspend refused (#5110) | ⏸ deferred |  |  |
+| 10 | DEFERRED (no testnet USDC): M: hybrid USDC payment | ⏸ deferred |  |  |
+| 11 | DEFERRED (no testnet USDC): S: stablecoin de-peg 0.90 refused (#5115) | ⏸ deferred |  |  |
+| 12 | DEFERRED (no testnet USDC): S: XLM unaffected by USDC de-peg | ⏸ deferred |  |  |
+
+### 7.2 Security review follow-ups
+
+`docs/approvals-testnet-2026-12-18.json` (13/13: pre-upgrade approval survives, detected, passkey-alone revoke refused via both rules, revoked with passkey + ML-DSA) · `docs/stages-testnet-2026-12-18.json` (12/12: rule added between stages refused, evidence for another account, rule or key refused on-chain) · `docs/interop-manatee-testnet-2026-12-18.json` (Manatee's verifier in the hybrid rule).
+
+### 7.3 v2 in the web app (`docs/web-v2-lifecycle-2026-12-18.json`)
+
+Local build of this branch, driven through the UI by Playwright with Chrome's **virtual authenticator** (software
+passkey, not a device), Stellar testnet, 2026-12-18T14:51 UTC: **22/22 as expected** (second run, final build).
+Accounts: A `CAGGML3PIOGGS43ACXGWCQWNDJT3QVBQKRO6LXM3X3V2UUDRY4YIUIPQ` (new, v2), B `CBYKRTUW6VSSVUDNBWV6KPXVHBS2ZW25KHHIUH5EJOH6WNZXFMISDQZJ` (v1, migration blocked), C `CBOPNTV6E6STU3AQAXVNQEZNC6SOPTZNODOF4SMMP5OJQE2QDWUZI5WD`
+(v1 → v2), D `CBXDTBJ467OFK2LF6IB774FJOTVXZAWA6IM3JAN5QR3NKIPRVMSYA2HV` (passkey-only upgraded to v2). Transaction hashes for each account are in the report.
+
+| Step | Result |
+|---|---|
+| A: new account, v2 enabled from the UI (XLM + USDC rules, shared 2 USD, caps 10 XLM / 1 USDC) | PASS |
+| A: dashboard shows per-token caps and oracle health | PASS |
+| A: 2 XLM with the passkey alone (preview said passkey only) | PASS |
+| A: 9 XLM (≈1 USD, inside the USD allowance) previewed as ML-DSA because of the XLM cap | PASS |
+| A: same 9 XLM forced with the passkey alone → refused #5114 in simulation (not submitted) | PASS |
+| A: USDC payment disabled: account holds no testnet USDC (experimental, not claimed) | PASS |
+| A: limit change refused while the window holds spends (budget-reset guard, no transaction) | PASS |
+| A: guided scenario unit-cap | PASS |
+| A: guided scenario admin | PASS |
+| B: v1 still supported: new account with the USD-only policy | PASS |
+| B: v1 payment with the passkey alone | PASS |
+| B: migration v1 → v2 refused while v1 holds spends; no rule removed, still v1 | PASS |
+| C: account starts on v1 | PASS |
+| C: migration offered (window empty), never automatic | PASS |
+| C: migrated v1 → v2 (remove v1 first, then add v2; spend events re-checked before the add) | PASS |
+| C: payment under v2 after migration | PASS |
+| D: upgrade step create | PASS |
+| D: upgrade step add | PASS |
+| D: upgrade step test | PASS |
+| D: upgrade step protect | PASS |
+| D: upgrade step tighten | PASS |
+| D: upgraded account scans as rules protected with policy v2 (approvals not searched in a quick scan) | PASS |
+
+### 7.4 Rolling window (verified 2026-12-19)
+
+Fixture `CA2MND42MFFWXUHORTINAWN7E4O32NNFR5STJGNEKDV5M5IL2UY4YZVJ` (`docs/v2-rolling-window-2026-12-18.json`): v2 rule with a 5 XLM cap, 4.5 XLM spent by the
+passkey alone (tx `c084da1754a94488c5004d7c2fd7f7d275a6b928dcb9988d88c34c0bb6209ff7`), 1 XLM more refused with #5114 inside the window.
+Verification (a real passkey-only 4.5 XLM payment that only fits once the old spend left the window) is possible
+after 2026-12-19T14:33:40.000Z (15:33 Malta): `sh scripts/check-rolling-window.sh`. **Run at 2026-12-19 14:34 UTC: PASS.** The old spend no longer counts, 4.5 XLM passkey-only is accepted again ([transaction](https://stellar.expert/explorer/testnet/tx/9163e7ee4b0257da128550755745d81f256b8d3f679b5dfa3357d80eecff070f)), and 1 XLM more is refused (#5114). The clock was not advanced. First factor: a software key.
+
 ## 6. Local tests
 
-- `cargo test` in `contracts/ml-dsa-verifier` (6) and `contracts/usd-tier-policy` (18)
-- `node scripts/test-scanner.mjs` (19 scanner cases: wrong upgrade order, add-test-tighten midway, leftover and self-scoped admin rules, threshold and other unknown policies, unknown verifiers, delegated signers, unreadable and expiring rules)
+- `cargo test` in `contracts/ml-dsa-verifier` (6), `contracts/usd-tier-policy` (18) and `contracts/dual-limit-policy` (24)
+- `node scripts/test-planner.mjs` (29), `node scripts/test-discovery.mjs` (6, fake RPC: contiguous approval coverage, retries, cancellation)
+- `node scripts/test-scanner.mjs` (37 scanner cases, including trust evidence and the authorization/approvals split; wrong upgrade order, add-test-tighten midway, leftover and self-scoped admin rules, threshold and other unknown policies, unknown verifiers, delegated signers, unreadable and expiring rules)
 - `cd sdk && npm run typecheck`: `index.d.ts` and a TypeScript consumer compile with TypeScript 5.9.3 (`npm run consumer` runs it read-only against testnet)
 - Policy unit tests cover allowance boundaries (exactly at the limit passes, one stroop more fails), rounding up, overflow, rolling-window expiry, splitting, missing/zero/negative/future/stale prices, non-transfer calls and the history cap.

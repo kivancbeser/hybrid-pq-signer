@@ -1,0 +1,48 @@
+{
+ "prepare": {
+  "date": "2026-12-18T14:32:42.616Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (Keychain test key), not a device",
+  "account": "CA2MND42MFFWXUHORTINAWN7E4O32NNFR5STJGNEKDV5M5IL2UY4YZVJ",
+  "ruleId": 1,
+  "policy": "CCUHZWDI27M2BJVRFXHU23XT74ULCMRMDEBSNSVQAU37PFZCWLZHZG32",
+  "limits": {
+   "usd": 5,
+   "xlmUnits": 5
+  },
+  "deployHash": "6bf2a557ad884ca71943136971fd29aef3725f5ea76f0fd4a1aa96f428367569",
+  "addRuleHash": "c1a48231a155393c3d9753b8822f98ed96d822071bb908a5d4f375a324d2beaa",
+  "spendHash": "c084da1754a94488c5004d7c2fd7f7d275a6b928dcb9988d88c34c0bb6209ff7",
+  "spentUnits": 4.5,
+  "spendTimestamp": 1797604360,
+  "withinWindowRefusal": 5114,
+  "checkAfter": "2026-12-19T14:33:40.000Z"
+ },
+ "verify": {
+  "attempts": [
+   {
+    "date": "2026-12-19T14:34:36.403Z",
+    "steps": [
+     {
+      "label": "view: spends older than 24 h no longer count",
+      "pass": true,
+      "detail": "spent 0 USD, 0 XLM"
+     },
+     {
+      "label": "on-chain: 4.5 XLM passkey-only accepted again (impossible if the old 4.5 XLM still counted)",
+      "pass": true,
+      "detail": "tx 9163e7ee4b0257da128550755745d81f256b8d3f679b5dfa3357d80eecff070f"
+     },
+     {
+      "label": "on-chain: the new window is enforced (1 XLM more refused #5114)",
+      "pass": true,
+      "detail": "#5114"
+     }
+    ],
+    "result": "PASS"
+   }
+  ],
+  "result": "PASS",
+  "date": "2026-12-19T14:34:36.403Z"
+ }
+}

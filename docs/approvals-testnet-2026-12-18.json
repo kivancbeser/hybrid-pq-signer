@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-18T13:01:21.753Z",
+  "network": "testnet",
+  "signer": "software P-256 passkey (in-memory)",
+  "steps": [
+    {
+      "label": "approve 40 XLM to spender with the passkey alone (before upgrade)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "ae0713c9793e335a9c1f8517ccd6a5d89e2b437e2d9d3721e20cddad66effeeb",
+      "pass": true
+    },
+    {
+      "label": "upgrade add",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "18c12a7cf2a7217ff241348935f155bdefc888328581cebb5e969953d3025338",
+      "pass": true
+    },
+    {
+      "label": "test: corrupted ML-DSA signature refused",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "HostError: Error(Auth, InvalidAction)",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "test: 1 stroop with passkey + ML-DSA",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "aaaeaa44ee38da567307ac57bbe923fe1117bc8a5136e02cca4100dec885e7e0",
+      "pass": true
+    },
+    {
+      "label": "upgrade protect",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "b71277a8eb3856343950386cbf08880a3d7007511d250e25b72a8abdfa360873",
+      "pass": true
+    },
+    {
+      "label": "upgrade tighten",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "9769bc44937ad2a0ff3ff2f613930fba9ea26e08b579e2c066063c48862db02b",
+      "pass": true
+    },
+    {
+      "label": "scanner: rules protected, overall review because of the surviving approval",
+      "pass": true
+    },
+    {
+      "label": "FINDING: spender pulls 30 XLM via the pre-upgrade allowance (no passkey, no ML-DSA, no USD cap)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "3c51bdb22ec5d083c70467b0344bb031ae57484b4419661f9a6f97e676192a4e",
+      "pass": true
+    },
+    {
+      "label": "revoke with the passkey alone (hybrid rule) is refused",
+      "expect": "#3002",
+      "outcome": "rejected",
+      "error": "#3002",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "revoke with the passkey alone through the everyday (allowance) rule is refused",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "#5105",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "revoke with passkey + ML-DSA (approve amount 0)",
+      "expect": "success",
+      "outcome": "success",
+      "hash": "4db7ac52f0b864e1ee333354b63968ef555cac7aa4446f40d8e7b0bc9381b87a",
+      "pass": true
+    },
+    {
+      "label": "spender pull after revoke is refused",
+      "expect": "rejected",
+      "outcome": "rejected",
+      "error": "#9",
+      "stage": "simulation",
+      "pass": true
+    },
+    {
+      "label": "after revoke: rules protected, overall partial (approval history only partly searched), never protected",
+      "pass": true
+    }
+  ],
+  "observations": {
+    "allowanceBefore": "400000000",
+    "scanAfterUpgrade": "review",
+    "approvalsFound": {
+      "assessed": "partial",
+      "fromLedger": 6205086,
+      "toLedger": 6315085,
+      "tokens": [
+        "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+      ],
+      "active": [
+        {
+          "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "spender": "GB5OZHRY5REAQGZE5GA72FGUTA6APKHDQ5GPNEHIPENZWTCCXFTYUYHK",
+          "amount": "400000000"
+        }
+      ],
+      "spendersSeen": 1,
+      "reason": "only approve events from ledger 6205086 to 6315085 (about 6.4 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist."
+    },
+    "allowanceAfterUpgrade": "400000000",
+    "bypassConfirmed": true,
+    "budgetAfterPull": {
+      "limitUsd": 2,
+      "spentUsd": 0,
+      "remainingUsd": 2,
+      "spends": []
+    },
+    "allowanceAfterRevoke": "0",
+    "scanAfterRevoke": "partial",
+    "caveatsAfterRevoke": [
+      "Payments within the allowance need only the classical signer: they are not post-quantum protected.",
+      "External token approvals were only partly searched: only approve events from ledger 6195098 to 6315098 (about 6.9 days; RPC event retention is about 7 days) on token(s) CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC were searched; older approvals or other tokens may still exist."
+    ]
+  },
+  "account": "CBUNRH7BHVGCN2LAT3PGEFMLR3MHILIJZMHI67MOQE6REX4YDP53C575",
+  "spender": "GB5OZHRY5REAQGZE5GA72FGUTA6APKHDQ5GPNEHIPENZWTCCXFTYUYHK"
+}
