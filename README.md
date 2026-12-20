@@ -12,11 +12,13 @@ Adaptive post-quantum security infrastructure for Stellar smart accounts: an ope
 
 **Stable live demo (v0.1.2):** https://hybrid-pq-signer.vercel.app/ (Stellar testnet) · fallback: https://kivancbeser.github.io/hybrid-pq-signer/ · **Try it:** [Getting Started](docs/GETTING_STARTED.md) · **Wallet developers:** [Integration guide](docs/INTEGRATION.md) · **Evidence:** [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
-### 🧪 Newest work: v0.3.0-alpha.6, limits for AI agents (experimental)
+## Build Your Bridge — Experimental v0.3.0-alpha.6
 
 **Give AI agents a budget without giving them control of your treasury.** Programmable authorization for Stellar wallets, treasuries and AI agents: contracts enforce each agent's budget, approved recipients and expiry; a larger payment needs the owner.
 
-**[▶ Live demo, no wallet needed](https://hybrid-pq-signer-experimental.vercel.app/)** · **[▶ Judge tour, 90 seconds](https://hybrid-pq-signer-experimental.vercel.app/#judge)** · **[▶ Video, 2:26](https://hybrid-pq-signer-experimental.vercel.app/watch.html)** · **[Judge guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/JUDGE_GUIDE.md)** · **[Release v0.3.0-alpha.6](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.6)** · [Code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.6) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/DEVELOPER_QUICKSTART.md)
+**[Live demo](https://hybrid-pq-signer-experimental.vercel.app/)** · **[Judge tour, 90 seconds](https://hybrid-pq-signer-experimental.vercel.app/#judge)** · **[Video, 2:26](https://hybrid-pq-signer-experimental.vercel.app/watch.html)** · [Release](https://github.com/kivancbeser/hybrid-pq-signer/releases/tag/v0.3.0-alpha.6) · [Source code](https://github.com/kivancbeser/hybrid-pq-signer/tree/v0.3.0-alpha.6) · [Judge Guide](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/JUDGE_GUIDE.md) · [Developer quick start](https://github.com/kivancbeser/hybrid-pq-signer/blob/v0.3.0-alpha.6/docs/v030/DEVELOPER_QUICKSTART.md)
+
+**➜ [Evidence Map](docs/BUILD_YOUR_BRIDGE_EVIDENCE.md):** check permitted payments, refused attempts, shared-budget enforcement and authorization rules against code, tests and testnet records.
 
 [![The v0.3 web app with its payment preview](https://github.com/kivancbeser/hybrid-pq-signer/raw/v0.3.0-alpha.6/docs/img/v030-overview.jpg)](https://hybrid-pq-signer-experimental.vercel.app/)
 
